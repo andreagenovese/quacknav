@@ -430,8 +430,8 @@ pub struct MapperConfig {
     /// more often than the robot moved, so a search winner farther than
     /// this from the odometry-carried pose is an alias, not a pose
     /// (measured: winners at residual 0.000 3.6 m off, twice). A fall holds
-    /// to it too, see `after_fall_near`; a sit or a session resume keep
-    /// the global search. 0 = global.
+    /// to it too, see `after_fall_near`, and so does a sit on its feet
+    /// (`MAPLOC_SIT_NEAR`); a session resume keeps the global search. 0 = global.
     pub hard_lost_search_radius_m: f32,
     /// ... and a search winner turned more than this from it is an alias
     /// too. 0 = any heading.
@@ -455,6 +455,11 @@ pub struct MapperConfig {
     /// at residual 0.02 window after window, the give-up resumed the
     /// carried one 4.8 m off. 0 disables.
     pub carried_after_windows: u32,
+    /// A sit on its feet, with no pick-up seen, holds the search near the
+    /// carried pose as a fall does (`after_fall_near`), widened by
+    /// `carried_after_windows` refuting windows; false: a sit searches the
+    /// whole map (`MAPLOC_SIT_NEAR=0`, as before 2026-11-15).
+    pub sit_near: bool,
     /// The pose covariance's motion noise and window weighting (see
     /// [`crate::uncertainty`]).
     pub uncertainty: crate::uncertainty::UncertaintyConfig,
@@ -535,6 +540,7 @@ impl Default for MapperConfig {
             relocalize_agree_rad: 0.35,
             suspect_give_up_windows: 10,
             carried_after_windows: carried_after_windows(),
+            sit_near: sit_near(),
             uncertainty: crate::uncertainty::UncertaintyConfig::default(),
             settle: SettleConfig::default(),
             rest: RestConfig::default(),
@@ -765,8 +771,12 @@ pub struct Mapper {
     /// valley test applies as at a boot, and nothing resumes unverified.
     after_fall: bool,
     /// The search after a fall holds to the carried pose (`after_fall_near`)
-    /// until a sit says the body may be anywhere.
+    /// until a sit says the body may be anywhere. A sit on its own feet holds
+    /// it too (`sit_near`).
     fall_near: bool,
+    /// The near search came from a sit, not a fall: the windows that refute
+    /// the carried pose are counted, to widen it as after a fall.
+    sit_near: bool,
     /// Booted on a saved map and not yet confirmed anywhere on it: the
     /// confirmation of a candidate needs travel, not just a second look.
     booting: bool,
@@ -941,6 +951,14 @@ fn held_believed_s() -> f32 {
 
 /// `MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is
 /// believed outright, as one standing (see `Mapper::set_held`).
+/// `MAPLOC_SIT_NEAR=0`: a sit makes the search global, as before
+/// 2026-11-15; otherwise a sit holds it near the carried pose, as a fall
+/// does (see `after_fall_near`), until a pick-up or the windows that refute
+/// that pose (`carried_after_windows`) say it was carried.
+fn sit_near() -> bool {
+    std::env::var("MAPLOC_SIT_NEAR").map_or(true, |v| v != "0")
+}
+
 fn picked_up_while_down_doubted() -> bool {
     std::env::var("MAPLOC_PICKED_UP_DOWN").map_or(true, |v| v != "0")
 }
@@ -979,7 +997,8 @@ const VALLEYS_KEPT: usize = 12;
 /// rectangles offers aliases metres away at residual 0.00: on the replays of
 /// 18 falls the true candidates lay within 0.26 m and 0.06 rad bar one
 /// odometry jump, the 60 false ones all outside (BAM twin, 2026-11-07). A sit
-/// lifts it: the duck may be anywhere, the search is global. A hand is not
+/// after a fall lifts it: the duck may be anywhere, the search is global. A
+/// sit on its feet holds to it as well (`sit_near`), unless held. A hand is not
 /// looked for: one odometry follows moves the carried pose along, one it does
 /// not follow leaves no trace, and the stand's own sway (0.2 rad) reads as a
 /// push. Carried off without a sit, the duck stays lost until a sit or a restart.
@@ -1155,6 +1174,7 @@ impl Mapper {
             hypotheses: Vec::new(),
             after_fall: false,
             fall_near: false,
+            sit_near: false,
             resumed_from_session: false,
             booting: false,
             lost_windows: 0,
@@ -1250,6 +1270,7 @@ impl Mapper {
             self.held_while_down = false;
             self.held_pending = false;
             self.fall_near = false;
+            self.sit_near = false;
             notes.push(Note::PickedUp);
             self.distrust(notes);
         } else if held && !self.held && !self.booting && (self.after_fall || down) && !self.hard_lost && picked_up_while_down_doubted() {
@@ -1260,6 +1281,7 @@ impl Mapper {
             notes.push(Note::PickedUpDoubted);
         } else if held && !self.held && !self.booting {
             self.fall_near = false;
+            self.sit_near = false;
             notes.push(Note::PickedUp);
             self.distrust(notes);
         }
@@ -1513,12 +1535,22 @@ impl Mapper {
         if sample.fallen {
             self.after_fall = true;
             self.fall_near = true;
-        } else if self.fall_near && sample.sitting && !(self.held && self.held_while_down) {
+        } else if self.fall_near && self.after_fall && sample.sitting && !(self.held && self.held_while_down) {
             self.fall_near = false;
+            self.sit_near = false;
             notes.push(Note::SatAfterFall);
         }
         if (sample.sitting || sample.fallen) && !self.lost {
             self.arm_suspicion();
+            // A sit with no hand on the duck: Pollen's duck on its own sits
+            // to nap and walks on, and a whole-map search through a
+            // symmetric room put it 7 m off (the twin, pollen_vslam,
+            // 2026-11-14). A carry with no pick-up seen still widens, once
+            // the windows refute the carried pose.
+            if sample.sitting && !sample.fallen && !self.held && self.cfg.sit_near {
+                self.fall_near = true;
+                self.sit_near = true;
+            }
             notes.push(if sample.fallen {
                 Note::SuspectAfterFall
             } else {
@@ -1808,7 +1840,7 @@ impl Mapper {
             // the duck was carried: the search near it cannot find it, the
             // give-up below must not resume it. The search widens to the
             // whole map under the boot's rules (see `carried_after_windows`).
-            let refuted = if self.cfg.carried_after_windows > 0 && (self.hard_lost || self.after_fall) && !self.booting {
+            let refuted = if self.cfg.carried_after_windows > 0 && (self.hard_lost || self.after_fall || self.sit_near) && !self.booting {
                 self.carried_pose_refuted(&mut grid, composite, now)
             } else {
                 Some(false)
@@ -1826,6 +1858,7 @@ impl Mapper {
                     };
                     if self.refuted_windows >= after {
                         self.fall_near = false;
+                        self.sit_near = false;
                         notes.push(Note::SearchWidened);
                         // Untrusted, so the next job walks it to find
                         // itself first rather than being refused.
@@ -2483,6 +2516,7 @@ impl Mapper {
         self.hard_lost = false;
         self.after_fall = false;
         self.fall_near = false;
+        self.sit_near = false;
         self.held_while_down = false;
         self.valleys.clear();
         // The boot's global, never-give-up search was for a pose nobody
@@ -3087,7 +3121,10 @@ mod tests {
     /// relocalizes back to the true pose.
     #[test]
     fn a_kidnapped_mapper_stops_relocates_and_resumes() {
-        let mut mapper = Mapper::new(MapperConfig::default(), Slam::new(SlamConfig::default()));
+        // A sit searching the whole map (the carry nobody saw a hand in is
+        // the next test's).
+        let cfg = MapperConfig { sit_near: false, ..MapperConfig::default() };
+        let mut mapper = Mapper::new(cfg, Slam::new(SlamConfig::default()));
         let mut notes = Vec::new();
 
         // Build a map from two stands — a second viewpoint fills the
@@ -3156,6 +3193,46 @@ mod tests {
         assert!(err < 0.25, "relocalized {pose:?}, truth {truth:?}");
         assert!(wrap_pi(pose.2 - truth.2).abs() < 0.3);
         assert!(mapper.tracking());
+    }
+
+    /// A sit with no hand seen keeps the search near the carried pose: a
+    /// carry it cannot see is not taken for a pose far off, and the windows
+    /// that refute the carried pose widen the search, as after a fall.
+    #[test]
+    fn a_sit_holds_the_search_near_until_the_windows_refute_it() {
+        let cfg = MapperConfig { sit_near: true, ..MapperConfig::default() };
+        let mut mapper = Mapper::new(cfg, Slam::new(SlamConfig::default()));
+        let mut notes = Vec::new();
+        let mut t = drive(&mut mapper, 0.0, (0.0, 0.0, 0.0), 8.0, &mut notes);
+        t = drive(&mut mapper, t, (0.9, -0.6, -1.2), 8.0, &mut notes);
+        assert!(mapper.tracking());
+        for _ in 0..50 {
+            mapper.observe(t, MapperSample { odom: (0.0, 0.0, 0.0), moving: false, sitting: true, fallen: false }, &mut notes);
+            t += 0.02;
+        }
+        assert!(!mapper.tracking(), "a sit must make the pose suspect");
+        notes.clear();
+        let truth = (0.8, 0.5, 0.9);
+        let mut next_frame = t;
+        let (mut far, mut widened) = (false, false);
+        let end = t + 40.0;
+        while t < end {
+            mapper.observe(t, MapperSample { odom: (0.0, 0.0, 0.0), moving: false, sitting: false, fallen: false }, &mut notes);
+            if t >= next_frame {
+                mapper.frame(t, room_scan(truth));
+                next_frame += 1.0 / 15.0;
+            }
+            for note in notes.drain(..) {
+                match note {
+                    Note::Relocalized { pose, .. } if pose.0.hypot(pose.1) > 0.5 => far = true,
+                    Note::SearchWidened => widened = true,
+                    _ => {}
+                }
+            }
+            t += 0.02;
+        }
+        assert!(!far, "a sit's search took a pose far from the carried one, standing");
+        assert!(widened, "the windows refuting the carried pose must widen the search");
     }
 
     /// A mapper on the room's map, mapped from two stands, the duck back at
