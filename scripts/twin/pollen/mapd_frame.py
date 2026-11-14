@@ -26,18 +26,20 @@ if sock.endswith(".json"):
 else:
     s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(sock); f = s.makefile("rw")
     f.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "map.grid", "params": {"res_m": res}}) + "\n"); f.flush()
-    g = json.loads(f.readline())["result"]
+    reply = json.loads(f.readline())
+    if "result" not in reply:
+        sys.exit(f"map.grid: {json.dumps(reply)[:300]}")
+    g = reply["result"]
 
 rows = [l.split("\t") for l in open(tsv) if l.strip()]
-A = np.array([[float(r[1]), float(r[2])] for r in rows])   # mapd
+A = np.array([[float(r[1]), float(r[2])] for r in rows])   # the mapper's pose
 B = np.array([[float(r[3]), float(r[4])] for r in rows])   # truth
-ma, mb = A.mean(0), B.mean(0)
-H = (A - ma).T @ (B - mb)
-U, _, Vt = np.linalg.svd(H)
-R = Vt.T @ U.T
-if np.linalg.det(R) < 0:
-    Vt[1] *= -1; R = Vt.T @ U.T
-t = mb - R @ ma
+# The rotation from the headings (columns 9, 10): a duck that wanders a small
+# patch leaves the points' own fit free to turn; its headings do not.
+dy = np.array([float(r[9]) - float(r[8]) for r in rows])
+yaw = math.atan2(np.sin(dy).mean(), np.cos(dy).mean())
+R = np.array([[math.cos(yaw), -math.sin(yaw)], [math.sin(yaw), math.cos(yaw)]])
+t = B.mean(0) - R @ A.mean(0)
 resid = np.linalg.norm((A @ R.T + t) - B, axis=1)
 print(f"fit: {len(A)} poses, yaw {math.degrees(math.atan2(R[1,0], R[0,0])):.1f} deg, shift ({t[0]:.2f}, {t[1]:.2f}), residual rms {np.sqrt((resid**2).mean()):.3f} m", file=sys.stderr)
 
@@ -51,7 +53,8 @@ x0, y0 = corners.min(0); x1, y1 = corners.max(0)
 cols, nrows = int(math.ceil((x1 - x0) / res)), int(math.ceil((y1 - y0) / res))
 kk, rr = np.meshgrid(np.arange(cols), np.arange(nrows))
 wx, wy = x0 + (kk + 0.5) * res, y0 + (rr + 0.5) * res
-mx, my = np.stack([wx - t[0], wy - t[1]], -1) @ R          # R^T (p - t)
+m = np.stack([wx - t[0], wy - t[1]], -1) @ R               # R^T (p - t), per cell
+mx, my = m[..., 0], m[..., 1]
 gi, gj = ((mx - ox) / r).astype(int), ((my - oy) / r).astype(int)
 ok = (gi >= 0) & (gi < w) & (gj >= 0) & (gj < h)
 frame = np.zeros((nrows, cols), dtype=np.uint8)

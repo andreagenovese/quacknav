@@ -24,9 +24,11 @@ call() { python3 $Q/scripts/twin/call.py --robotd $STATE/robotd.sock "$@"; }
 nav() { python3 -c '
 import json,socket,sys
 s=socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(sys.argv[1]); f=s.makefile("rw")
-f.write(json.dumps({"jsonrpc":"2.0","id":1,"method":"nav.call","params":{"name":sys.argv[2],"args":json.loads(sys.argv[3])}})+"\n"); f.flush(); print(f.readline().strip()[:400])' $STATE/nav.sock "$@"; }
+f.write(json.dumps({"jsonrpc":"2.0","id":1,"method":"nav.call","params":{"name":sys.argv[2],"args":json.loads(sys.argv[3])}})+"\n"); f.flush(); print(f.readline().strip())' $STATE/nav.sock "$@"; }
 M=$MICRODUCK/target/debug
-RUST_LOG=info $M/mapd --config $STATE/robotd.toml --socket $STATE/pmap.sock --robot-socket $STATE/robotd.sock \
+# mapd maps only with [map] enabled; robotd's own config leaves it off.
+{ cat $STATE/robotd.toml; printf '\n[map]\nenabled = true\n'; } > $STATE/mapd.toml
+RUST_LOG=info $M/mapd --config $STATE/mapd.toml --socket $STATE/pmap.sock --robot-socket $STATE/robotd.sock \
   --tof-socket $STATE/tof.sock --map $STATE/pollen-map > $OUT/mapd.log 2>&1 & MAPD=$!
 python3 $HERE/walklog.py $PORT $OUT/walk.tsv & W1=$!
 POSEERR_DT=2 python3 $Q/scripts/twin/houses/poseerr.py $STATE/nav.sock $PORT $OUT/ours.tsv & W2=$!
@@ -40,12 +42,18 @@ if [ $DRIVER = autod ]; then
   while [ $(( $(date +%s) - T0 )) -lt $SECS ]; do sleep 10; done
   call robot.autonomous '{"active": false}' >> $OUT/drive.log 2>&1; sleep 5; kill $AUTOD
 else
-  nav robot.map_explore "{\"max_s\": $SECS}" > $OUT/drive.log
+  # A duck not yet sure of its pose refuses to explore: ask again until it takes it.
+  explore_state() { nav robot.map_status '{}' | python3 -c 'import json,sys; r=json.loads(sys.stdin.read()).get("result") or {}; print((r.get("explore") or {}).get("state", "?"))'; }
+  until nav robot.map_explore "{\"max_s\": $SECS}" | tee -a $OUT/drive.log | grep -q '"result"'; do
+    [ $(( $(date +%s) - T0 )) -gt 120 ] && { echo "explore never accepted" >> $OUT/drive.log; break; }
+    sleep 5
+  done
+  T0=$(date +%s)
   while [ $(( $(date +%s) - T0 )) -lt $(( SECS + 120 )) ]; do
-    s=$(nav robot.map_status '{}'); echo "$s" | grep -q '"state":"running"' || { [ $(( $(date +%s) - T0 )) -gt 60 ] && break; }
+    [ "$(explore_state)" = running ] || { [ $(( $(date +%s) - T0 )) -gt 30 ] && break; }
     sleep 10
   done
-  echo "explore ended after $(( $(date +%s) - T0 )) s: $(nav robot.map_status '{}' | grep -o '"explore":{[^}]*}')" >> $OUT/drive.log
+  echo "explore ended after $(( $(date +%s) - T0 )) s: $(explore_state)" >> $OUT/drive.log
 fi
 sleep 5
 nav robot.map_save '{"name": "ab"}' >> $OUT/drive.log
