@@ -19,19 +19,24 @@ pub use detect::{ask, resolve};
 
 /// Daemons that walk alike: what robotd's policies do with a twist, and so
 /// the gait's numbers under velstand. alpha's policies never changed, so
-/// its numbers are the same on every line.
+/// its numbers are the same on every line. A line is named after the daemon
+/// it first came with; the walk is what it stands for: daemon 0.19.0 on
+/// pins policy sets v9 and v10, whose velstand is set v7's file byte for
+/// byte, so those daemons are on line 0.16 again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Line {
-    /// Up to daemon-v0.16.1: policy set v7 and before (validated on
-    /// daemon-v0.16.1).
+    /// Up to daemon-v0.16.1, and daemon-v0.19.0 on: velstand of policy set
+    /// v7 (also sets v9 and v10). Validated on daemon-v0.16.1; walks the same
+    /// on daemon-v0.21.1 with set v10 (gaitprobe, 2026-11-14).
     V0_16,
-    /// daemon-v0.16.2 on: policy set v8 (validated on daemon-v0.17.6).
+    /// daemon-v0.16.2 to v0.18.x: policy set v8 (validated on daemon-v0.17.6).
     V0_17,
 }
 
 impl Line {
-    /// The newest line: what an unknown, newer daemon is taken for.
-    pub const LATEST: Line = Line::V0_17;
+    /// What an unknown, newer daemon is taken for: the newest daemons'
+    /// walk (set v10's velstand is set v7's).
+    pub const LATEST: Line = Line::V0_16;
 
     /// As the config and a pilot's `meta.daemon` spell it.
     pub fn name(self) -> &'static str {
@@ -44,14 +49,16 @@ impl Line {
     /// The release the line was validated on, for the log.
     pub fn validated_on(self) -> &'static str {
         match self {
-            Line::V0_16 => "daemon-v0.16.1, policy set v7",
+            Line::V0_16 => "daemon-v0.16.1, policy set v7 (and daemon-v0.21.1, set v10: the same velstand)",
             Line::V0_17 => "daemon-v0.17.6, policy set v8",
         }
     }
 
-    /// The line a release belongs to: v0.16.2 brought set v8.
+    /// The line a release belongs to: v0.16.2 brought set v8, v0.19.0 set v9
+    /// (set v7's velstand again).
     pub fn of(major: u64, minor: u64, patch: u64) -> Line {
-        if (major, minor, patch) >= (0, 16, 2) { Line::V0_17 } else { Line::V0_16 }
+        let v = (major, minor, patch);
+        if v >= (0, 16, 2) && v < (0, 19, 0) { Line::V0_17 } else { Line::V0_16 }
     }
 
     /// `"0.16"` and `"0.17"` name a line; a release (`"0.16.1"`, `"v0.17.6"`,
@@ -130,6 +137,9 @@ mod tests {
             ("v0.17.6", Line::V0_17),
             ("daemon-v0.17.6", Line::V0_17),
             ("0.18.0", Line::V0_17),
+            ("0.18.8", Line::V0_17),
+            ("0.19.0", Line::V0_16),
+            ("daemon-v0.21.1", Line::V0_16),
         ] {
             assert_eq!(Line::parse(text), Some(line), "{text}");
         }
@@ -165,6 +175,6 @@ mod tests {
         assert_eq!((old.m_per_s, old.yaw_rate_per_unit, old.turn_in_place_rad_s, old.yaw_trim), (0.115, 0.62, 1.5, 0.02));
         // Set v8: slower forward, turns about twice as fast, veers left.
         assert_eq!((new.m_per_s, new.yaw_rate_per_unit, new.turn_in_place_rad_s, new.yaw_trim), (0.095, 1.1, 1.0, -0.03));
-        assert!(Line::V0_16 < Line::LATEST);
+        assert_eq!(Line::LATEST, Line::V0_16, "the newest daemons walk set v7's velstand");
     }
 }

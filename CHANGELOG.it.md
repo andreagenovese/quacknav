@@ -15,6 +15,22 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Modificato
 
+- **Il daemon di Pollen dalla 0.19 cammina di nuovo con il velstand del
+  set v7.** Dalla daemon-v0.19.0 Pollen fissa il set di policy v9, poi il
+  v10 (0.21.0): entrambi portano il velstand del set v7 byte per byte,
+  mentre quack-navd prendeva ogni daemon dalla 0.16.2 per la camminata del
+  set v8 — il doppio della velocità di rotazione, e una papera su 0.21 che
+  quasi non girava. La linea 0.16 ora copre dalla 0.19.0 in poi, e con
+  `daemon = "auto"` quack-navd chiede a robotd quale file gira nello slot
+  della camminata (`robot.policies`) e riconosce quelli dei set v7 e v8 dai
+  loro byte, perché l'aggiornamento di Pollen può cambiare set senza una
+  release del daemon; un file sconosciuto rimanda alla versione. Misurato
+  sul gemello fianco a fianco, daemon 0.21.1 + set v10 contro 0.16.1 + set
+  v7: 0,087 contro 0,085 m/s a vx 0,3, le stesse velocità di rotazione.
+  A/B sul gemello su 0.21.1 + set v10, 4 giri: `main` arrivato 0/24 e
+  8/24, il ramo 24/24 e 24/24; banco e scudi a 600 semi uguali a `main`
+  episodio per episodio.
+
 - **Dopo un trasporto, una papera persa si cerca vicino a dove l'ha
   messa il suo cammino.** La mappa ombra (la mappa camminata dall'avvio)
   si confronta con quella salvata ogni 30 s, e quando i confronti

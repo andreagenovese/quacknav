@@ -414,15 +414,20 @@ v7's barely moved). One key chooses which daemon quack-navd drives for:
 
 ```toml
 daemon = "auto"     # the default: robotd says which it is at start
-daemon = "0.16"     # up to daemon-v0.16.1 (policy set v7)
-daemon = "0.17"     # daemon-v0.16.2 on (policy set v8)
+daemon = "0.16"     # policy set v7's walk: up to daemon-v0.16.1, and v0.19.0 on
+daemon = "0.17"     # policy set v8's walk: daemon-v0.16.2 to v0.18.x
 ```
 
 A release works as well (`"0.16.1"`, `"0.17.6"`). With `"auto"` — or no
 `daemon` at all, as in every config written before it — quack-navd asks
 robotd at start (`hello`) and, if robotd says nothing within 30 s, takes
 the newest line, since Pollen's ducks update themselves; the log names the
-line taken (`journalctl -u quack-navd | grep daemon:`). A named line wins
+line taken (`journalctl -u quack-navd | grep daemon:`). From daemon-v0.19.0
+Pollen went back to set v7's velstand (sets v9 and v10 carry it byte for
+byte), and its updater can change the set without a new daemon, so with
+`"auto"` quack-navd first asks robotd which file the walk slot runs
+(`robot.policies`) and knows the walk by its bytes; only a file it does not
+know falls back to the version. A named line wins
 over robotd, which is only said in the log when it disagrees. The daemon
 sets velstand's numbers and which pilot may fly
 ([docs/rl-pilot.md](docs/rl-pilot.md)); alpha is the same on every line.

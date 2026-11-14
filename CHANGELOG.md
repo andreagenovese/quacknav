@@ -13,6 +13,20 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Changed
 
+- **Pollen's daemon 0.19 and on walk set v7's velstand again.** From
+  daemon-v0.19.0 Pollen pins policy set v9, then v10 (0.21.0): both carry
+  set v7's velstand byte for byte, while quack-navd took every daemon from
+  0.16.2 on for set v8's walk — twice the turn rate, and a duck on 0.21
+  that barely turned. The 0.16 line now covers 0.19.0 on, and with
+  `daemon = "auto"` quack-navd asks robotd which file the walk slot runs
+  (`robot.policies`) and knows set v7's and set v8's by their bytes, since
+  Pollen's updater can change the set without a daemon release; an unknown
+  file falls back to the version. Measured on the twin side by side,
+  daemon 0.21.1 + set v10 against 0.16.1 + set v7: 0.087 against 0.085 m/s
+  at vx 0.3, the same yaw rates. Twin A/B on 0.21.1 + set v10, 4 rounds:
+  `main` arrived 0/24 and 8/24, the branch 24/24 and 24/24; bench and
+  600-seed shields the same as `main` to the episode.
+
 - **After a carry, a lost duck looks for itself near where its walk put
   it.** The shadow map (the map walked since boot) fits the saved map
   every 30 s, and once its fits agree it seeds the windows with a pose

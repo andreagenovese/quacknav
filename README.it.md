@@ -437,15 +437,20 @@ muoveva). Una sola chiave sceglie per quale daemon guida quack-navd:
 
 ```toml
 daemon = "auto"     # il default: robotd dice quale è all'avvio
-daemon = "0.16"     # fino alla daemon-v0.16.1 (set di policy v7)
-daemon = "0.17"     # dalla daemon-v0.16.2 (set di policy v8)
+daemon = "0.16"     # la camminata del set v7: fino alla daemon-v0.16.1, e dalla v0.19.0
+daemon = "0.17"     # la camminata del set v8: dalla daemon-v0.16.2 alla v0.18.x
 ```
 
 Va bene anche una release (`"0.16.1"`, `"0.17.6"`). Con `"auto"` — o senza
 `daemon`, come in ogni configurazione scritta prima — quack-navd lo chiede
 a robotd all'avvio (`hello`) e, se robotd non risponde entro 30 s, prende
 la linea più nuova, perché le papere di Pollen si aggiornano da sole; il
-log dice quale ha preso (`journalctl -u quack-navd | grep daemon:`). Una
+log dice quale ha preso (`journalctl -u quack-navd | grep daemon:`). Dalla
+daemon-v0.19.0 Pollen è tornata al velstand del set v7 (i set v9 e v10 lo
+portano byte per byte), e il suo aggiornamento può cambiare set senza un
+daemon nuovo; così con `"auto"` quack-navd chiede prima a robotd quale file
+gira nello slot della camminata (`robot.policies`) e la riconosce dai suoi
+byte; solo un file che non conosce lo rimanda alla versione. Una
 linea scritta vince su robotd, che è solo detto nel log quando non
 coincide. Il daemon decide i numeri di velstand e quale pilota può volare
 ([docs/rl-pilot.it.md](docs/rl-pilot.it.md)); alpha è uguale su ogni
