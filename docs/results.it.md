@@ -1633,6 +1633,43 @@ casa_arredata, daemon-v0.17.6 + set v8, due gemelli alla volta
   log del ramo), quindi le cadute sono il rumore del gemello; ogni caduta
   del ramo è stata recuperata e il viaggio è arrivato.
 
+### daemon 0.21 e set di policy v10: la camminata è quella del set v7 (2026-11-13/14)
+
+La daemon-v0.19.0 di Pollen fissa il set di policy v9 e la v0.21.0 il set
+v10; entrambi portano il `velstand.onnx` del set v7 byte per byte (sha256
+`ce894d30b334…`; quello del set v8 è `2fc7f8ee6acd…`). quack-navd mandava
+ogni daemon dalla 0.16.2 alla linea 0.17, la camminata del set v8.
+
+- **Gaitprobe, lo stesso gemello (BAM), due gemelli fianco a fianco, 3
+  ripetizioni:**
+
+  | | 0.21.1 + set v10 | 0.16.1 + set v7 |
+  |---|---|---|
+  | velocità a vx 0,3 | 0,087–0,088 m/s | 0,085–0,086 m/s |
+  | rotazione per unità, camminando | 0,46–0,73 | 0,50–0,69 |
+  | rotazione sul posto a ±1,0 | 2–6 °/s | 2–6 °/s |
+  | rotazione sul posto a ±1,5 | 29–36 / 42–43 °/s | 25–31 / 44–46 °/s |
+  | deriva in 10 s dritti | −29…+1,5° | −12…−14° |
+
+- **La correzione:** dalla 0.19.0 è di nuovo la linea 0.16; con `"auto"` il
+  file dello slot della camminata (`robot.policies`) dice la linea dai suoi
+  byte (FNV-1a), prima della versione. Dal vivo: 0.21.1 + set v10 → 0.16,
+  0.17.6 + set v8 → 0.17.
+- **A/B su daemon 0.21.1 + set v10**, BAM, stick, 4 giri per casa, `main`
+  7104b7f contro il ramo: banco (840 viaggi) e scudi a 600 semi (12.600)
+  identici episodio per episodio. Viaggi sul gemello:
+
+  | casa | `main` arrivati, cadute (a terra), s medi | ramo arrivati, cadute (a terra), s medi |
+  |---|---|---|
+  | casa_ingombra | 0/24, 0, — | 24/24, 5 (0), 116 |
+  | casa_arredata | 8/24, 0 (0), 172 | 24/24, 0, 93 |
+
+  `main` su 0.21 girava di 4–9° dove ne chiedeva molti di più (la velocità
+  di rotazione della linea 0.17 sulla camminata del set v7) e finiva i suoi
+  300 s senza percorrere un tratto. I numeri del ramo sono quelli della
+  linea 0.16 su 0.16.1 (24/24, 113 s e 24/24, 94 s); le sue cinque cadute
+  sono state tutte recuperate e i viaggi sono arrivati.
+
 ## Limiti noti
 
 - **Il sensore non vede il pavimento più vicino di 0,4–0,6 m**

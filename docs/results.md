@@ -1522,6 +1522,40 @@ daemon-v0.17.6 + set v8, two twins at a time (`rl-runs/twin-work/P8/`).
   logs), so the falls are the twin's noise; every fall in the branch's
   arm was recovered and the journey arrived.
 
+### daemon 0.21 and policy set v10: the walk is set v7's (2026-11-13/14)
+
+Pollen's daemon-v0.19.0 pins policy set v9 and v0.21.0 set v10; both ship
+set v7's `velstand.onnx` byte for byte (sha256 `ce894d30b334…`; set v8's is
+`2fc7f8ee6acd…`). quack-navd mapped every daemon from 0.16.2 on to the 0.17
+line, set v8's walk.
+
+- **Gaitprobe, the same twin (BAM), two twins side by side, 3 repeats:**
+
+  | | 0.21.1 + set v10 | 0.16.1 + set v7 |
+  |---|---|---|
+  | speed at vx 0.3 | 0.087–0.088 m/s | 0.085–0.086 m/s |
+  | yaw rate per unit, walking | 0.46–0.73 | 0.50–0.69 |
+  | turn in place at ±1.0 | 2–6 °/s | 2–6 °/s |
+  | turn in place at ±1.5 | 29–36 / 42–43 °/s | 25–31 / 44–46 °/s |
+  | veer in 10 s straight | −29…+1.5° | −12…−14° |
+
+- **The fix:** 0.19.0 on is the 0.16 line again; with `"auto"` the walk
+  slot's file (`robot.policies`) names the line by its bytes (FNV-1a),
+  before the version. Live: 0.21.1 + set v10 → 0.16, 0.17.6 + set v8 → 0.17.
+- **A/B on daemon 0.21.1 + set v10**, BAM, stick, 4 rounds a house, `main`
+  7104b7f against the branch: bench (840 journeys) and 600-seed shields
+  (12,600) identical to the episode. Journeys on the twin:
+
+  | house | `main` arrived, falls (down), mean s | branch arrived, falls (down), mean s |
+  |---|---|---|
+  | casa_ingombra | 0/24, 0, — | 24/24, 5 (0), 116 |
+  | casa_arredata | 8/24, 0 (0), 172 | 24/24, 0, 93 |
+
+  `main` on 0.21 turned 4–9° where it asked for far more (the 0.17 line's
+  turn rate on set v7's walk) and ran out of its 300 s with no leg walked.
+  The branch's numbers match the 0.16 line's on 0.16.1 (24/24, 113 s and
+  24/24, 94 s); its five falls were all recovered and the journeys arrived.
+
 ## Known limits
 
 - **The sensor cannot see the floor nearer than 0.4–0.6 m** (2026-10-27):
