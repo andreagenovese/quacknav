@@ -1214,6 +1214,12 @@ impl Mapper {
     /// Soft suspicion: keep tracking odometry, ink nothing, and let the
     /// windows either confirm the carried pose, refute it (→ search), or
     /// exhaust the give-up budget.
+    /// Whether the map holds anything a window could be judged against:
+    /// inked by this mapper, or loaded with the session.
+    fn mapped(&self) -> bool {
+        self.windows > 0 || self.slam.render().is_some_and(|g| g.log_raw().iter().any(|&l| l != 0))
+    }
+
     fn arm_suspicion(&mut self) {
         self.lost = true;
         self.suspect = 0;
@@ -1540,7 +1546,11 @@ impl Mapper {
             self.sit_near = false;
             notes.push(Note::SatAfterFall);
         }
-        if (sample.sitting || sample.fallen) && !self.lost {
+        // Not before the map has anything on it: a duck switched on seated on
+        // a fresh map has nowhere to be carried from, and a suspicion no
+        // window can judge (there is no map) never lifts. Pollen's real
+        // sessions start seated, and on them not one window inked.
+        if (sample.sitting || sample.fallen) && !self.lost && self.mapped() {
             self.arm_suspicion();
             // A sit with no hand on the duck: Pollen's duck on its own sits
             // to nap and walks on, and a whole-map search through a
@@ -3557,6 +3567,26 @@ mod tests {
         });
         let pose = confirmed.expect("confirmation shows up as a relocalization");
         assert!((pose.0 - before.0).hypot(pose.1 - before.1) < 0.05);
+    }
+
+    /// A duck switched on seated, on a fresh map, maps once it stands: the
+    /// sit has nothing to make suspect (Pollen's real sessions start so).
+    #[test]
+    fn a_duck_woken_seated_on_a_fresh_map_maps_once_it_stands() {
+        let mut mapper = Mapper::new(MapperConfig::default(), Slam::new(SlamConfig::default()));
+        let mut notes = Vec::new();
+        let mut t = 0.0;
+        for _ in 0..150 {
+            mapper.observe(t, MapperSample { odom: (0.0, 0.0, 0.0), moving: false, sitting: true, fallen: false }, &mut notes);
+            t += 0.02;
+        }
+        assert!(mapper.tracking(), "a sit on an empty map must not make the pose suspect");
+        t = drive(&mut mapper, t, (0.0, 0.0, 0.0), 8.0, &mut notes);
+        t = walk_in(&mut mapper, t, (0.0, 0.0, 0.0), (0.9, -0.6, -1.2), 2.0, &mut notes, room_scan);
+        drive(&mut mapper, t, (0.9, -0.6, -1.2), 8.0, &mut notes);
+        assert!(mapper.tracking());
+        assert!(mapper.mapped(), "standing windows must ink the map");
+        assert!(!notes.iter().any(|n| matches!(n, Note::SuspectAfterSit)), "{notes:?}");
     }
 
     /// A fall arms the same suspicion as a sit, and an unmoved robot
