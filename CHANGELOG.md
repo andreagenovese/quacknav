@@ -13,6 +13,24 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Changed
 
+- **A sit no hand was seen in keeps the search near, as a fall does.**
+  A sit made the pose suspect and the search global at once; beside
+  Pollen's `autod`, which sits often and walks on, every sit risked a
+  confirmed alias across the room (pollen_vslam, four symmetric pillars:
+  7.5 m off). Now the search stays within 1 m and 0.6 rad of the carried
+  pose until a pick-up or six refuting windows say it was carried
+  (`MAPLOC_SIT_NEAR=0`, as before). pollen_vslam under `autod`, 2 runs a
+  side: our pose error 93 and 118 cm before, 12 and 28 cm after; bench,
+  600-seed shields identical to the episode; find-yourself 26/36 against
+  27/36 right, none wrong; journeys 47/48 both.
+
+- **A duck switched on seated on a fresh map maps.** A sit or a fall made
+  the pose suspect even with nothing on the map, and a suspicion no window
+  can judge never lifted: on Pollen's real recordings, which start seated,
+  not one window inked. A sit or a fall now arms the suspicion only once
+  the map holds something. Bench and shields identical to the episode
+  (the twin starts standing).
+
 - **Pollen's daemon 0.19 and on walk set v7's velstand again.** From
   daemon-v0.19.0 Pollen pins policy set v9, then v10 (0.21.0): both carry
   set v7's velstand byte for byte, while quack-navd took every daemon from

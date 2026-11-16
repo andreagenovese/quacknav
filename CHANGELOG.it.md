@@ -15,6 +15,26 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Modificato
 
+- **Una seduta senza mano vista tiene la ricerca vicina, come una caduta.**
+  Una seduta rendeva la posa sospetta e la ricerca globale subito; accanto
+  ad `autod` di Pollen, che si siede spesso e poi riparte, ogni seduta
+  rischiava un alias confermato dall'altra parte della stanza
+  (pollen_vslam, quattro colonne simmetriche: 7,5 m di errore). Ora la
+  ricerca resta entro 1 m e 0,6 rad dalla posa portata finché una presa in
+  mano o sei finestre che la smentiscono dicono che è stata trasportata
+  (`MAPLOC_SIT_NEAR=0`, come prima). pollen_vslam con `autod`, 2 prove per
+  lato: errore della nostra posa 93 e 118 cm prima, 12 e 28 cm dopo; banco
+  e scudi da 600 semi identici episodio per episodio; ritrovarsi 26/36
+  contro 27/36 giusti, nessuno sbagliato; percorsi 47/48 entrambi.
+
+- **Una papera accesa seduta su una mappa nuova mappa.** Una seduta o una
+  caduta rendevano la posa sospetta anche con la mappa vuota, e un sospetto
+  che nessuna finestra può giudicare non si toglieva mai: sulle
+  registrazioni reali di Pollen, che partono sedute, non si inchiostrava
+  nemmeno una finestra. Ora seduta o caduta armano il sospetto solo quando
+  la mappa contiene qualcosa. Banco e scudi identici episodio per episodio
+  (sul gemello la papera parte in piedi).
+
 - **Il daemon di Pollen dalla 0.19 cammina di nuovo con il velstand del
   set v7.** Dalla daemon-v0.19.0 Pollen fissa il set di policy v9, poi il
   v10 (0.21.0): entrambi portano il velstand del set v7 byte per byte,

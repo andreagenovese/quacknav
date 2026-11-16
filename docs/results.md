@@ -1556,7 +1556,38 @@ line, set v8's walk.
   The branch's numbers match the 0.16 line's on 0.16.1 (24/24, 113 s and
   24/24, 94 s); its five falls were all recovered and the journeys arrived.
 
+### A sit keeps the search near; woken seated (2026-11-14/15)
+
+- **Sit-near**, A/B on the twin, one binary, base `MAPLOC_SIT_NEAR=0`:
+  bench (840) and 600-seed shields (12,600) identical to the episode.
+
+  | | base | sit-near |
+  |---|---|---|
+  | find-yourself right (carry, fall, fall+carry; 2 houses × 6) | 26/36, 0 wrong | 27/36, 0 wrong |
+  | journeys, casa_ingombra / casa_arredata | 23/24, 24/24 | 23/24, 24/24 |
+  | pollen_vslam under `autod`, our ATE aligned (2 runs) | 93, 118 cm | 12, 28 cm |
+  | the same, worst moment | 2.7, 5.3 m | 0.36, 1.19 m |
+
+  `autod` sat about ten times a run; each sit made the search global while
+  it walked on, and in the room of four symmetric pillars a wrong basin was
+  confirmed. Pollen's own mapd, beside it on the same runs: 46, 3, 146 and
+  12 cm.
+- **Woken seated**: bench and shields identical to the episode. Measured on
+  Pollen's real sessions (salone_jj s2, s3, scored by their `mtruth`): before,
+  no window inked; after, the stops land 2.8 and 9.9 cm median (Pollen's
+  maploc 2.8 and 5.5 cm).
+
 ## Known limits
+
+- **On Pollen's real recordings we do not find ourselves after a carry**
+  (2026-11-15, salone_jj s2 and s3 with their ground truth): Pollen's maploc
+  found itself after 5 of 10 carries, ours after none. Every search after the
+  carry has its best and second basin within 1–2 cm of residual and is
+  refused as not unique, because our map of the real room is not clean
+  enough: walls doubled about 25 cm apart, stops in s3 at 10–17 cm, worse
+  than the odometry alone (Pollen 5.5 cm). The twin does not show it. Not
+  yet understood: changing the head's timing (5–220 ms) moves s3 without a
+  trend, and two sessions are too few to tune on.
 
 - **The sensor cannot see the floor nearer than 0.4–0.6 m** (2026-10-27):
   its nearest row lands 0.60 m out at −3°, 0.52 at −6°, 0.42 at the

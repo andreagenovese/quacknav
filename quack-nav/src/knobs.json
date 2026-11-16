@@ -235,6 +235,17 @@
    "doc": "How often the shadow asks, how many answers in a row must agree, and what an answer must be (the homecoming's adoption rule, see quack-nav's `HomecomingConfig`, measured on 27 replayed wakes: 626 of 655 right answers pas…"
   },
   {
+   "name": "MAPLOC_SIT_NEAR",
+   "group": "MAPLOC",
+   "read_as": "on unless 0",
+   "type": "switch",
+   "default": "1",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`)."
+  },
+  {
    "name": "MAPLOC_VALLEY_CROSS",
    "group": "MAPLOC",
    "read_as": "on unless 0",
