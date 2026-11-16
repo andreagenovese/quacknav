@@ -777,6 +777,8 @@ pub struct Mapper {
     /// The near search came from a sit, not a fall: the windows that refute
     /// the carried pose are counted, to widen it as after a fall.
     sit_near: bool,
+    /// Searches run near the carried pose since a sit armed it.
+    near_searches: u32,
     /// Booted on a saved map and not yet confirmed anywhere on it: the
     /// confirmation of a candidate needs travel, not just a second look.
     booting: bool,
@@ -955,6 +957,16 @@ fn held_believed_s() -> f32 {
 /// 2026-11-15; otherwise a sit holds it near the carried pose, as a fall
 /// does (see `after_fall_near`), until a pick-up or the windows that refute
 /// that pose (`carried_after_windows`) say it was carried.
+/// `MAPLOC_SIT_NEAR_SEARCHES`: 0 off; see the search in `absorb_window`.
+fn sit_near_searches() -> u32 {
+    std::env::var("MAPLOC_SIT_NEAR_SEARCHES").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+/// `MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`.
+fn carry_yaw_deg() -> f32 {
+    std::env::var("MAPLOC_CARRY_YAW_DEG").ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0)
+}
+
 fn sit_near() -> bool {
     std::env::var("MAPLOC_SIT_NEAR").map_or(true, |v| v != "0")
 }
@@ -1175,6 +1187,7 @@ impl Mapper {
             after_fall: false,
             fall_near: false,
             sit_near: false,
+            near_searches: 0,
             resumed_from_session: false,
             booting: false,
             lost_windows: 0,
@@ -1222,6 +1235,7 @@ impl Mapper {
 
     fn arm_suspicion(&mut self) {
         self.lost = true;
+        self.near_searches = 0;
         self.suspect = 0;
         self.unjudged = 0;
         self.seed_agreed = 0;
@@ -1285,6 +1299,16 @@ impl Mapper {
         } else if held && !self.held && !self.booting && held_believed_s() > 0.0 {
             self.held_pending = true;
             notes.push(Note::PickedUpDoubted);
+            // A doubted pick-up is at least a sit: the pose is suspect until a
+            // window confirms it (cheap when it was not moved), searched near.
+            if std::env::var("MAPLOC_DOUBT_AS_SIT").is_ok_and(|v| v == "1") && !self.lost && self.mapped() {
+                self.arm_suspicion();
+                if self.cfg.sit_near {
+                    self.fall_near = true;
+                    self.sit_near = true;
+                }
+                notes.push(Note::SuspectAfterSit);
+            }
         } else if held && !self.held && !self.booting {
             self.fall_near = false;
             self.sit_near = false;
@@ -1382,6 +1406,19 @@ impl Mapper {
     /// (`MAPLOC_SEED_NEAR_M`, 1.0 m by default, 0 off; within 0.6 rad),
     /// at an accepted residual; none when two or more distinct basins
     /// are near — the window cannot tell which the shadow meant.
+    /// The search's config for a pose carried by odometry to `now`: past the
+    /// boot the gyro's heading holds through a carry, a sit or a fall, so
+    /// only headings within `MAPLOC_CARRY_YAW_DEG` of `now`'s are searched
+    /// (0: the whole circle).
+    fn search_cfg(&self, now: Pose2) -> RelocalizeConfig {
+        let mut c = self.cfg.relocalize.clone();
+        let tol = carry_yaw_deg();
+        if tol > 0.0 && !self.booting {
+            c.yaw_window = Some((now.2, tol.to_radians()));
+        }
+        c
+    }
+
     fn seed_near(&self, grid: &mut OccupancyGrid, composite: &Scan, seed: Pose2) -> Option<Pose2> {
         let radius = std::env::var("MAPLOC_SEED_NEAR_M").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0);
         if radius <= 0.0 {
@@ -2030,7 +2067,22 @@ impl Mapper {
                 }
                 return;
             }
-            let searched = relocalize_against_grid(&mut grid, &probe, &self.cfg.relocalize).map(|mut r| {
+            // A sit's nearby search, like Pollen's, has a few windows: past
+            // `MAPLOC_SIT_NEAR_SEARCHES` the whole map is searched (at the
+            // gyro's heading when `MAPLOC_CARRY_YAW_DEG` is on). The windows
+            // that would refute the carried pose are often unjudgeable on a
+            // real duck, and the right answer a metre off was refused for a
+            // minute (salone_jj s2, 2026-11-16).
+            if self.sit_near && sit_near_searches() > 0 {
+                self.near_searches += 1;
+                if self.near_searches > sit_near_searches() {
+                    self.fall_near = false;
+                    self.sit_near = false;
+                    notes.push(Note::SearchWidened);
+                }
+            }
+            let rcfg = self.search_cfg(now);
+            let searched = relocalize_against_grid(&mut grid, &probe, &rcfg).map(|mut r| {
                 if self.fall_near {
                     after_fall_near(&mut r, now, &self.cfg);
                 }

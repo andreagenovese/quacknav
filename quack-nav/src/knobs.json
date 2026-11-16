@@ -13,6 +13,17 @@
    "doc": "`MAPLOC_CARRIED_AFTER=n`: the windows that refute the carried pose before the search widens (see `MapperConfig::carried_after_windows`); 0 keeps the search near and the give-up, as before 2026-11-09."
   },
   {
+   "name": "MAPLOC_CARRY_YAW_DEG",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`."
+  },
+  {
    "name": "MAPLOC_CONFIRM_TRAVEL",
    "group": "MAPLOC",
    "read_as": "number (default 0.5)",
@@ -22,6 +33,17 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "At boot, how far the body must have moved between the window that nominated a candidate and the one that confirms it."
+  },
+  {
+   "name": "MAPLOC_DOUBT_AS_SIT",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near."
   },
   {
    "name": "MAPLOC_FROZEN_RESIDUAL_BAR",
@@ -49,7 +71,7 @@
   {
    "name": "MAPLOC_HEAD_LEAD_MS",
    "group": "MAPLOC",
-   "read_as": "number (default -60); number (default 5)",
+   "read_as": "a path, or a value; number (default -60); number (default 5)",
    "type": "number",
    "default": "-60",
    "where": [
@@ -240,6 +262,17 @@
    "read_as": "on unless 0",
    "type": "switch",
    "default": "1",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "A fall holds to it too, see `after_fall_near`, and so does a sit on its feet (`MAPLOC_SIT_NEAR`);"
+  },
+  {
+   "name": "MAPLOC_SIT_NEAR_SEARCHES",
+   "group": "MAPLOC",
+   "read_as": "number (default 0)",
+   "type": "number",
+   "default": "0",
    "where": [
     "maploc/src/mapper.rs"
    ],
