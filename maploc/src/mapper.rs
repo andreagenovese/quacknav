@@ -993,6 +993,11 @@ fn island_windows() -> usize {
     std::env::var("MAPLOC_ISLAND_WINDOWS").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
+/// `MAPLOC_ISLAND_SPOT_M`: see `Mapper::island_scan`.
+fn island_spot_m() -> f32 {
+    std::env::var("MAPLOC_ISLAND_SPOT_M").ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0)
+}
+
 /// `MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`.
 fn carry_yaw_deg() -> f32 {
     std::env::var("MAPLOC_CARRY_YAW_DEG").ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0)
@@ -1454,6 +1459,13 @@ impl Mapper {
         let keep = island_windows();
         if keep == 0 {
             return None;
+        }
+        // `MAPLOC_ISLAND_SPOT_M`: only windows taken within this much of
+        // here by odometry (0: every one) — the stands of one panorama, so
+        // the wide scan is not smeared by the drift of a walk between them.
+        let spot = island_spot_m();
+        if spot > 0.0 {
+            self.island.retain(|(then, _)| (then.0 - now.0).hypot(then.1 - now.1) <= spot);
         }
         let mut wide = composite.clone();
         for (then, scan) in &self.island {

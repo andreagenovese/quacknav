@@ -125,6 +125,17 @@
    "doc": "How far the body must have got from where it first saw a hypothesis before the hypothesis can be believed — the chord, not the path."
   },
   {
+   "name": "MAPLOC_ISLAND_SPOT_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_ISLAND_SPOT_M`: see `Mapper::island_scan`."
+  },
+  {
    "name": "MAPLOC_ISLAND_WINDOWS",
    "group": "MAPLOC",
    "read_as": "number (default 0)",
@@ -801,6 +812,17 @@
     "quack-nav/src/rlnav/trace.rs"
    ],
    "doc": "`QK_RL_TRACE`: what the duck did and saw, leg by leg, for the calibration (`quack-rl`'s `rl_calib`, docs/rl-pilot.md)."
+  },
+  {
+   "name": "QK_SEARCH_FULL_SCAN",
+   "group": "QK",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "quack-nav/src/homecoming/search.rs"
+   ],
+   "doc": "The scan of the whole horizon; `None` when maploc confirms the pose on the way — asked at every quarter turn: confirmed at the first of four, the rest of the scan, the turn back and a leg ran 43 s on a pose already home …"
   },
   {
    "name": "QK_SEEN_AHEAD_M",

@@ -60,6 +60,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `QK_RIM_TOUR` | 1 on, 0 off, else the caller's default | `quack-nav/src/explore/rim_tour.rs` | `QK_RIM_TOUR=0`: no rounds of the holes. |
 | `QK_RL_POLICY` | a value | `quack-nav/src/rlnav/mod.rs` | `QK_RL_POLICY`: the pilot (docs/rl-pilot.md) that flies the stick's legs; |
 | `QK_RL_TRACE` | a value | `quack-nav/src/rlnav/trace.rs` | `QK_RL_TRACE`: what the duck did and saw, leg by leg, for the calibration (`quack-rl`'s `rl_calib`, docs/rl-pilot.md). |
+| `QK_SEARCH_FULL_SCAN` | on only if 1 | `quack-nav/src/homecoming/search.rs` | The scan of the whole horizon; `None` when maploc confirms the pose on the way — asked at every quarter turn: confirmed at the first of four, the rest of the scan, the turn back and a leg ran 43 s on a pose already home … |
 | `QK_SEEN_AHEAD_M` | number (default 0.35) | `quack-nav/src/explore/stick.rs` | `QK_SEEN_AHEAD_M`: [`SEEN_AHEAD_M`] for an experiment. |
 | `QK_SPIN_WATCH` | on unless 0 | `quack-nav/src/explore/gait.rs` | `QK_SPIN_WATCH=0`: turn in place without watching the sensor, as before. |
 | `QK_STICK_CAREFUL` | 1 on, 0 off, else the caller's default | `quack-nav/src/explore/navigate.rs` |  |
@@ -81,6 +82,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_HEAD_LEAD_MS` | number (default 5) | `quack-nav/src/mapd/mod.rs`, `maploc/src/bench.rs` | `MAPLOC_HEAD_LEAD_MS`: the frame is paired with the head and the trunk's tilt this much after its stamp; negative is before. |
 | `MAPLOC_HYP_LEAD` | number (default 3) | `maploc/src/mapper.rs` | How many hits the leading hypothesis must have over the runner-up before it is nominated. |
 | `MAPLOC_HYP_TRAVEL` | number (default 1.0) | `maploc/src/mapper.rs` | How far the body must have got from where it first saw a hypothesis before the hypothesis can be believed — the chord, not the path. |
+| `MAPLOC_ISLAND_SPOT_M` | number (default 0.0) | `maploc/src/mapper.rs` | `MAPLOC_ISLAND_SPOT_M`: see `Mapper::island_scan`. |
 | `MAPLOC_ISLAND_WINDOWS` | number (default 0) | `maploc/src/mapper.rs` | `MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`. |
 | `MAPLOC_LOCAL_AFTER_BOOT` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_LOCAL_AFTER_BOOT=0`: every loss on a resumed map searches the whole map with every hypothesis, as before 2026-09-28. |
 | `MAPLOC_LOOP_CAP_YAW` | number (default 0.07) | `maploc/src/loop_closer.rs` | `MAPLOC_LOOP_CAP_YAW` overrides it, for measuring on the twin. |
