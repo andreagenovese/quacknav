@@ -57,6 +57,17 @@
    "doc": "A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near."
   },
   {
+   "name": "MAPLOC_DUMP_SCANS",
+   "group": "MAPLOC",
+   "read_as": "a path, or a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "maploc/src/bench.rs"
+   ],
+   "doc": "`MAPLOC_DUMP_SCANS=<file>`: every hit's endpoint in the body frame with the instant it was paired at — to place them at the true pose and see what the projection alone gets right."
+  },
+  {
    "name": "MAPLOC_FROZEN_RESIDUAL_BAR",
    "group": "MAPLOC",
    "read_as": "number (default 0.06)",
@@ -82,9 +93,9 @@
   {
    "name": "MAPLOC_HEAD_LEAD_MS",
    "group": "MAPLOC",
-   "read_as": "a path, or a value; number (default -60); number (default 5)",
+   "read_as": "number (default 5)",
    "type": "number",
-   "default": "-60",
+   "default": "5",
    "where": [
     "quack-nav/src/mapd/mod.rs",
     "maploc/src/bench.rs"
@@ -299,6 +310,29 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "`MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`)."
+  },
+  {
+   "name": "MAPLOC_TOF_AXIAL",
+   "group": "MAPLOC",
+   "read_as": "set = on (any value)",
+   "type": "flag",
+   "default": null,
+   "unset": "off",
+   "where": [
+    "maploc/src/bench.rs"
+   ],
+   "doc": "Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much."
+  },
+  {
+   "name": "MAPLOC_TOF_PITCH_DEG",
+   "group": "MAPLOC",
+   "read_as": "number (unset: none)",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/bench.rs"
+   ],
+   "doc": "Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much."
   },
   {
    "name": "MAPLOC_VALLEY_CROSS",

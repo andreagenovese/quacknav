@@ -77,9 +77,10 @@ del processo.
 | `MAPLOC_CONTINUOUS` | presente = accesa (qualsiasi valore) | `maploc/examples/replay.rs` |  |
 | `MAPLOC_DEBUG_TRUTH` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_TRUTH=<file>`: lines "<session s> <x> <y> <yaw rad>", the true pose in the map's frame; |
 | `MAPLOC_DOUBT_AS_SIT` | accesa solo con 1 | `maploc/src/mapper.rs` | A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near. |
+| `MAPLOC_DUMP_SCANS` | un percorso, o un valore | `maploc/src/bench.rs` | `MAPLOC_DUMP_SCANS=<file>`: every hit's endpoint in the body frame with the instant it was paired at — to place them at the true pose and see what the projection alone gets right. |
 | `MAPLOC_FROZEN_RESIDUAL_BAR` | numero (default 0.06) | `maploc/src/mapper.rs` | `MAPLOC_FROZEN_RESIDUAL_BAR=<metres>`: a frozen map's bar on the tracking's correction (0.06; 0.02 is the bar of a map still inked, as before 2026-11-06). |
 | `MAPLOC_GRAPH_DEBUG` | presente = accesa (qualsiasi valore) | `maploc/src/pipeline.rs` |  |
-| `MAPLOC_HEAD_LEAD_MS` | numero (default -60); numero (default 5); un percorso, o un valore | `quack-nav/src/mapd/mod.rs`, `maploc/examples/truth_export.rs`, `maploc/src/bench.rs` | `MAPLOC_HEAD_LEAD_MS`: the frame is paired with the head and the trunk's tilt this much after its stamp; negative is before. |
+| `MAPLOC_HEAD_LEAD_MS` | numero (default 5) | `quack-nav/src/mapd/mod.rs`, `maploc/src/bench.rs` | `MAPLOC_HEAD_LEAD_MS`: the frame is paired with the head and the trunk's tilt this much after its stamp; negative is before. |
 | `MAPLOC_HYP_LEAD` | numero (default 3) | `maploc/src/mapper.rs` | How many hits the leading hypothesis must have over the runner-up before it is nominated. |
 | `MAPLOC_HYP_TRAVEL` | numero (default 1.0) | `maploc/src/mapper.rs` | How far the body must have got from where it first saw a hypothesis before the hypothesis can be believed — the chord, not the path. |
 | `MAPLOC_ISLAND_WINDOWS` | numero (default 0) | `maploc/src/mapper.rs` | `MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`. |
@@ -101,6 +102,8 @@ del processo.
 | `MAPLOC_SHADOW_EVERY_S` | numero (default 30.0) | `maploc/src/mapper.rs` | How often the shadow asks, how many answers in a row must agree, and what an answer must be (the homecoming's adoption rule, see quack-nav's `HomecomingConfig`, measured on 27 replayed wakes: 626 of 655 right answers pas… |
 | `MAPLOC_SIT_NEAR` | accesa salvo 0 | `maploc/src/mapper.rs` | A fall holds to it too, see `after_fall_near`, and so does a sit on its feet (`MAPLOC_SIT_NEAR`); |
 | `MAPLOC_SIT_NEAR_SEARCHES` | numero (default 0) | `maploc/src/mapper.rs` | `MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`). |
+| `MAPLOC_TOF_AXIAL` | presente = accesa (qualsiasi valore) | `maploc/src/bench.rs` | Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much. |
+| `MAPLOC_TOF_PITCH_DEG` | number (unset: none) | `maploc/src/bench.rs` | Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much. |
 | `MAPLOC_VALLEY_CROSS` | accesa salvo 0 | `maploc/src/mapper.rs` | Two valleys that cross resolve each other (see `Mapper::valley_blocks`); `MAPLOC_VALLEY_CROSS=0` for the valley test alone. |
 | `MAPLOC_VERBOSE` | presente = accesa (qualsiasi valore) | `maploc/examples/replay.rs` |  |
 | `MAPLOC_WATCHDOG_RESCUE` | accesa salvo 0 | `maploc/src/mapper.rs` | `MAPLOC_WATCHDOG_RESCUE=0`: the watchdog judges a window at the carried pose alone, as before 2026-09-28. |

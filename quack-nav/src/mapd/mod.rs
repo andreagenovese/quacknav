@@ -1405,13 +1405,12 @@ fn ingest(
 }
 
 /// `MAPLOC_HEAD_LEAD_MS`: the frame is paired with the head and the trunk's
-/// tilt this much after its stamp; negative is before. −60 ms by default:
-/// on a real duck the depth is taken about 60 ms before tofd stamps it
-/// (Pollen's maploc measured it against a scanned room; on their salone_jj
-/// recordings our stops went 9.9 → 3.8 cm median, the map's precision
-/// 45 → 61 %, 2026-11-16). The MuJoCo twin stamps its frames otherwise and
-/// keeps its own 5 ms (`scripts/twin/twin.sh` sets it): with 0 the standing
-/// drift there was +0.17/+0.22°/min, with 20 and 40 negative (2026-09-16).
+/// tilt this much after its stamp; negative is before. 5 ms by default: on
+/// the twin, with 0 the standing drift was +0.17/+0.22°/min, with 20 and 40
+/// negative (2026-09-16); on Pollen's real recordings (salone_jj s2, s3)
+/// every frame's hits placed at the true pose land on the room's obstacles
+/// best between 0 and 20 ms (78–81 % within 5 cm), −60 ms worse (70–75 %),
+/// 2026-11-16.
 fn head_lead_ns() -> i64 {
     static V: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
     *V.get_or_init(|| {
@@ -1420,7 +1419,7 @@ fn head_lead_ns() -> i64 {
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|ms| ms.is_finite())
             .map(|ms| (ms * 1e6) as i64)
-            .unwrap_or(-60_000_000)
+            .unwrap_or(5_000_000)
     })
 }
 

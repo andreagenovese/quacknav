@@ -47,14 +47,6 @@ fn main() {
     let session: PathBuf = args.next().expect(usage).into();
     let out: PathBuf = args.next().expect(usage).into();
 
-    // Pollen's recordings are a real duck's: its depth frames pair with the
-    // head 60 ms before their stamp, as quack-navd's default on the duck
-    // (the bench's own default, 5 ms, is the twin's).
-    if std::env::var_os("MAPLOC_HEAD_LEAD_MS").is_none() {
-        // SAFETY: before any thread is spawned.
-        unsafe { std::env::set_var("MAPLOC_HEAD_LEAD_MS", "-60") };
-    }
-
     // `MIN_WINDOW_BEAMS`: quack-navd sweeps the head at every stop and a
     // window has 60 beams or more; a duck whose head someone else drives
     // (Pollen's sessions: a pad) stops with fewer.
