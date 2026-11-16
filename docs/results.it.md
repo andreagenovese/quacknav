@@ -1670,7 +1670,39 @@ ogni daemon dalla 0.16.2 alla linea 0.17, la camminata del set v8.
   linea 0.16 su 0.16.1 (24/24, 113 s e 24/24, 94 s); le sue cinque cadute
   sono state tutte recuperate e i viaggi sono arrivati.
 
+### Una seduta tiene la ricerca vicina; accesa seduta (2026-11-14/15)
+
+- **Sit-near**, A/B sul gemello, un solo eseguibile, base `MAPLOC_SIT_NEAR=0`:
+  banco (840) e scudi da 600 semi (12.600) identici episodio per episodio.
+
+  | | base | sit-near |
+  |---|---|---|
+  | ritrovarsi giusto (trasporto, caduta, caduta+trasporto; 2 case × 6) | 26/36, 0 sbagliati | 27/36, 0 sbagliati |
+  | percorsi, casa_ingombra / casa_arredata | 23/24, 24/24 | 23/24, 24/24 |
+  | pollen_vslam con `autod`, nostro ATE allineato (2 prove) | 93, 118 cm | 12, 28 cm |
+  | lo stesso, momento peggiore | 2,7, 5,3 m | 0,36, 1,19 m |
+
+  `autod` si è seduto una decina di volte a prova; ogni seduta rendeva la
+  ricerca globale mentre lui ripartiva, e nella stanza a quattro colonne
+  simmetriche veniva confermato un bacino sbagliato. Il mapd di Pollen,
+  accanto nelle stesse prove: 46, 3, 146 e 12 cm.
+- **Accesa seduta**: banco e scudi identici episodio per episodio. Misurato
+  sulle sessioni reali di Pollen (salone_jj s2, s3, valutate con il loro
+  `mtruth`): prima nessuna finestra inchiostrata; dopo, le soste cadono a
+  2,8 e 9,9 cm di mediana (il maploc di Pollen 2,8 e 5,5 cm).
+
 ## Limiti noti
+
+- **Sulle registrazioni reali di Pollen non ci ritroviamo dopo un
+  trasporto** (2026-11-15, salone_jj s2 e s3 con la loro verità a terra): il
+  maploc di Pollen si è ritrovato dopo 5 trasporti su 10, il nostro dopo
+  nessuno. Ogni ricerca dopo il trasporto ha il bacino migliore e il secondo
+  entro 1–2 cm di residuo e viene rifiutata come non unica, perché la nostra
+  mappa della stanza vera non è abbastanza pulita: muri doppi a circa 25 cm,
+  soste in s3 a 10–17 cm, peggio della sola odometria (Pollen 5,5 cm). Il
+  gemello non lo mostra. Non ancora capito: cambiare i tempi della testa
+  (5–220 ms) sposta s3 senza una tendenza, e due sessioni sono troppo poche
+  per regolare.
 
 - **Il sensore non vede il pavimento più vicino di 0,4–0,6 m**
   (2026-10-27): la sua riga più bassa cade a 0,60 m a −3°, 0,52 a −6°,
