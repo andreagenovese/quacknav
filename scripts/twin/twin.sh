@@ -60,6 +60,9 @@ detach() { /usr/bin/python3 $HERE/detach.py "$@"; }
 # quack-navd, with the knobs' env file when there is one.
 navd() {
   (
+    # The twin stamps its depth frames at their own instant: its head lead
+    # stays 5 ms (a real duck's default is -60 ms, see quack-navd's mapd).
+    export MAPLOC_HEAD_LEAD_MS=${MAPLOC_HEAD_LEAD_MS:-5}
     if [ -f $STATE/knobs.env ]; then set -a; . $STATE/knobs.env; set +a; fi
     detach $STATE/navd.log ${NAVD_BIN:-$REPO/target/release/quack-navd} $STATE/quack-nav.toml
   ) > $STATE/navd.pid

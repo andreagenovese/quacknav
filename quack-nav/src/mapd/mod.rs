@@ -558,7 +558,7 @@ fn worker(
                 }
                 n_odom += 1;
                 while let Some(frame) = pending.front() {
-                    let bracketed = frame.t_ns.saturating_add(head_lead_ns()) <= sample.t_ns;
+                    let bracketed = paired_ns(frame.t_ns) <= sample.t_ns;
                     let stale = sample.t_ns.saturating_sub(frame.t_ns) > 200_000_000;
                     if !bracketed && !stale {
                         break;
@@ -833,7 +833,7 @@ fn worker(
                 // A frame newer than every odometry sample waits for the
                 // next tick, so the head can be read at the frame's own
                 // instant (see `head_at`).
-                if frame.t_ns > 0 && recent.back().is_some_and(|s| s.t_ns < frame.t_ns.saturating_add(head_lead_ns())) {
+                if frame.t_ns > 0 && recent.back().is_some_and(|s| s.t_ns < paired_ns(frame.t_ns)) {
                     pending.push_back(frame);
                     while pending.len() > 8 {
                         pending.pop_front();
@@ -1339,10 +1339,9 @@ fn ingest(
     let Some(ranges) = decode_ranges(frame) else {
         return false;
     };
-    // Pair the frame with the head this much later than its stamp — the
-    // fixed latency between the depth being taken and `t_ns`.
-    let lead_ns = head_lead_ns();
-    let at = if frame.t_ns > 0 { frame.t_ns.saturating_add(lead_ns) } else { 0 };
+    // Pair the frame with the head at the instant its depth was taken
+    // (see `head_lead_ns`).
+    let at = paired_ns(frame.t_ns);
     let latest = *sample;
     let sample = match head_at(recent, at) {
         Some((paired, lag_us)) => {
@@ -1405,18 +1404,32 @@ fn ingest(
     booked
 }
 
-/// `MAPLOC_HEAD_LEAD_MS`, as robotd read it: 5 ms by default — with 0 the
-/// standing drift was +0.17/+0.22°/min, with 20 and 40 it turned negative
-/// (twin, 2026-09-16).
-fn head_lead_ns() -> u64 {
-    static V: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+/// `MAPLOC_HEAD_LEAD_MS`: the frame is paired with the head and the trunk's
+/// tilt this much after its stamp; negative is before. −60 ms by default:
+/// on a real duck the depth is taken about 60 ms before tofd stamps it
+/// (Pollen's maploc measured it against a scanned room; on their salone_jj
+/// recordings our stops went 9.9 → 3.8 cm median, the map's precision
+/// 45 → 61 %, 2026-11-16). The MuJoCo twin stamps its frames otherwise and
+/// keeps its own 5 ms (`scripts/twin/twin.sh` sets it): with 0 the standing
+/// drift there was +0.17/+0.22°/min, with 20 and 40 negative (2026-09-16).
+fn head_lead_ns() -> i64 {
+    static V: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
     *V.get_or_init(|| {
         std::env::var("MAPLOC_HEAD_LEAD_MS")
             .ok()
             .and_then(|v| v.parse::<f64>().ok())
-            .map(|ms| (ms.max(0.0) * 1e6) as u64)
-            .unwrap_or(5_000_000)
+            .filter(|ms| ms.is_finite())
+            .map(|ms| (ms * 1e6) as i64)
+            .unwrap_or(-60_000_000)
     })
+}
+
+/// The instant a frame stamped `t_ns` pairs with the head (0: unstamped).
+fn paired_ns(t_ns: u64) -> u64 {
+    if t_ns == 0 {
+        return 0;
+    }
+    (t_ns as i64).saturating_add(head_lead_ns()).max(1) as u64
 }
 
 /// The mapper's config from `[maploc]` — one place, so a mode is not

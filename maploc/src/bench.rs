@@ -111,7 +111,10 @@ pub fn replay_loading(
     // the head, gravity and height interpolated at that instant (see
     // quack-nav's `mapd::head_at`); older recordings keep the last sample
     // before the frame, or `REPLAY_HEAD_DT_MS`.
-    let lead_ns: u64 = std::env::var("MAPLOC_HEAD_LEAD_MS").ok().and_then(|v| v.parse::<f64>().ok()).map(|ms| (ms.max(0.0) * 1e6) as u64).unwrap_or(5_000_000);
+    // Signed: negative pairs before the stamp (a real duck's recordings want
+    // -60 ms; the twin's the default 5 ms, see quack-navd's mapd).
+    let lead_ns: i64 = std::env::var("MAPLOC_HEAD_LEAD_MS").ok().and_then(|v| v.parse::<f64>().ok()).filter(|ms| ms.is_finite()).map(|ms| (ms * 1e6) as i64).unwrap_or(5_000_000);
+    let at = |t: u64| -> u64 { (t as i64).saturating_add(lead_ns).max(1) as u64 };
     let stamped = records.iter().any(|r| matches!(r, Record::Odom(o) if o.t_ns > 0));
     let mut recent: std::collections::VecDeque<crate::replay::OdomRecord> = std::collections::VecDeque::with_capacity(128);
     let mut pending: std::collections::VecDeque<crate::replay::TofRecord> = std::collections::VecDeque::new();
@@ -191,13 +194,13 @@ pub fn replay_loading(
                         recent.pop_front();
                     }
                     while let Some(frame) = pending.front() {
-                        let bracketed = frame.t_ns.saturating_add(lead_ns) <= o.t_ns;
+                        let bracketed = at(frame.t_ns) <= o.t_ns;
                         let stale = o.t_ns.saturating_sub(frame.t_ns) > 200_000_000;
                         if !bracketed && !stale {
                             break;
                         }
                         let frame = pending.pop_front().expect("front seen");
-                        let paired = paired_at(&recent, frame.t_ns.saturating_add(lead_ns)).unwrap_or(o);
+                        let paired = paired_at(&recent, at(frame.t_ns)).unwrap_or(o);
                         ingest(mapper, t, &frame, &paired);
                     }
                 }
@@ -206,13 +209,13 @@ pub fn replay_loading(
                 out.frames += 1;
                 let Some(o) = latest.as_ref() else { continue };
                 if stamped && frame.t_ns > 0 {
-                    if recent.back().is_some_and(|s| s.t_ns < frame.t_ns.saturating_add(lead_ns)) {
+                    if recent.back().is_some_and(|s| s.t_ns < at(frame.t_ns)) {
                         pending.push_back(frame);
                         while pending.len() > 8 {
                             pending.pop_front();
                         }
                     } else {
-                        let paired = paired_at(&recent, frame.t_ns.saturating_add(lead_ns)).unwrap_or(*o);
+                        let paired = paired_at(&recent, at(frame.t_ns)).unwrap_or(*o);
                         ingest(mapper, t, &frame, &paired);
                     }
                 } else {

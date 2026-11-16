@@ -49,14 +49,14 @@
   {
    "name": "MAPLOC_HEAD_LEAD_MS",
    "group": "MAPLOC",
-   "read_as": "number (default 5)",
+   "read_as": "number (default -60); number (default 5)",
    "type": "number",
-   "default": "5",
+   "default": "-60",
    "where": [
     "quack-nav/src/mapd/mod.rs",
     "maploc/src/bench.rs"
    ],
-   "doc": "`MAPLOC_HEAD_LEAD_MS`, as robotd read it: 5 ms by default — with 0 the standing drift was +0.17/+0.22°/min, with 20 and 40 it turned negative (twin, 2026-09-16)."
+   "doc": "`MAPLOC_HEAD_LEAD_MS`: the frame is paired with the head and the trunk's tilt this much after its stamp; negative is before."
   },
   {
    "name": "MAPLOC_HYP_LEAD",
