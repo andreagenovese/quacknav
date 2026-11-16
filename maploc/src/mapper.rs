@@ -779,6 +779,9 @@ pub struct Mapper {
     sit_near: bool,
     /// Searches run near the carried pose since a sit armed it.
     near_searches: u32,
+    /// The windows seen while lost, each at the pose odometry carried it
+    /// to: the island the search looks for (see `island_scan`).
+    island: std::collections::VecDeque<(Pose2, Scan)>,
     /// Booted on a saved map and not yet confirmed anywhere on it: the
     /// confirmation of a candidate needs travel, not just a second look.
     booting: bool,
@@ -960,6 +963,34 @@ fn held_believed_s() -> f32 {
 /// `MAPLOC_SIT_NEAR_SEARCHES`: 0 off; see the search in `absorb_window`.
 fn sit_near_searches() -> u32 {
     std::env::var("MAPLOC_SIT_NEAR_SEARCHES").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+/// `MAPLOC_DEBUG_TRUTH=<file>`: lines "<session s> <x> <y> <yaw rad>", the
+/// true pose in the map's frame; every search then prints how the map
+/// scores the truth beside its best (a replay diagnostic).
+fn debug_truth_at(t_s: f32) -> Option<Pose2> {
+    static T: std::sync::OnceLock<Vec<(f32, Pose2)>> = std::sync::OnceLock::new();
+    let v = T.get_or_init(|| {
+        std::env::var("MAPLOC_DEBUG_TRUTH")
+            .ok()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|text| {
+                text.lines()
+                    .filter_map(|l| {
+                        let f: Vec<f32> = l.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+                        (f.len() == 4).then(|| (f[0], (f[1], f[2], f[3])))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    });
+    let i = v.partition_point(|(t, _)| *t < t_s);
+    v.get(i).filter(|(t, _)| (*t - t_s).abs() < 0.3).map(|(_, p)| *p)
+}
+
+/// `MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`.
+fn island_windows() -> usize {
+    std::env::var("MAPLOC_ISLAND_WINDOWS").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
 /// `MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`.
@@ -1188,6 +1219,7 @@ impl Mapper {
             fall_near: false,
             sit_near: false,
             near_searches: 0,
+            island: std::collections::VecDeque::new(),
             resumed_from_session: false,
             booting: false,
             lost_windows: 0,
@@ -1236,6 +1268,7 @@ impl Mapper {
     fn arm_suspicion(&mut self) {
         self.lost = true;
         self.near_searches = 0;
+        self.island.clear();
         self.suspect = 0;
         self.unjudged = 0;
         self.seed_agreed = 0;
@@ -1282,6 +1315,10 @@ impl Mapper {
     /// `down`: the body is tilted off upright, as the host's gravity says
     /// — still lying where it fell, though the pose was found again.
     pub fn set_held(&mut self, held: bool, down: bool, t: f32, notes: &mut Vec<Note>) {
+        // A carry breaks odometry's chain: the island starts after it.
+        if held != self.held {
+            self.island.clear();
+        }
         let doubted = self.held_while_down || self.held_pending;
         if held && !self.held {
             self.held_since = t;
@@ -1406,6 +1443,33 @@ impl Mapper {
     /// (`MAPLOC_SEED_NEAR_M`, 1.0 m by default, 0 off; within 0.6 rad),
     /// at an accepted residual; none when two or more distinct basins
     /// are near — the window cannot tell which the shadow meant.
+    /// This window and the island's last few, each moved into this
+    /// window's body frame by the odometry between them: one wider scan.
+    /// A single 45° wedge from a stop is too little to tell a room's
+    /// look-alike corners apart; Pollen's maploc searches the last few
+    /// stops of its island as one scan. `MAPLOC_ISLAND_WINDOWS`: how many
+    /// earlier windows (0, the default: this window alone). The window is
+    /// then kept for the next search. `None` when there is nothing to add.
+    fn island_scan(&mut self, now: Pose2, composite: &Scan) -> Option<Scan> {
+        let keep = island_windows();
+        if keep == 0 {
+            return None;
+        }
+        let mut wide = composite.clone();
+        for (then, scan) in &self.island {
+            let rel = between(now, *then);
+            let (c, sn) = (rel.2.cos(), rel.2.sin());
+            let tf = |(x, y): (f32, f32)| (rel.0 + c * x - sn * y, rel.1 + sn * x + c * y);
+            wide.beams.extend(scan.beams.iter().map(|&(o, e)| (tf(o), tf(e))));
+        }
+        let had = !self.island.is_empty();
+        self.island.push_back((now, composite.clone()));
+        while self.island.len() > keep {
+            self.island.pop_front();
+        }
+        had.then_some(wide)
+    }
+
     /// The search's config for a pose carried by odometry to `now`: past the
     /// boot the gyro's heading holds through a carry, a sit or a fall, so
     /// only headings within `MAPLOC_CARRY_YAW_DEG` of `now`'s are searched
@@ -1928,8 +1992,11 @@ impl Mapper {
                     return;
                 }
             }
-            // No confirmation: search this window for a fresh candidate.
-            let probe = composite.decimated(self.cfg.relocalize_max_beams);
+            // No confirmation: search this window for a fresh candidate —
+            // with the island's earlier windows when `MAPLOC_ISLAND_WINDOWS`
+            // is on (see `island_scan`).
+            let island = self.island_scan(now, composite);
+            let probe = island.as_ref().unwrap_or(composite).decimated(self.cfg.relocalize_max_beams);
             // ... and turned no more than `hard_lost_search_yaw_rad` from
             // it: a corridor's alias turned half a turn sits a metre off
             // and matches as well as the pose (house2, MuJoCo, 2026-09-27:
@@ -2088,6 +2155,16 @@ impl Mapper {
                 }
                 r
             });
+            if let (Some(r), Some(truth)) = (searched.as_ref(), debug_truth_at(t_s)) {
+                let c = &self.cfg.relocalize;
+                let at = |g: &mut OccupancyGrid, p: Pose2| crate::relocalize::score_pose(g, &probe, p, c.clamp_m, c.wall_threshold_fp, self.cfg.watchdog.observed_fp);
+                let (a, b) = (at(&mut grid, truth), at(&mut grid, r.pose));
+                eprintln!(
+                    "    truth ({:.2},{:.2},{:.0}°) resid {:.3} n {} | best err {:.2} m resid {:.3} n {} | beams {}",
+                    truth.0, truth.1, truth.2.to_degrees(), a.mean_residual_m, a.n_observed,
+                    (r.pose.0 - truth.0).hypot(r.pose.1 - truth.1), b.mean_residual_m, b.n_observed, probe.n_valid()
+                );
+            }
             match searched {
                 Some(r) if r.accepted && near_enough(&r) => {
                     // Agreement with the previous search, carried to now.

@@ -73,12 +73,14 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_CARRY_YAW_DEG` | number (default 0.0) | `maploc/src/mapper.rs` | `MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`. |
 | `MAPLOC_CONFIRM_TRAVEL` | number (default 0.5) | `maploc/src/mapper.rs` | At boot, how far the body must have moved between the window that nominated a candidate and the one that confirms it. |
 | `MAPLOC_CONTINUOUS` | set = on (any value) | `maploc/examples/replay.rs` |  |
+| `MAPLOC_DEBUG_TRUTH` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_TRUTH=<file>`: lines "<session s> <x> <y> <yaw rad>", the true pose in the map's frame; |
 | `MAPLOC_DOUBT_AS_SIT` | on only if 1 | `maploc/src/mapper.rs` | A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near. |
 | `MAPLOC_FROZEN_RESIDUAL_BAR` | number (default 0.06) | `maploc/src/mapper.rs` | `MAPLOC_FROZEN_RESIDUAL_BAR=<metres>`: a frozen map's bar on the tracking's correction (0.06; 0.02 is the bar of a map still inked, as before 2026-11-06). |
 | `MAPLOC_GRAPH_DEBUG` | set = on (any value) | `maploc/src/pipeline.rs` |  |
 | `MAPLOC_HEAD_LEAD_MS` | a path, or a value; number (default -60); number (default 5) | `quack-nav/src/mapd/mod.rs`, `maploc/examples/truth_export.rs`, `maploc/src/bench.rs` | `MAPLOC_HEAD_LEAD_MS`: the frame is paired with the head and the trunk's tilt this much after its stamp; negative is before. |
 | `MAPLOC_HYP_LEAD` | number (default 3) | `maploc/src/mapper.rs` | How many hits the leading hypothesis must have over the runner-up before it is nominated. |
 | `MAPLOC_HYP_TRAVEL` | number (default 1.0) | `maploc/src/mapper.rs` | How far the body must have got from where it first saw a hypothesis before the hypothesis can be believed — the chord, not the path. |
+| `MAPLOC_ISLAND_WINDOWS` | number (default 0) | `maploc/src/mapper.rs` | `MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`. |
 | `MAPLOC_LOCAL_AFTER_BOOT` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_LOCAL_AFTER_BOOT=0`: every loss on a resumed map searches the whole map with every hypothesis, as before 2026-09-28. |
 | `MAPLOC_LOOP_CAP_YAW` | number (default 0.07) | `maploc/src/loop_closer.rs` | `MAPLOC_LOOP_CAP_YAW` overrides it, for measuring on the twin. |
 | `MAPLOC_LOOP_DEBUG` | on only if 1 | `maploc/src/loop_closer.rs` | `MAPLOC_LOOP_DEBUG=1`: one line per accepted closure on stderr — the submaps, the correction it asks for, the match's residual and beams, the witnesses' spread — to tell the closures that turn a map wrong. |

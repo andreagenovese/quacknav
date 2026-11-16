@@ -35,6 +35,17 @@
    "doc": "At boot, how far the body must have moved between the window that nominated a candidate and the one that confirms it."
   },
   {
+   "name": "MAPLOC_DEBUG_TRUTH",
+   "group": "MAPLOC",
+   "read_as": "number (unset: none)",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DEBUG_TRUTH=<file>`: lines \"<session s> <x> <y> <yaw rad>\", the true pose in the map's frame;"
+  },
+  {
    "name": "MAPLOC_DOUBT_AS_SIT",
    "group": "MAPLOC",
    "read_as": "on only if 1",
@@ -101,6 +112,17 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "How far the body must have got from where it first saw a hypothesis before the hypothesis can be believed — the chord, not the path."
+  },
+  {
+   "name": "MAPLOC_ISLAND_WINDOWS",
+   "group": "MAPLOC",
+   "read_as": "number (default 0)",
+   "type": "number",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`."
   },
   {
    "name": "MAPLOC_LOCAL_AFTER_BOOT",
