@@ -1100,8 +1100,11 @@ struct Hypothesis {
     /// that advances it is skipped, so a guess is never laundered into the
     /// graph — and odometry is the only thing that still moves.
     seen: Pose2,
-    /// Windows that have agreed with it.
+    /// Windows that have agreed with it — with `MAPLOC_TRIANGULATE=1`,
+    /// spots: a window counts only `tri_spacing_m()` from the last that did.
     hits: u32,
+    /// The raw odometry pose of the last window that counted a hit.
+    spot: Pose2,
     /// The raw odometry pose where it was first seen.
     origin: Pose2,
     /// The farthest the body has been from `origin` while it survived —
@@ -2097,6 +2100,7 @@ impl Mapper {
                                 pose: compose(h.pose, moved),
                                 seen: odom_now,
                                 hits: h.hits,
+                                spot: h.spot,
                                 origin: h.origin,
                                 travel: h
                                     .travel
@@ -2108,16 +2112,24 @@ impl Mapper {
                         (a.0 - b.0).hypot(a.1 - b.1) <= self.cfg.relocalize_agree_m
                             && wrap_pi(a.2 - b.2).abs() <= self.cfg.relocalize_agree_rad
                     };
+                    // Triangulation: a window from the spot of the last hit
+                    // is that look again, not a second viewpoint.
+                    let tri = triangulate_on();
+                    let spacing = tri_spacing_m();
+                    let counts = |h: &Hypothesis| !tri || (odom_now.0 - h.spot.0).hypot(odom_now.1 - h.spot.1) >= spacing;
+                    let hit = |h: &Hypothesis| if counts(h) { (h.hits + 1, odom_now) } else { (h.hits, h.spot) };
                     let mut next: Vec<Hypothesis> = Vec::new();
                     for (pose, _resid) in r.basins.iter() {
                         let seen_before = carried
                             .iter()
                             .filter(|h| agrees(h.pose, *pose))
                             .max_by_key(|h| h.hits);
+                        let (hits, spot) = seen_before.map_or((1, odom_now), hit);
                         next.push(Hypothesis {
                             pose: *pose,
                             seen: odom_now,
-                            hits: seen_before.map_or(1, |h| h.hits + 1),
+                            hits,
+                            spot,
                             origin: seen_before.map_or(odom_now, |h| h.origin),
                             travel: seen_before.map_or(0.0, |h| h.travel),
                         });
@@ -2143,10 +2155,12 @@ impl Mapper {
                         );
                         let judged = a.n_observed >= self.cfg.relocalize.min_beams_used;
                         if judged && a.mean_residual_m <= self.cfg.relocalize.max_mean_residual_m {
-                            next.push(Hypothesis {
-                                hits: h.hits + 1,
-                                ..*h
-                            });
+                            let (hits, spot) = hit(h);
+                            next.push(Hypothesis { hits, spot, ..*h });
+                        } else if tri && !judged {
+                            // Looking where the map holds nothing for this
+                            // place: no evidence either way.
+                            next.push(*h);
                         } else if h.hits > 1 {
                             next.push(Hypothesis {
                                 hits: h.hits - 1,
