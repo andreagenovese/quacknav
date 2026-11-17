@@ -1151,9 +1151,15 @@ impl Mapper {
         self.lost_windows = 0;
         self.refuted_windows = 0;
         self.shadow = None;
-        if shadow_enabled()
-            && let Some(saved) = self.slam.render()
-        {
+        if shadow_enabled() {
+            self.begin_shadow(shadow_cfg);
+        }
+    }
+
+    /// A fresh shadow map of the walk from here (see [`Shadow`]), asked
+    /// against the map as it stands now.
+    fn begin_shadow(&mut self, shadow_cfg: MapperConfig) {
+        if let Some(saved) = self.slam.render() {
             self.shadow = Some(Box::new(Shadow {
                 fresh: Mapper::new(shadow_cfg, Slam::new(crate::pipeline::SlamConfig::default())),
                 saved,
@@ -1166,6 +1172,22 @@ impl Mapper {
                 agreed_wide: 0,
             }));
         }
+    }
+
+    /// `MAPLOC_SHADOW_ANY=1`: every loss — a sit, a fall, a contradiction —
+    /// starts a shadow map too, not only a boot or a believed carry. The
+    /// lost duck keeps mapping what it walks, apart from the map, and the
+    /// walk's map is fitted to the map once it holds several stops.
+    fn shadow_on_any_loss(&mut self) {
+        if self.shadow.is_some() || !shadow_any() {
+            return;
+        }
+        let mut shadow_cfg = self.cfg.clone();
+        shadow_cfg.frozen = false;
+        shadow_cfg.rest.enabled = false;
+        shadow_cfg.hard_lost_search_radius_m = 0.0;
+        shadow_cfg.lost_give_up_windows = 0;
+        self.begin_shadow(shadow_cfg);
     }
 
     /// The duck may have been moved anywhere while it rested (see
@@ -1283,6 +1305,7 @@ impl Mapper {
         self.last_search = None;
         self.hard_lost = false;
         self.refuted_windows = 0;
+        self.shadow_on_any_loss();
     }
 
     /// The host's word that a hand holds the robot (robotd's pick-up
@@ -1585,8 +1608,23 @@ impl Mapper {
                 self.seed_agreed = 0;
                 self.seed_from_map = true;
                 notes.push(Note::ShadowSeed { pose });
+                // `MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several
+                // stops agreeing, apart along a walk — believed as it stands,
+                // not re-judged by one window against a map that may hold the
+                // place shifted.
+                if std::env::var("MAPLOC_SHADOW_TRUST").is_ok_and(|v| v == "1")
+                    && let Some((_, composite)) = self.last_window.clone()
+                    && let Some(mut grid) = self.slam.render()
+                {
+                    self.soft_seed = None;
+                    self.seed_from_map = false;
+                    self.resume_at(&mut grid, pose, &composite, t_s);
+                    notes.push(Note::Relocalized { pose, mean_residual_m: 0.0 });
+                }
             }
-            self.shadow = Some(shadow);
+            if self.lost {
+                self.shadow = Some(shadow);
+            }
         }
         if let Some(prev) = self.cov_odom
             && !self.lost
@@ -2271,6 +2309,7 @@ impl Mapper {
                     self.lost_windows = 0;
                     self.refuted_windows = 0;
                     self.hard_lost = true;
+                    self.shadow_on_any_loss();
                     notes.push(Note::LostTracking {
                         mean_residual_m: a.mean_residual_m,
                         n_observed: a.n_observed,
@@ -4402,6 +4441,11 @@ mod tests {
             "new territory must be mapped, not declared a kidnap"
         );
     }
+}
+
+/// `MAPLOC_SHADOW_ANY=1`: see `Mapper::shadow_on_any_loss`.
+fn shadow_any() -> bool {
+    std::env::var("MAPLOC_SHADOW_ANY").is_ok_and(|v| v == "1")
 }
 
 /// `MAPLOC_SHADOW=0`: no shadow map at boot.
