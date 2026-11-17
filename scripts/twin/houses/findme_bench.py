@@ -20,7 +20,8 @@ trusted again within `limit_s`), `down` (it did not get up); `unnoticed`
 when it never stopped trusting a pose that is wrong (still off 60 s on),
 `right` with 0 s when the pose it kept was right. Per trial: seconds to the trusted pose, the
 error, the go_to's end. `FINDME="carry,fall,fallcarry"` picks the kinds
-(all by default), `FINDME_N` the trials per kind (the goals, by default),
+(all by default), `FINDME_N` the trials per kind (the goals, by default), `FINDME_K`
+the goals' indices to try in order (repeats allowed: "0,1,0,1"),
 `FINDME_SHOVE` the push (JSON: vx, vy m/s, wx, wy rad/s). A duck still
 lost at a trial's end is booted home again for the next.
 """
@@ -204,7 +205,10 @@ def trial(sim, k, kind, spot, nxt):
                     verdict = "unnoticed"
                 break
         time.sleep(1)
-    if verdict == "never" and sim.pose()[3] < DOWN_Z:
+    # Down: the trunk on the floor, or robotd still calling it fallen (a duck
+    # propped on a leg or a piece of furniture keeps its trunk above DOWN_Z).
+    still_fallen = [l for l in navlog().splitlines() if "maploc: status" in l][-1:]
+    if verdict == "never" and (sim.pose()[3] < DOWN_Z or any("fallen=true" in l for l in still_fallen)):
         verdict = "down"
     t1 = time.time()
     while time.time() - t1 < limit_s:
@@ -224,9 +228,11 @@ def trial(sim, k, kind, spot, nxt):
 
 kinds = os.environ.get("FINDME", "carry,fall,fallcarry").split(",")
 n = int(os.environ.get("FINDME_N", str(len(goals))))
+# FINDME_K: the goals' indices in order (repeats allowed), in place of 0..N-1.
+ks = [int(k) for k in os.environ["FINDME_K"].split(",")] if os.environ.get("FINDME_K") else list(range(n))
 results, sp, sim = [], None, None
 for kind in kinds:
-    for k in range(n):
+    for k in ks:
         # A boot that does not find itself is retried once, not the end of
         # every trial of this kind.
         for _ in range(2):

@@ -799,6 +799,9 @@ pub struct Mapper {
     /// Picked up while still down from a fall: maybe a hand, maybe the
     /// stand-up the detector takes for one (see `set_held`).
     held_while_down: bool,
+    /// When the pick-ups while down went up, the burst so far (see
+    /// `down_pulses`).
+    down_pulses: Vec<f32>,
     /// When the host's "held" last went up (seconds, `set_held`'s clock).
     held_since: f32,
     /// Picked up on its feet, not yet held `held_believed_s`: a hand or
@@ -1009,6 +1012,21 @@ fn carry_yaw_deg() -> f32 {
 
 fn sit_near() -> bool {
     std::env::var("MAPLOC_SIT_NEAR").map_or(true, |v| v != "0")
+}
+
+/// `MAPLOC_DOWN_PULSES=n` (0 = off): n pick-ups while down, each within
+/// `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. A hand
+/// lifting a fallen duck reads as pulses 1–3 s apart for as long as the
+/// carry lasts; the duck's own stand-up as one every 15–20 s. Doubted one
+/// by one, a carry of 4 m from a fall kept the near search on, which
+/// confirmed an alias by the old pose 4 times in 5 (the twin, casa_arredata
+/// fallcarry from (1.4, 1.2), 2026-11-17).
+fn down_pulses() -> usize {
+    std::env::var("MAPLOC_DOWN_PULSES").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+fn down_pulse_gap_s() -> f32 {
+    std::env::var("MAPLOC_DOWN_PULSE_GAP_S").ok().and_then(|v| v.parse().ok()).unwrap_or(3.0)
 }
 
 fn picked_up_while_down_doubted() -> bool {
@@ -1261,6 +1279,7 @@ impl Mapper {
             refuted_windows: 0,
             held: false,
             held_while_down: false,
+            down_pulses: Vec::new(),
             held_since: 0.0,
             held_pending: false,
             hard_lost: false,
@@ -1369,8 +1388,22 @@ impl Mapper {
             notes.push(Note::PickedUp);
             self.distrust(notes);
         } else if held && !self.held && !self.booting && (self.after_fall || down) && !self.hard_lost && picked_up_while_down_doubted() {
-            self.held_while_down = true;
-            notes.push(Note::PickedUpWhileDown);
+            if self.down_pulses.last().is_some_and(|&last| t - last > down_pulse_gap_s()) {
+                self.down_pulses.clear();
+            }
+            self.down_pulses.push(t);
+            if down_pulses() > 0 && self.down_pulses.len() >= down_pulses() {
+                // A burst: a hand carries it, believed as one.
+                self.down_pulses.clear();
+                self.held_while_down = false;
+                self.fall_near = false;
+                self.sit_near = false;
+                notes.push(Note::PickedUp);
+                self.distrust(notes);
+            } else {
+                self.held_while_down = true;
+                notes.push(Note::PickedUpWhileDown);
+            }
         } else if held && !self.held && !self.booting && held_believed_s() > 0.0 {
             self.held_pending = true;
             notes.push(Note::PickedUpDoubted);
