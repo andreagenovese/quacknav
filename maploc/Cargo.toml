@@ -63,3 +63,7 @@ required-features = ["kinematics"]
 [[example]]
 name = "band"
 required-features = ["kinematics"]
+
+[[example]]
+name = "truth_export"
+required-features = ["kinematics"]

@@ -55,6 +55,18 @@ pub struct RelocalizeConfig {
     /// measured false-LOST of field test four. Crossing only counts
     /// against a wall more than one window confirmed.
     pub see_through_fp: i16,
+    /// Only headings within `half` of `centre` (radians), when known: after
+    /// a carry, a sit or a fall the gyro's heading still holds while the
+    /// position is gone, and a whole-circle search finds the room's
+    /// symmetric twins as good as the pose (Pollen's maploc searches the
+    /// whole map at the gyro's heading, ±8°). `None`: the whole circle.
+    pub yaw_window: Option<(f32, f32)>,
+}
+
+impl RelocalizeConfig {
+    fn yaw_allowed(&self, yaw: f32, slack: f32) -> bool {
+        self.yaw_window.is_none_or(|(c, half)| wrap_pi(yaw - c).abs() <= half + slack)
+    }
 }
 
 impl Default for RelocalizeConfig {
@@ -76,6 +88,7 @@ impl Default for RelocalizeConfig {
             wall_threshold_fp: 200,
             uniqueness_ratio: 0.6,
             see_through_fp: 300,
+            yaw_window: None,
         }
     }
 }
@@ -522,7 +535,9 @@ pub fn relocalize_against_grid(
                     let mut out = Vec::new();
                     let mut yi = t;
                     while yi < coarse_yaw_bins {
-                        out.extend(score_yaw_bin(yi));
+                        if cfg.yaw_allowed(-std::f32::consts::PI + yi as f32 * dyaw, dyaw) {
+                            out.extend(score_yaw_bin(yi));
+                        }
                         yi += n_threads;
                     }
                     out
@@ -579,6 +594,9 @@ pub fn relocalize_against_grid(
         let bi = ((by - y_min) / cell).floor() as i32;
         for yi in 0..yaw_bins {
             let yaw = byaw - cfg.refine_yaw_half_rad + yi as f32 * yaw_step;
+            if !cfg.yaw_allowed(yaw, 0.0) {
+                continue;
+            }
             let offsets = beam_offsets(&valid, yaw);
             for ddi in -r_xy..=r_xy {
                 for ddj in -r_xy..=r_xy {

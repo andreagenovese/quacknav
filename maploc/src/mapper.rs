@@ -777,6 +777,15 @@ pub struct Mapper {
     /// The near search came from a sit, not a fall: the windows that refute
     /// the carried pose are counted, to widen it as after a fall.
     sit_near: bool,
+    /// Searches run near the carried pose since a sit armed it.
+    near_searches: u32,
+    /// The windows seen while lost, each at the pose odometry carried it
+    /// to: the island the search looks for (see `island_scan`).
+    island: std::collections::VecDeque<(Pose2, Scan)>,
+    /// The lost windows' searches kept for triangulation (see
+    /// `triangulate`): where odometry had the duck, the window, and the
+    /// basins its search proposed.
+    looks: std::collections::VecDeque<Look>,
     /// Booted on a saved map and not yet confirmed anywhere on it: the
     /// confirmation of a candidate needs travel, not just a second look.
     booting: bool,
@@ -790,6 +799,9 @@ pub struct Mapper {
     /// Picked up while still down from a fall: maybe a hand, maybe the
     /// stand-up the detector takes for one (see `set_held`).
     held_while_down: bool,
+    /// When the pick-ups while down went up, the burst so far (see
+    /// `down_pulses`).
+    down_pulses: Vec<f32>,
     /// When the host's "held" last went up (seconds, `set_held`'s clock).
     held_since: f32,
     /// Picked up on its feet, not yet held `held_believed_s`: a hand or
@@ -955,8 +967,67 @@ fn held_believed_s() -> f32 {
 /// 2026-11-15; otherwise a sit holds it near the carried pose, as a fall
 /// does (see `after_fall_near`), until a pick-up or the windows that refute
 /// that pose (`carried_after_windows`) say it was carried.
+/// `MAPLOC_SIT_NEAR_SEARCHES`: 0 off; see the search in `absorb_window`.
+fn sit_near_searches() -> u32 {
+    std::env::var("MAPLOC_SIT_NEAR_SEARCHES").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+/// `MAPLOC_DEBUG_TRUTH=<file>`: lines "<session s> <x> <y> <yaw rad>", the
+/// true pose in the map's frame; every search then prints how the map
+/// scores the truth beside its best (a replay diagnostic).
+fn debug_truth_at(t_s: f32) -> Option<Pose2> {
+    static T: std::sync::OnceLock<Vec<(f32, Pose2)>> = std::sync::OnceLock::new();
+    let v = T.get_or_init(|| {
+        std::env::var("MAPLOC_DEBUG_TRUTH")
+            .ok()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|text| {
+                text.lines()
+                    .filter_map(|l| {
+                        let f: Vec<f32> = l.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+                        (f.len() == 4).then(|| (f[0], (f[1], f[2], f[3])))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    });
+    let i = v.partition_point(|(t, _)| *t < t_s);
+    v.get(i).filter(|(t, _)| (*t - t_s).abs() < 0.3).map(|(_, p)| *p)
+}
+
+/// `MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`.
+fn island_windows() -> usize {
+    std::env::var("MAPLOC_ISLAND_WINDOWS").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+/// `MAPLOC_ISLAND_SPOT_M`: see `Mapper::island_scan`.
+fn island_spot_m() -> f32 {
+    std::env::var("MAPLOC_ISLAND_SPOT_M").ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0)
+}
+
+/// `MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`.
+fn carry_yaw_deg() -> f32 {
+    std::env::var("MAPLOC_CARRY_YAW_DEG").ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0)
+}
+
 fn sit_near() -> bool {
     std::env::var("MAPLOC_SIT_NEAR").map_or(true, |v| v != "0")
+}
+
+/// `MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18):
+/// n pick-ups while down, each within
+/// `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. A hand
+/// lifting a fallen duck reads as pulses 1–3 s apart for as long as the
+/// carry lasts; the duck's own stand-up as one every 15–20 s. Doubted one
+/// by one, a carry of 4 m from a fall kept the near search on, which
+/// confirmed an alias by the old pose 4 times in 5 (the twin, casa_arredata
+/// fallcarry from (1.4, 1.2), 2026-11-17).
+fn down_pulses() -> usize {
+    std::env::var("MAPLOC_DOWN_PULSES").ok().and_then(|v| v.parse().ok()).unwrap_or(3)
+}
+
+fn down_pulse_gap_s() -> f32 {
+    std::env::var("MAPLOC_DOWN_PULSE_GAP_S").ok().and_then(|v| v.parse().ok()).unwrap_or(3.0)
 }
 
 fn picked_up_while_down_doubted() -> bool {
@@ -1048,8 +1119,11 @@ struct Hypothesis {
     /// that advances it is skipped, so a guess is never laundered into the
     /// graph — and odometry is the only thing that still moves.
     seen: Pose2,
-    /// Windows that have agreed with it.
+    /// Windows that have agreed with it — with triangulation on (`MAPLOC_TRIANGULATE`),
+    /// spots: a window counts only `tri_spacing_m()` from the last that did.
     hits: u32,
+    /// The raw odometry pose of the last window that counted a hit.
+    spot: Pose2,
     /// The raw odometry pose where it was first seen.
     origin: Pose2,
     /// The farthest the body has been from `origin` while it survived —
@@ -1103,9 +1177,15 @@ impl Mapper {
         self.lost_windows = 0;
         self.refuted_windows = 0;
         self.shadow = None;
-        if shadow_enabled()
-            && let Some(saved) = self.slam.render()
-        {
+        if shadow_enabled() {
+            self.begin_shadow(shadow_cfg);
+        }
+    }
+
+    /// A fresh shadow map of the walk from here (see [`Shadow`]), asked
+    /// against the map as it stands now.
+    fn begin_shadow(&mut self, shadow_cfg: MapperConfig) {
+        if let Some(saved) = self.slam.render() {
             self.shadow = Some(Box::new(Shadow {
                 fresh: Mapper::new(shadow_cfg, Slam::new(crate::pipeline::SlamConfig::default())),
                 saved,
@@ -1118,6 +1198,22 @@ impl Mapper {
                 agreed_wide: 0,
             }));
         }
+    }
+
+    /// `MAPLOC_SHADOW_ANY=1`: every loss — a sit, a fall, a contradiction —
+    /// starts a shadow map too, not only a boot or a believed carry. The
+    /// lost duck keeps mapping what it walks, apart from the map, and the
+    /// walk's map is fitted to the map once it holds several stops.
+    fn shadow_on_any_loss(&mut self) {
+        if self.shadow.is_some() || !shadow_any() {
+            return;
+        }
+        let mut shadow_cfg = self.cfg.clone();
+        shadow_cfg.frozen = false;
+        shadow_cfg.rest.enabled = false;
+        shadow_cfg.hard_lost_search_radius_m = 0.0;
+        shadow_cfg.lost_give_up_windows = 0;
+        self.begin_shadow(shadow_cfg);
     }
 
     /// The duck may have been moved anywhere while it rested (see
@@ -1175,12 +1271,16 @@ impl Mapper {
             after_fall: false,
             fall_near: false,
             sit_near: false,
+            near_searches: 0,
+            island: std::collections::VecDeque::new(),
+            looks: std::collections::VecDeque::new(),
             resumed_from_session: false,
             booting: false,
             lost_windows: 0,
             refuted_windows: 0,
             held: false,
             held_while_down: false,
+            down_pulses: Vec::new(),
             held_since: 0.0,
             held_pending: false,
             hard_lost: false,
@@ -1222,6 +1322,9 @@ impl Mapper {
 
     fn arm_suspicion(&mut self) {
         self.lost = true;
+        self.near_searches = 0;
+        self.island.clear();
+        self.looks.clear();
         self.suspect = 0;
         self.unjudged = 0;
         self.seed_agreed = 0;
@@ -1231,6 +1334,7 @@ impl Mapper {
         self.last_search = None;
         self.hard_lost = false;
         self.refuted_windows = 0;
+        self.shadow_on_any_loss();
     }
 
     /// The host's word that a hand holds the robot (robotd's pick-up
@@ -1268,6 +1372,11 @@ impl Mapper {
     /// `down`: the body is tilted off upright, as the host's gravity says
     /// — still lying where it fell, though the pose was found again.
     pub fn set_held(&mut self, held: bool, down: bool, t: f32, notes: &mut Vec<Note>) {
+        // A carry breaks odometry's chain: the island starts after it.
+        if held != self.held {
+            self.island.clear();
+            self.looks.clear();
+        }
         let doubted = self.held_while_down || self.held_pending;
         if held && !self.held {
             self.held_since = t;
@@ -1280,11 +1389,35 @@ impl Mapper {
             notes.push(Note::PickedUp);
             self.distrust(notes);
         } else if held && !self.held && !self.booting && (self.after_fall || down) && !self.hard_lost && picked_up_while_down_doubted() {
-            self.held_while_down = true;
-            notes.push(Note::PickedUpWhileDown);
+            if self.down_pulses.last().is_some_and(|&last| t - last > down_pulse_gap_s()) {
+                self.down_pulses.clear();
+            }
+            self.down_pulses.push(t);
+            if down_pulses() > 0 && self.down_pulses.len() >= down_pulses() {
+                // A burst: a hand carries it, believed as one.
+                self.down_pulses.clear();
+                self.held_while_down = false;
+                self.fall_near = false;
+                self.sit_near = false;
+                notes.push(Note::PickedUp);
+                self.distrust(notes);
+            } else {
+                self.held_while_down = true;
+                notes.push(Note::PickedUpWhileDown);
+            }
         } else if held && !self.held && !self.booting && held_believed_s() > 0.0 {
             self.held_pending = true;
             notes.push(Note::PickedUpDoubted);
+            // A doubted pick-up is at least a sit: the pose is suspect until a
+            // window confirms it (cheap when it was not moved), searched near.
+            if std::env::var("MAPLOC_DOUBT_AS_SIT").is_ok_and(|v| v == "1") && !self.lost && self.mapped() {
+                self.arm_suspicion();
+                if self.cfg.sit_near {
+                    self.fall_near = true;
+                    self.sit_near = true;
+                }
+                notes.push(Note::SuspectAfterSit);
+            }
         } else if held && !self.held && !self.booting {
             self.fall_near = false;
             self.sit_near = false;
@@ -1382,6 +1515,53 @@ impl Mapper {
     /// (`MAPLOC_SEED_NEAR_M`, 1.0 m by default, 0 off; within 0.6 rad),
     /// at an accepted residual; none when two or more distinct basins
     /// are near — the window cannot tell which the shadow meant.
+    /// This window and the island's last few, each moved into this
+    /// window's body frame by the odometry between them: one wider scan.
+    /// A single 45° wedge from a stop is too little to tell a room's
+    /// look-alike corners apart; Pollen's maploc searches the last few
+    /// stops of its island as one scan. `MAPLOC_ISLAND_WINDOWS`: how many
+    /// earlier windows (0, the default: this window alone). The window is
+    /// then kept for the next search. `None` when there is nothing to add.
+    fn island_scan(&mut self, now: Pose2, composite: &Scan) -> Option<Scan> {
+        let keep = island_windows();
+        if keep == 0 {
+            return None;
+        }
+        // `MAPLOC_ISLAND_SPOT_M`: only windows taken within this much of
+        // here by odometry (0: every one) — the stands of one panorama, so
+        // the wide scan is not smeared by the drift of a walk between them.
+        let spot = island_spot_m();
+        if spot > 0.0 {
+            self.island.retain(|(then, _)| (then.0 - now.0).hypot(then.1 - now.1) <= spot);
+        }
+        let mut wide = composite.clone();
+        for (then, scan) in &self.island {
+            let rel = between(now, *then);
+            let (c, sn) = (rel.2.cos(), rel.2.sin());
+            let tf = |(x, y): (f32, f32)| (rel.0 + c * x - sn * y, rel.1 + sn * x + c * y);
+            wide.beams.extend(scan.beams.iter().map(|&(o, e)| (tf(o), tf(e))));
+        }
+        let had = !self.island.is_empty();
+        self.island.push_back((now, composite.clone()));
+        while self.island.len() > keep {
+            self.island.pop_front();
+        }
+        had.then_some(wide)
+    }
+
+    /// The search's config for a pose carried by odometry to `now`: past the
+    /// boot the gyro's heading holds through a carry, a sit or a fall, so
+    /// only headings within `MAPLOC_CARRY_YAW_DEG` of `now`'s are searched
+    /// (0: the whole circle).
+    fn search_cfg(&self, now: Pose2) -> RelocalizeConfig {
+        let mut c = self.cfg.relocalize.clone();
+        let tol = carry_yaw_deg();
+        if tol > 0.0 && !self.booting {
+            c.yaw_window = Some((now.2, tol.to_radians()));
+        }
+        c
+    }
+
     fn seed_near(&self, grid: &mut OccupancyGrid, composite: &Scan, seed: Pose2) -> Option<Pose2> {
         let radius = std::env::var("MAPLOC_SEED_NEAR_M").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0);
         if radius <= 0.0 {
@@ -1451,6 +1631,11 @@ impl Mapper {
     /// the host's uptime, a recording's timestamps — as long as one mapper
     /// sees only one. Notes are appended, not replaced.
     pub fn observe(&mut self, t_s: f32, sample: MapperSample, notes: &mut Vec<Note>) {
+        // Seated or down, the duck may be carried with no hand reported:
+        // the looks before cannot be carried past it by odometry.
+        if sample.sitting || sample.fallen {
+            self.looks.clear();
+        }
         if self.lost
             && let Some(mut shadow) = self.shadow.take()
         {
@@ -1472,8 +1657,23 @@ impl Mapper {
                 self.seed_agreed = 0;
                 self.seed_from_map = true;
                 notes.push(Note::ShadowSeed { pose });
+                // `MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several
+                // stops agreeing, apart along a walk — believed as it stands,
+                // not re-judged by one window against a map that may hold the
+                // place shifted.
+                if std::env::var("MAPLOC_SHADOW_TRUST").is_ok_and(|v| v == "1")
+                    && let Some((_, composite)) = self.last_window.clone()
+                    && let Some(mut grid) = self.slam.render()
+                {
+                    self.soft_seed = None;
+                    self.seed_from_map = false;
+                    self.resume_at(&mut grid, pose, &composite, t_s);
+                    notes.push(Note::Relocalized { pose, mean_residual_m: 0.0 });
+                }
             }
-            self.shadow = Some(shadow);
+            if self.lost {
+                self.shadow = Some(shadow);
+            }
         }
         if let Some(prev) = self.cov_odom
             && !self.lost
@@ -1891,19 +2091,22 @@ impl Mapper {
                     return;
                 }
             }
-            // No confirmation: search this window for a fresh candidate.
-            let probe = composite.decimated(self.cfg.relocalize_max_beams);
+            // No confirmation: search this window for a fresh candidate —
+            // with the island's earlier windows when `MAPLOC_ISLAND_WINDOWS`
+            // is on (see `island_scan`).
+            let island = self.island_scan(now, composite);
+            let probe = island.as_ref().unwrap_or(composite).decimated(self.cfg.relocalize_max_beams);
             // ... and turned no more than `hard_lost_search_yaw_rad` from
             // it: a corridor's alias turned half a turn sits a metre off
             // and matches as well as the pose (house2, MuJoCo, 2026-09-27:
             // confirmed at residual 0.002, 180° off, the duck lost for
             // fourteen minutes with odometry knowing it had not turned).
+            let (hard_lost, radius, yaw_rad) = (self.hard_lost, self.cfg.hard_lost_search_radius_m, self.cfg.hard_lost_search_yaw_rad);
             let near_enough = |r: &crate::relocalize::RelocalizeResult| {
-                !self.hard_lost
-                    || self.cfg.hard_lost_search_radius_m <= 0.0
-                    || ((r.pose.0 - now.0).hypot(r.pose.1 - now.1) <= self.cfg.hard_lost_search_radius_m
-                        && (self.cfg.hard_lost_search_yaw_rad <= 0.0
-                            || wrap_pi(r.pose.2 - now.2).abs() <= self.cfg.hard_lost_search_yaw_rad))
+                !hard_lost
+                    || radius <= 0.0
+                    || ((r.pose.0 - now.0).hypot(r.pose.1 - now.1) <= radius
+                        && (yaw_rad <= 0.0 || wrap_pi(r.pose.2 - now.2).abs() <= yaw_rad))
             };
             // Boot on a saved map: keep every plausible basin and let the
             // viewpoints decide. `multi` off falls back to the single-best
@@ -1931,6 +2134,7 @@ impl Mapper {
                                 pose: compose(h.pose, moved),
                                 seen: odom_now,
                                 hits: h.hits,
+                                spot: h.spot,
                                 origin: h.origin,
                                 travel: h
                                     .travel
@@ -1942,16 +2146,24 @@ impl Mapper {
                         (a.0 - b.0).hypot(a.1 - b.1) <= self.cfg.relocalize_agree_m
                             && wrap_pi(a.2 - b.2).abs() <= self.cfg.relocalize_agree_rad
                     };
+                    // Triangulation: a window from the spot of the last hit
+                    // is that look again, not a second viewpoint.
+                    let tri = triangulate_on();
+                    let spacing = tri_spacing_m();
+                    let counts = |h: &Hypothesis| !tri || (odom_now.0 - h.spot.0).hypot(odom_now.1 - h.spot.1) >= spacing;
+                    let hit = |h: &Hypothesis| if counts(h) { (h.hits + 1, odom_now) } else { (h.hits, h.spot) };
                     let mut next: Vec<Hypothesis> = Vec::new();
                     for (pose, _resid) in r.basins.iter() {
                         let seen_before = carried
                             .iter()
                             .filter(|h| agrees(h.pose, *pose))
                             .max_by_key(|h| h.hits);
+                        let (hits, spot) = seen_before.map_or((1, odom_now), hit);
                         next.push(Hypothesis {
                             pose: *pose,
                             seen: odom_now,
-                            hits: seen_before.map_or(1, |h| h.hits + 1),
+                            hits,
+                            spot,
                             origin: seen_before.map_or(odom_now, |h| h.origin),
                             travel: seen_before.map_or(0.0, |h| h.travel),
                         });
@@ -1977,10 +2189,12 @@ impl Mapper {
                         );
                         let judged = a.n_observed >= self.cfg.relocalize.min_beams_used;
                         if judged && a.mean_residual_m <= self.cfg.relocalize.max_mean_residual_m {
-                            next.push(Hypothesis {
-                                hits: h.hits + 1,
-                                ..*h
-                            });
+                            let (hits, spot) = hit(h);
+                            next.push(Hypothesis { hits, spot, ..*h });
+                        } else if tri && !judged {
+                            // Looking where the map holds nothing for this
+                            // place: no evidence either way.
+                            next.push(*h);
                         } else if h.hits > 1 {
                             next.push(Hypothesis {
                                 hits: h.hits - 1,
@@ -2030,12 +2244,45 @@ impl Mapper {
                 }
                 return;
             }
-            let searched = relocalize_against_grid(&mut grid, &probe, &self.cfg.relocalize).map(|mut r| {
+            // A sit's nearby search, like Pollen's, has a few windows: past
+            // `MAPLOC_SIT_NEAR_SEARCHES` the whole map is searched (at the
+            // gyro's heading when `MAPLOC_CARRY_YAW_DEG` is on). The windows
+            // that would refute the carried pose are often unjudgeable on a
+            // real duck, and the right answer a metre off was refused for a
+            // minute (salone_jj s2, 2026-11-16).
+            if self.sit_near && sit_near_searches() > 0 {
+                self.near_searches += 1;
+                if self.near_searches > sit_near_searches() {
+                    self.fall_near = false;
+                    self.sit_near = false;
+                    notes.push(Note::SearchWidened);
+                }
+            }
+            let rcfg = self.search_cfg(now);
+            let searched = relocalize_against_grid(&mut grid, &probe, &rcfg).map(|mut r| {
                 if self.fall_near {
                     after_fall_near(&mut r, now, &self.cfg);
                 }
                 r
             });
+            if triangulate_on() {
+                let basins = searched.as_ref().map(|r| r.basins.iter().map(|b| b.0).collect()).unwrap_or_default();
+                if let Some(pose) = self.triangulate(&mut grid, now, &probe, basins, t_s) {
+                    self.resume_at(&mut grid, pose, composite, t_s);
+                    notes.push(Note::Relocalized { pose, mean_residual_m: 0.0 });
+                    return;
+                }
+            }
+            if let (Some(r), Some(truth)) = (searched.as_ref(), debug_truth_at(t_s)) {
+                let c = &self.cfg.relocalize;
+                let at = |g: &mut OccupancyGrid, p: Pose2| crate::relocalize::score_pose(g, &probe, p, c.clamp_m, c.wall_threshold_fp, self.cfg.watchdog.observed_fp);
+                let (a, b) = (at(&mut grid, truth), at(&mut grid, r.pose));
+                eprintln!(
+                    "    truth ({:.2},{:.2},{:.0}°) resid {:.3} n {} | best err {:.2} m resid {:.3} n {} | beams {}",
+                    truth.0, truth.1, truth.2.to_degrees(), a.mean_residual_m, a.n_observed,
+                    (r.pose.0 - truth.0).hypot(r.pose.1 - truth.1), b.mean_residual_m, b.n_observed, probe.n_valid()
+                );
+            }
             match searched {
                 Some(r) if r.accepted && near_enough(&r) => {
                     // Agreement with the previous search, carried to now.
@@ -2130,6 +2377,8 @@ impl Mapper {
                     self.lost_windows = 0;
                     self.refuted_windows = 0;
                     self.hard_lost = true;
+                    self.looks.clear();
+                    self.shadow_on_any_loss();
                     notes.push(Note::LostTracking {
                         mean_residual_m: a.mean_residual_m,
                         n_observed: a.n_observed,
@@ -2479,7 +2728,135 @@ impl Mapper {
     }
 
     /// Tracking resumes at `pose`; the window that earned it inks there.
+    /// Triangulation (on unless `MAPLOC_TRIANGULATE=0`): one window's search, in a
+    /// house of repeated corners, proposes several places that fit as well
+    /// as each other; walking a little and looking again tells them apart,
+    /// for an alias that fits from here stops fitting from a spot 30 cm
+    /// away. Every lost window's search is kept with where odometry had
+    /// the duck (`now`). From the newest window and the newest two others
+    /// taken at least `tri_spacing_m()` from it and from each other, every
+    /// basin any kept window proposed is carried to now and asked of all
+    /// three windows, where odometry says each was taken (a few cm and
+    /// degrees around, for odometry's slip). A place all three agree with
+    /// is believed only when it is the one such place: two far apart are an
+    /// alias the walk has not yet broken.
+    fn triangulate(&mut self, grid: &mut OccupancyGrid, now: Pose2, probe: &Scan, basins: Vec<Pose2>, t_s: f32) -> Option<Pose2> {
+        self.looks.push_back(Look { seen: now, probe: probe.clone(), basins, t_s });
+        while self.looks.len() > TRI_KEEP {
+            self.looks.pop_front();
+        }
+        let spacing = tri_spacing_m();
+        let far = |a: Pose2, b: Pose2| (a.0 - b.0).hypot(a.1 - b.1) >= spacing;
+        let n = self.looks.len();
+        let mut pick: Vec<usize> = vec![n - 1];
+        for i in (0..n - 1).rev() {
+            if pick.iter().all(|&j| far(self.looks[i].seen, self.looks[j].seen)) {
+                pick.push(i);
+                if pick.len() == tri_spots() {
+                    break;
+                }
+            }
+        }
+        if pick.len() < 3 {
+            return None;
+        }
+        let agree_m = self.cfg.relocalize_agree_m;
+        let agree_rad = self.cfg.relocalize_agree_rad;
+        // Every proposed place, carried to now, once.
+        let mut cands: Vec<Pose2> = Vec::new();
+        for l in &self.looks {
+            for &b in &l.basins {
+                let c = compose(b, between(l.seen, now));
+                if !cands.iter().any(|o| (o.0 - c.0).hypot(o.1 - c.1) <= 0.1 && wrap_pi(o.2 - c.2).abs() <= 0.1) {
+                    cands.push(c);
+                }
+            }
+        }
+        let max_resid = tri_max_residual_m();
+        // Doubt is cheaper than proof: a rival place counts while it fits
+        // under twice the bar the winner must meet. On a map that holds a
+        // place a little shifted, the right place and its alias both fit
+        // loosely; a strict bar for both let one alias through alone.
+        let doubt_resid = 2.0 * max_resid;
+        let min_beams = self.cfg.relocalize.min_beams_used;
+        let wd = self.cfg.watchdog;
+        let clamp = self.cfg.relocalize.clamp_m;
+        let wall = self.cfg.relocalize.wall_threshold_fp;
+        // The best residual of a look near where a candidate puts it.
+        let fit = |grid: &mut OccupancyGrid, look: &Look, at: Pose2| -> Option<f32> {
+            let mut best: Option<f32> = None;
+            for dx in [-0.05_f32, 0.0, 0.05] {
+                for dy in [-0.05_f32, 0.0, 0.05] {
+                    for dyaw in [-0.05_f32, 0.0, 0.05] {
+                        let a = score_pose(grid, &look.probe, (at.0 + dx, at.1 + dy, at.2 + dyaw), clamp, wall, wd.observed_fp);
+                        if a.n_observed >= min_beams && best.is_none_or(|b| a.mean_residual_m < b) {
+                            best = Some(a.mean_residual_m);
+                        }
+                    }
+                }
+            }
+            best
+        };
+        // A look the map cannot judge at a place (it saw what the map does
+        // not hold there) neither confirms nor refutes it: the right place
+        // seen towards an unmapped room would otherwise lose to every alias
+        // that puts the scan inside the map. One that judges and disagrees
+        // refutes; `tri_min_judged()` must agree.
+        let mut passing: Vec<(Pose2, f32)> = Vec::new();
+        for &c in &cands {
+            let mut worst = 0.0_f32;
+            let mut ok = true;
+            let mut judged = 0;
+            for &i in &pick {
+                let look = &self.looks[i];
+                let at = compose(c, between(now, look.seen));
+                match fit(grid, look, at) {
+                    Some(r) if r <= doubt_resid => {
+                        worst = worst.max(r);
+                        judged += 1;
+                    }
+                    Some(_) => {
+                        ok = false;
+                        break;
+                    }
+                    None => {}
+                }
+            }
+            if ok && judged >= tri_min_judged() {
+                passing.push((c, worst));
+            }
+        }
+        passing.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let tri_debug = std::env::var_os("TRI_DEBUG").is_some();
+        if tri_debug {
+            let p: Vec<String> = passing.iter().take(4).map(|(c, r)| format!("({:.2},{:.2},{:.0}°) {:.3}", c.0, c.1, c.2.to_degrees(), r)).collect();
+            eprintln!("    tri: {} looks, {} cands, passing [{}]", n, cands.len(), p.join("  "));
+            if let Some(truth) = debug_truth_at(t_s) {
+                let mut line = String::new();
+                for &i in &pick {
+                    let look = &self.looks[i];
+                    let at = compose(truth, between(now, look.seen));
+                    let real = debug_truth_at(look.t_s);
+                    let off = real.map_or(f32::NAN, |r| (r.0 - at.0).hypot(r.1 - at.1));
+                    let offy = real.map_or(f32::NAN, |r| wrap_pi(r.2 - at.2).to_degrees());
+                    line += &format!(" [{:.0}s odo-off {:.2}m {:.0}° fit {:?}]", look.t_s, off, offy, fit(grid, look, at).map(|r| (r * 1000.0).round() / 1000.0));
+                }
+                eprintln!("    tri truth:{line}");
+            }
+        }
+        let (best, worst) = *passing.first()?;
+        if worst > max_resid {
+            return None;
+        }
+        let alias = passing.iter().any(|(c, _)| (c.0 - best.0).hypot(c.1 - best.1) > agree_m || wrap_pi(c.2 - best.2).abs() > agree_rad);
+        if alias {
+            return None;
+        }
+        Some(best)
+    }
+
     fn resume_at(&mut self, grid: &mut OccupancyGrid, pose: Pose2, composite: &Scan, t_s: f32) {
+        self.looks.clear();
         // What the confirming window alone says of the pose: the search's
         // odometry since boot vouches for nothing. What it cannot see is
         // capped at the width of the search's own agreement.
@@ -3785,10 +4162,14 @@ mod tests {
         let (mut mapper, mut notes, t) = localized_in(furnished_room_scan);
         // A job is out (the explorer's search walks it).
         mapper.set_engaged(true);
-        let found = carried_then_walks(furnished_room_scan, &mut mapper, t, CARRIED_TO, (-0.9, 0.4, 2.0), &CARRIED_LEGS, 10.0, &mut notes);
+        // Triangulation counts a place's agreements from spots apart, and
+        // in this room the mirror of the truth agrees from three of the
+        // five: three more legs, as the explorer's search would walk on.
+        let legs: Vec<Pose2> = CARRIED_LEGS.iter().copied().chain([(0.9, -0.6, -1.2), (-0.9, 0.4, 2.0), (0.0, 0.0, -0.8)]).collect();
+        let found = carried_then_walks(furnished_room_scan, &mut mapper, t, CARRIED_TO, (-0.9, 0.4, 2.0), &legs, 10.0, &mut notes);
         let p = found.expect("walking, the carried duck must find itself");
         assert!(mapper.tracking());
-        let end = CARRIED_LEGS[CARRIED_LEGS.len() - 1];
+        let end = legs[legs.len() - 1];
         let at = mapper.slam().tracked();
         assert!((at.0 - end.0).hypot(at.1 - end.1) < 0.25, "found at {p:?}, tracked at {at:?}, truth {end:?}");
     }
@@ -3908,6 +4289,47 @@ mod tests {
         let end = CARRIED_LEGS[CARRIED_LEGS.len() - 1];
         let at = mapper.slam().tracked();
         assert!((at.0 - end.0).hypot(at.1 - end.1) < 0.25, "tracked at {at:?}, truth {end:?}");
+    }
+
+    /// ... and a hand carrying it away while down, read by the detector as
+    /// short pulses a second or two apart (the twin, 2026-11-17): three
+    /// within `MAPLOC_DOWN_PULSE_GAP_S` of each other are a hand, believed.
+    #[test]
+    fn a_burst_of_pick_ups_while_down_is_a_hand() {
+        let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
+        let odom = (-0.9, 0.4, 2.0);
+        for _ in 0..50 {
+            mapper.observe(t, MapperSample { odom, moving: false, sitting: false, fallen: true }, &mut notes);
+            t += 0.02;
+        }
+        for pulse in 0..3 {
+            for held in [true, false] {
+                mapper.set_held(held, true, t, &mut notes);
+                t += if held { 0.5 } else { 1.0 };
+            }
+            if pulse < 2 {
+                assert!(!mapper.untrusted(), "pulse {pulse}: still doubted, {notes:?}");
+            }
+        }
+        assert!(notes.iter().any(|n| matches!(n, Note::PickedUp)) && mapper.untrusted(), "{notes:?}");
+    }
+
+    /// ... but the duck's own stand-up attempts, one every 15 s, are not.
+    #[test]
+    fn stand_up_attempts_far_apart_are_not_a_hand() {
+        let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
+        let odom = (-0.9, 0.4, 2.0);
+        for _ in 0..50 {
+            mapper.observe(t, MapperSample { odom, moving: false, sitting: false, fallen: true }, &mut notes);
+            t += 0.02;
+        }
+        for _ in 0..4 {
+            mapper.set_held(true, true, t, &mut notes);
+            t += 0.5;
+            mapper.set_held(false, true, t, &mut notes);
+            t += 15.0;
+        }
+        assert!(!notes.iter().any(|n| matches!(n, Note::PickedUp)) && !mapper.untrusted(), "{notes:?}");
     }
 
     /// A resumed session boots with a suspect pose (the robot may have
@@ -4261,6 +4683,55 @@ mod tests {
             "new territory must be mapped, not declared a kidnap"
         );
     }
+}
+
+/// One lost window kept for triangulation (see `Mapper::triangulate`).
+#[derive(Debug, Clone)]
+struct Look {
+    seen: Pose2,
+    t_s: f32,
+    probe: Scan,
+    basins: Vec<Pose2>,
+}
+
+/// Lost windows kept for triangulation.
+const TRI_KEEP: usize = 16;
+
+/// Triangulation (see `Mapper::triangulate`), on by default since
+/// 2026-11-18: the twin's A/B over two houses, 12 carries and 24 carries
+/// from a fall per arm, together with `MAPLOC_DOWN_PULSES`: wrong poses
+/// 2 → 0, relocalizations over 0.5 m off 3 of 38 → 0 of 40.
+/// `MAPLOC_TRIANGULATE=0`: off, as before.
+fn triangulate_on() -> bool {
+    std::env::var("MAPLOC_TRIANGULATE").map_or(true, |v| v != "0")
+}
+
+/// `MAPLOC_TRI_SPACING_M`: how far apart, by odometry, the three looks.
+fn tri_spacing_m() -> f32 {
+    std::env::var("MAPLOC_TRI_SPACING_M").ok().and_then(|v| v.parse().ok()).unwrap_or(0.25)
+}
+
+/// `MAPLOC_TRI_SPOTS`: the most looks, apart, asked of a place (three at
+/// least before any is believed).
+fn tri_spots() -> usize {
+    std::env::var("MAPLOC_TRI_SPOTS").ok().and_then(|v| v.parse().ok()).unwrap_or(3).max(3)
+}
+
+/// `MAPLOC_TRI_MIN_JUDGED`: of the three looks, how many must judge a
+/// place and agree (the rest cannot judge it).
+fn tri_min_judged() -> usize {
+    std::env::var("MAPLOC_TRI_MIN_JUDGED").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
+}
+
+/// `MAPLOC_TRI_MAX_RESID_M`: the residual each of the three looks must
+/// stay under at the place.
+fn tri_max_residual_m() -> f32 {
+    std::env::var("MAPLOC_TRI_MAX_RESID_M").ok().and_then(|v| v.parse().ok()).unwrap_or(0.05)
+}
+
+/// `MAPLOC_SHADOW_ANY=1`: see `Mapper::shadow_on_any_loss`.
+fn shadow_any() -> bool {
+    std::env::var("MAPLOC_SHADOW_ANY").is_ok_and(|v| v == "1")
 }
 
 /// `MAPLOC_SHADOW=0`: no shadow map at boot.

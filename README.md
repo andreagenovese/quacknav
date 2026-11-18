@@ -196,7 +196,10 @@ shape of it:
   pick-up detector, held 2 s) — the pose is untrusted, and the next `go_to` walks
   and looks until it finds where it is before it sets out (carried 3.3 m
   into another room: found in 70 s, arrived 2 cm off). A duck lost after
-  a fall is found the same way: the `go_to` is no longer refused.
+  a fall is found the same way: the `go_to` is no longer refused. A place
+  is believed only once spots apart agree on it, and a fallen duck lifted
+  away by hand counts as carried (2026-11-18, twin A/B over 36 trials a
+  side: wrong poses 2 → 0).
 - **Things on the floor**: a 7 cm cube beside a blind leg is seen and
   gone round; under ~9 cm the sensor's own floor threshold loses it
   while walking.

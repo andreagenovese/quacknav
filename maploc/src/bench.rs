@@ -111,7 +111,9 @@ pub fn replay_loading(
     // the head, gravity and height interpolated at that instant (see
     // quack-nav's `mapd::head_at`); older recordings keep the last sample
     // before the frame, or `REPLAY_HEAD_DT_MS`.
-    let lead_ns: u64 = std::env::var("MAPLOC_HEAD_LEAD_MS").ok().and_then(|v| v.parse::<f64>().ok()).map(|ms| (ms.max(0.0) * 1e6) as u64).unwrap_or(5_000_000);
+    // Signed: negative pairs before the stamp (see quack-navd's mapd).
+    let lead_ns: i64 = std::env::var("MAPLOC_HEAD_LEAD_MS").ok().and_then(|v| v.parse::<f64>().ok()).filter(|ms| ms.is_finite()).map(|ms| (ms * 1e6) as i64).unwrap_or(5_000_000);
+    let at = |t: u64| -> u64 { (t as i64).saturating_add(lead_ns).max(1) as u64 };
     let stamped = records.iter().any(|r| matches!(r, Record::Odom(o) if o.t_ns > 0));
     let mut recent: std::collections::VecDeque<crate::replay::OdomRecord> = std::collections::VecDeque::with_capacity(128);
     let mut pending: std::collections::VecDeque<crate::replay::TofRecord> = std::collections::VecDeque::new();
@@ -125,9 +127,35 @@ pub fn replay_loading(
                 }
             }
         }
-        let flat = crate::flat::flatten(&rp, &ranges, o.head.map(f64::from), &posture);
+        // Replay experiments (2026-11-16), as Pollen's maploc measured on a
+        // scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical
+        // axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much.
+        if std::env::var_os("MAPLOC_TOF_AXIAL").is_some() {
+            for (r, b) in ranges.iter_mut().zip(rp.beams().iter()) {
+                if let Some(v) = r.as_mut() {
+                    *v /= b[0];
+                }
+            }
+        }
+        let mut head = o.head.map(f64::from);
+        if let Some(d) = std::env::var("MAPLOC_TOF_PITCH_DEG").ok().and_then(|v| v.parse::<f64>().ok()) {
+            head[1] += d.to_radians();
+        }
+        let flat = crate::flat::flatten(&rp, &ranges, head, &posture);
         if !flat.angles_body.is_empty() {
             let scan = Scan::from_polar(&flat.angles_body, &flat.ranges, flat.sensor_xy, 1e-3);
+            // `MAPLOC_DUMP_SCANS=<file>`: every hit's endpoint in the body
+            // frame with the instant it was paired at — to place them at the
+            // true pose and see what the projection alone gets right.
+            if let Some(path) = std::env::var_os("MAPLOC_DUMP_SCANS") {
+                use std::io::Write as _;
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                    let (at, stamp) = (o.t_ns, frame.t_ns);
+                    for (x, y) in scan.endpoints_body() {
+                        let _ = writeln!(f, "{at} {stamp} {x:.4} {y:.4}");
+                    }
+                }
+            }
             mapper.frame(t, scan);
         }
     };
@@ -191,13 +219,13 @@ pub fn replay_loading(
                         recent.pop_front();
                     }
                     while let Some(frame) = pending.front() {
-                        let bracketed = frame.t_ns.saturating_add(lead_ns) <= o.t_ns;
+                        let bracketed = at(frame.t_ns) <= o.t_ns;
                         let stale = o.t_ns.saturating_sub(frame.t_ns) > 200_000_000;
                         if !bracketed && !stale {
                             break;
                         }
                         let frame = pending.pop_front().expect("front seen");
-                        let paired = paired_at(&recent, frame.t_ns.saturating_add(lead_ns)).unwrap_or(o);
+                        let paired = paired_at(&recent, at(frame.t_ns)).unwrap_or(o);
                         ingest(mapper, t, &frame, &paired);
                     }
                 }
@@ -206,13 +234,13 @@ pub fn replay_loading(
                 out.frames += 1;
                 let Some(o) = latest.as_ref() else { continue };
                 if stamped && frame.t_ns > 0 {
-                    if recent.back().is_some_and(|s| s.t_ns < frame.t_ns.saturating_add(lead_ns)) {
+                    if recent.back().is_some_and(|s| s.t_ns < at(frame.t_ns)) {
                         pending.push_back(frame);
                         while pending.len() > 8 {
                             pending.pop_front();
                         }
                     } else {
-                        let paired = paired_at(&recent, frame.t_ns.saturating_add(lead_ns)).unwrap_or(*o);
+                        let paired = paired_at(&recent, at(frame.t_ns)).unwrap_or(*o);
                         ingest(mapper, t, &frame, &paired);
                     }
                 } else {
@@ -257,5 +285,6 @@ fn paired_at(recent: &std::collections::VecDeque<crate::replay::OdomRecord>, t_n
         paired.gravity[k] = mix(a.gravity[k], b.gravity[k]);
     }
     paired.trunk_z = mix(a.trunk_z, b.trunk_z);
+    paired.t_ns = t_ns;
     Some(paired)
 }

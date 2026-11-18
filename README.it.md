@@ -216,7 +216,10 @@ breve:
   il prossimo `go_to` cammina e guarda finché non trova dov'è prima di
   partire (portata a 3,3 m in un'altra stanza: trovata in 70 s, arrivata a
   2 cm). Una papera persa dopo una caduta si ritrova allo stesso modo: il
-  `go_to` non viene più rifiutato.
+  `go_to` non viene più rifiutato. Un posto è creduto solo quando punti
+  distanti sono d'accordo, e una papera caduta sollevata a mano conta come
+  trasportata (2026-11-18, A/B sul gemello su 36 prove per parte: pose
+  sbagliate 2 → 0).
 - **Cose per terra**: un cubetto di 7 cm accanto a una gamba cieca
   viene visto e aggirato; sotto i ~9 cm la soglia del pavimento del
   sensore lo perde mentre cammina.

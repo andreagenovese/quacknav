@@ -13,6 +13,17 @@
    "doc": "`MAPLOC_CARRIED_AFTER=n`: the windows that refute the carried pose before the search widens (see `MapperConfig::carried_after_windows`); 0 keeps the search near and the give-up, as before 2026-11-09."
   },
   {
+   "name": "MAPLOC_CARRY_YAW_DEG",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`."
+  },
+  {
    "name": "MAPLOC_CONFIRM_TRAVEL",
    "group": "MAPLOC",
    "read_as": "number (default 0.5)",
@@ -22,6 +33,61 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "At boot, how far the body must have moved between the window that nominated a candidate and the one that confirms it."
+  },
+  {
+   "name": "MAPLOC_DEBUG_TRUTH",
+   "group": "MAPLOC",
+   "read_as": "number (unset: none)",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DEBUG_TRUTH=<file>`: lines \"<session s> <x> <y> <yaw rad>\", the true pose in the map's frame;"
+  },
+  {
+   "name": "MAPLOC_DOUBT_AS_SIT",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near."
+  },
+  {
+   "name": "MAPLOC_DOWN_PULSES",
+   "group": "MAPLOC",
+   "read_as": "number (default 3)",
+   "type": "number",
+   "default": "3",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand."
+  },
+  {
+   "name": "MAPLOC_DOWN_PULSE_GAP_S",
+   "group": "MAPLOC",
+   "read_as": "number (default 3.0)",
+   "type": "number",
+   "default": "3.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand."
+  },
+  {
+   "name": "MAPLOC_DUMP_SCANS",
+   "group": "MAPLOC",
+   "read_as": "a path, or a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "maploc/src/bench.rs"
+   ],
+   "doc": "`MAPLOC_DUMP_SCANS=<file>`: every hit's endpoint in the body frame with the instant it was paired at — to place them at the true pose and see what the projection alone gets right."
   },
   {
    "name": "MAPLOC_FROZEN_RESIDUAL_BAR",
@@ -56,7 +122,7 @@
     "quack-nav/src/mapd/mod.rs",
     "maploc/src/bench.rs"
    ],
-   "doc": "`MAPLOC_HEAD_LEAD_MS`, as robotd read it: 5 ms by default — with 0 the standing drift was +0.17/+0.22°/min, with 20 and 40 it turned negative (twin, 2026-09-16)."
+   "doc": "`MAPLOC_HEAD_LEAD_MS`: the frame is paired with the head and the trunk's tilt this much after its stamp; negative is before."
   },
   {
    "name": "MAPLOC_HYP_LEAD",
@@ -79,6 +145,28 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "How far the body must have got from where it first saw a hypothesis before the hypothesis can be believed — the chord, not the path."
+  },
+  {
+   "name": "MAPLOC_ISLAND_SPOT_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_ISLAND_SPOT_M`: see `Mapper::island_scan`."
+  },
+  {
+   "name": "MAPLOC_ISLAND_WINDOWS",
+   "group": "MAPLOC",
+   "read_as": "number (default 0)",
+   "type": "number",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`."
   },
   {
    "name": "MAPLOC_LOCAL_AFTER_BOOT",
@@ -213,6 +301,17 @@
    "doc": "`MAPLOC_SHADOW=0`: no shadow map at boot."
   },
   {
+   "name": "MAPLOC_SHADOW_ANY",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_SHADOW_ANY=1`: see `Mapper::shadow_on_any_loss`."
+  },
+  {
    "name": "MAPLOC_SHADOW_ASKS",
    "group": "MAPLOC",
    "read_as": "number (default 2)",
@@ -235,6 +334,17 @@
    "doc": "How often the shadow asks, how many answers in a row must agree, and what an answer must be (the homecoming's adoption rule, see quack-nav's `HomecomingConfig`, measured on 27 replayed wakes: 626 of 655 right answers pas…"
   },
   {
+   "name": "MAPLOC_SHADOW_TRUST",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several stops agreeing, apart along a walk — believed as it stands, not re-judged by one window against a map that may hold the place shifted."
+  },
+  {
    "name": "MAPLOC_SIT_NEAR",
    "group": "MAPLOC",
    "read_as": "on unless 0",
@@ -243,7 +353,96 @@
    "where": [
     "maploc/src/mapper.rs"
    ],
+   "doc": "A fall holds to it too, see `after_fall_near`, and so does a sit on its feet (`MAPLOC_SIT_NEAR`);"
+  },
+  {
+   "name": "MAPLOC_SIT_NEAR_SEARCHES",
+   "group": "MAPLOC",
+   "read_as": "number (default 0)",
+   "type": "number",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
    "doc": "`MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`)."
+  },
+  {
+   "name": "MAPLOC_TOF_AXIAL",
+   "group": "MAPLOC",
+   "read_as": "set = on (any value)",
+   "type": "flag",
+   "default": null,
+   "unset": "off",
+   "where": [
+    "maploc/src/bench.rs"
+   ],
+   "doc": "Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much."
+  },
+  {
+   "name": "MAPLOC_TOF_PITCH_DEG",
+   "group": "MAPLOC",
+   "read_as": "number (unset: none)",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/bench.rs"
+   ],
+   "doc": "Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much."
+  },
+  {
+   "name": "MAPLOC_TRIANGULATE",
+   "group": "MAPLOC",
+   "read_as": "on unless 0",
+   "type": "switch",
+   "default": "1",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "Triangulation (see `Mapper::triangulate`), on by default since 2026-11-18: the twin's A/B over two houses, 12 carries and 24 carries from a fall per arm, together with `MAPLOC_DOWN_PULSES`: wrong poses 2 → 0, relocalizat…"
+  },
+  {
+   "name": "MAPLOC_TRI_MAX_RESID_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.05)",
+   "type": "number",
+   "default": "0.05",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_TRI_MAX_RESID_M`: the residual each of the three looks must stay under at the place."
+  },
+  {
+   "name": "MAPLOC_TRI_MIN_JUDGED",
+   "group": "MAPLOC",
+   "read_as": "number (default 2)",
+   "type": "number",
+   "default": "2",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_TRI_MIN_JUDGED`: of the three looks, how many must judge a place and agree (the rest cannot judge it)."
+  },
+  {
+   "name": "MAPLOC_TRI_SPACING_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.25)",
+   "type": "number",
+   "default": "0.25",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_TRI_SPACING_M`: how far apart, by odometry, the three looks."
+  },
+  {
+   "name": "MAPLOC_TRI_SPOTS",
+   "group": "MAPLOC",
+   "read_as": "number (default 3)",
+   "type": "number",
+   "default": "3",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_TRI_SPOTS`: the most looks, apart, asked of a place (three at least before any is believed)."
   },
   {
    "name": "MAPLOC_VALLEY_CROSS",
@@ -712,6 +911,17 @@
     "quack-nav/src/rlnav/trace.rs"
    ],
    "doc": "`QK_RL_TRACE`: what the duck did and saw, leg by leg, for the calibration (`quack-rl`'s `rl_calib`, docs/rl-pilot.md)."
+  },
+  {
+   "name": "QK_SEARCH_FULL_SCAN",
+   "group": "QK",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "quack-nav/src/homecoming/search.rs"
+   ],
+   "doc": "The scan of the whole horizon; `None` when maploc confirms the pose on the way — asked at every quarter turn: confirmed at the first of four, the rest of the scan, the turn back and a leg ran 43 s on a pose already home …"
   },
   {
    "name": "QK_SEEN_AHEAD_M",

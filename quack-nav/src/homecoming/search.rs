@@ -133,7 +133,7 @@ pub(super) fn confirmed_within_or(robot: &Arc<Mutex<Robot>>, seconds: f64, stop:
         // backing turn pinned it there for nine minutes.
         if !scanned
             && let Some(look) = seen.as_ref()
-            && look.ahead < STRAIGHT_ENOUGH_M
+            && (look.ahead < STRAIGHT_ENOUGH_M || full_scan())
         {
             scanned = true;
             match scan_around(robot, look.clone(), &trail, frames0) {
@@ -542,6 +542,14 @@ fn confirmed_since(robot: &Arc<Mutex<Robot>>, frames0: u64) -> bool {
 /// the way — asked at every quarter turn: confirmed at the first of four,
 /// the rest of the scan, the turn back and a leg ran 43 s on a pose
 /// already home (casa_arredata on the twin, 2026-09-28).
+/// `QK_SEARCH_FULL_SCAN=1`: the search's first look always turns the whole
+/// horizon, all four quarters, so the mapper has a panorama from one spot
+/// to search as one scan (with `MAPLOC_ISLAND_WINDOWS` on). Off (the
+/// default): only when boxed in, and cut short at the first clear way.
+fn full_scan() -> bool {
+    std::env::var("QK_SEARCH_FULL_SCAN").is_ok_and(|v| v == "1")
+}
+
 fn scan_around(robot: &Arc<Mutex<Robot>>, first: Look, trail: &[(f64, f64)], frames0: u64) -> Option<Look> {
     let mut looks: Vec<(f64, Look)> = vec![(0.0, first)];
     let mut heading = 0.0_f64;
@@ -577,7 +585,7 @@ fn scan_around(robot: &Arc<Mutex<Robot>>, first: Look, trail: &[(f64, f64)], fra
             // A way this clear is worth more than the rest of the horizon
             // (the corridor: the first quarter turn shows it, the other
             // two and the turn back cost forty seconds — scan13).
-            if enough {
+            if enough && !full_scan() {
                 break;
             }
         }

@@ -60,6 +60,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `QK_RIM_TOUR` | 1 on, 0 off, else the caller's default | `quack-nav/src/explore/rim_tour.rs` | `QK_RIM_TOUR=0`: no rounds of the holes. |
 | `QK_RL_POLICY` | a value | `quack-nav/src/rlnav/mod.rs` | `QK_RL_POLICY`: the pilot (docs/rl-pilot.md) that flies the stick's legs; |
 | `QK_RL_TRACE` | a value | `quack-nav/src/rlnav/trace.rs` | `QK_RL_TRACE`: what the duck did and saw, leg by leg, for the calibration (`quack-rl`'s `rl_calib`, docs/rl-pilot.md). |
+| `QK_SEARCH_FULL_SCAN` | on only if 1 | `quack-nav/src/homecoming/search.rs` | The scan of the whole horizon; `None` when maploc confirms the pose on the way — asked at every quarter turn: confirmed at the first of four, the rest of the scan, the turn back and a leg ran 43 s on a pose already home … |
 | `QK_SEEN_AHEAD_M` | number (default 0.35) | `quack-nav/src/explore/stick.rs` | `QK_SEEN_AHEAD_M`: [`SEEN_AHEAD_M`] for an experiment. |
 | `QK_SPIN_WATCH` | on unless 0 | `quack-nav/src/explore/gait.rs` | `QK_SPIN_WATCH=0`: turn in place without watching the sensor, as before. |
 | `QK_STICK_CAREFUL` | 1 on, 0 off, else the caller's default | `quack-nav/src/explore/navigate.rs` |  |
@@ -70,13 +71,21 @@ Every knob needs that restart: the environment is read at the process's start.
 | `QK_TURN_STOP` | 1 on, 0 off, else the caller's default | `quack-nav/src/explore/gait.rs` | `QK_TURN_STOP=0`: no stop sent at a turn in place's end, as before — the last command left in robotd, which holds it to its deadman (500 ms): at set v8's 65°/s, 33° of turn more. |
 | `QK_WALL_MARGIN_M` | number (default 0.18) | `quack-nav/src/tools.rs` |  |
 | `MAPLOC_CARRIED_AFTER` | number (default 6) | `maploc/src/mapper.rs` | `MAPLOC_CARRIED_AFTER=n`: the windows that refute the carried pose before the search widens (see `MapperConfig::carried_after_windows`); 0 keeps the search near and the give-up, as before 2026-11-09. |
+| `MAPLOC_CARRY_YAW_DEG` | number (default 0.0) | `maploc/src/mapper.rs` | `MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`. |
 | `MAPLOC_CONFIRM_TRAVEL` | number (default 0.5) | `maploc/src/mapper.rs` | At boot, how far the body must have moved between the window that nominated a candidate and the one that confirms it. |
 | `MAPLOC_CONTINUOUS` | set = on (any value) | `maploc/examples/replay.rs` |  |
+| `MAPLOC_DEBUG_TRUTH` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_TRUTH=<file>`: lines "<session s> <x> <y> <yaw rad>", the true pose in the map's frame; |
+| `MAPLOC_DOUBT_AS_SIT` | on only if 1 | `maploc/src/mapper.rs` | A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near. |
+| `MAPLOC_DOWN_PULSES` | number (default 3) | `maploc/src/mapper.rs` | `MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. |
+| `MAPLOC_DOWN_PULSE_GAP_S` | number (default 3.0) | `maploc/src/mapper.rs` | `MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. |
+| `MAPLOC_DUMP_SCANS` | a path, or a value | `maploc/src/bench.rs` | `MAPLOC_DUMP_SCANS=<file>`: every hit's endpoint in the body frame with the instant it was paired at — to place them at the true pose and see what the projection alone gets right. |
 | `MAPLOC_FROZEN_RESIDUAL_BAR` | number (default 0.06) | `maploc/src/mapper.rs` | `MAPLOC_FROZEN_RESIDUAL_BAR=<metres>`: a frozen map's bar on the tracking's correction (0.06; 0.02 is the bar of a map still inked, as before 2026-11-06). |
 | `MAPLOC_GRAPH_DEBUG` | set = on (any value) | `maploc/src/pipeline.rs` |  |
-| `MAPLOC_HEAD_LEAD_MS` | number (default 5) | `quack-nav/src/mapd/mod.rs`, `maploc/src/bench.rs` | `MAPLOC_HEAD_LEAD_MS`, as robotd read it: 5 ms by default — with 0 the standing drift was +0.17/+0.22°/min, with 20 and 40 it turned negative (twin, 2026-09-16). |
+| `MAPLOC_HEAD_LEAD_MS` | number (default 5) | `quack-nav/src/mapd/mod.rs`, `maploc/src/bench.rs` | `MAPLOC_HEAD_LEAD_MS`: the frame is paired with the head and the trunk's tilt this much after its stamp; negative is before. |
 | `MAPLOC_HYP_LEAD` | number (default 3) | `maploc/src/mapper.rs` | How many hits the leading hypothesis must have over the runner-up before it is nominated. |
 | `MAPLOC_HYP_TRAVEL` | number (default 1.0) | `maploc/src/mapper.rs` | How far the body must have got from where it first saw a hypothesis before the hypothesis can be believed — the chord, not the path. |
+| `MAPLOC_ISLAND_SPOT_M` | number (default 0.0) | `maploc/src/mapper.rs` | `MAPLOC_ISLAND_SPOT_M`: see `Mapper::island_scan`. |
+| `MAPLOC_ISLAND_WINDOWS` | number (default 0) | `maploc/src/mapper.rs` | `MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`. |
 | `MAPLOC_LOCAL_AFTER_BOOT` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_LOCAL_AFTER_BOOT=0`: every loss on a resumed map searches the whole map with every hypothesis, as before 2026-09-28. |
 | `MAPLOC_LOOP_CAP_YAW` | number (default 0.07) | `maploc/src/loop_closer.rs` | `MAPLOC_LOOP_CAP_YAW` overrides it, for measuring on the twin. |
 | `MAPLOC_LOOP_DEBUG` | on only if 1 | `maploc/src/loop_closer.rs` | `MAPLOC_LOOP_DEBUG=1`: one line per accepted closure on stderr — the submaps, the correction it asks for, the match's residual and beams, the witnesses' spread — to tell the closures that turn a map wrong. |
@@ -91,9 +100,19 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_SEED_NEAR_M` | number (default 1.0) | `maploc/src/mapper.rs` | The one basin of this window near a refuted shadow seed (`MAPLOC_SEED_NEAR_M`, 1.0 m by default, 0 off; |
 | `MAPLOC_SEED_NEAR_UNIQUE` | on only if 1 | `maploc/src/mapper.rs` | At boot the seed is the pose the session ended at, and a duck switched on in another room that looks the same agrees with it in one window: the agreement has to be unique before it is believed. |
 | `MAPLOC_SHADOW` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW=0`: no shadow map at boot. |
+| `MAPLOC_SHADOW_ANY` | on only if 1 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_ANY=1`: see `Mapper::shadow_on_any_loss`. |
 | `MAPLOC_SHADOW_ASKS` | number (default 2) | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_EVERY_S` and `MAPLOC_SHADOW_ASKS` override them. |
 | `MAPLOC_SHADOW_EVERY_S` | number (default 30.0) | `maploc/src/mapper.rs` | How often the shadow asks, how many answers in a row must agree, and what an answer must be (the homecoming's adoption rule, see quack-nav's `HomecomingConfig`, measured on 27 replayed wakes: 626 of 655 right answers pas… |
-| `MAPLOC_SIT_NEAR` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`). |
+| `MAPLOC_SHADOW_TRUST` | on only if 1 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several stops agreeing, apart along a walk — believed as it stands, not re-judged by one window against a map that may hold the place shifted. |
+| `MAPLOC_SIT_NEAR` | on unless 0 | `maploc/src/mapper.rs` | A fall holds to it too, see `after_fall_near`, and so does a sit on its feet (`MAPLOC_SIT_NEAR`); |
+| `MAPLOC_SIT_NEAR_SEARCHES` | number (default 0) | `maploc/src/mapper.rs` | `MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`). |
+| `MAPLOC_TOF_AXIAL` | set = on (any value) | `maploc/src/bench.rs` | Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much. |
+| `MAPLOC_TOF_PITCH_DEG` | number (unset: none) | `maploc/src/bench.rs` | Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much. |
+| `MAPLOC_TRIANGULATE` | on unless 0 | `maploc/src/mapper.rs` | Triangulation (see `Mapper::triangulate`), on by default since 2026-11-18: the twin's A/B over two houses, 12 carries and 24 carries from a fall per arm, together with `MAPLOC_DOWN_PULSES`: wrong poses 2 → 0, relocalizat… |
+| `MAPLOC_TRI_MAX_RESID_M` | number (default 0.05) | `maploc/src/mapper.rs` | `MAPLOC_TRI_MAX_RESID_M`: the residual each of the three looks must stay under at the place. |
+| `MAPLOC_TRI_MIN_JUDGED` | number (default 2) | `maploc/src/mapper.rs` | `MAPLOC_TRI_MIN_JUDGED`: of the three looks, how many must judge a place and agree (the rest cannot judge it). |
+| `MAPLOC_TRI_SPACING_M` | number (default 0.25) | `maploc/src/mapper.rs` | `MAPLOC_TRI_SPACING_M`: how far apart, by odometry, the three looks. |
+| `MAPLOC_TRI_SPOTS` | number (default 3) | `maploc/src/mapper.rs` | `MAPLOC_TRI_SPOTS`: the most looks, apart, asked of a place (three at least before any is believed). |
 | `MAPLOC_VALLEY_CROSS` | on unless 0 | `maploc/src/mapper.rs` | Two valleys that cross resolve each other (see `Mapper::valley_blocks`); `MAPLOC_VALLEY_CROSS=0` for the valley test alone. |
 | `MAPLOC_VERBOSE` | set = on (any value) | `maploc/examples/replay.rs` |  |
 | `MAPLOC_WATCHDOG_RESCUE` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_WATCHDOG_RESCUE=0`: the watchdog judges a window at the carried pose alone, as before 2026-09-28. |
@@ -116,6 +135,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `DEGEN_LOG` | a path, or a value | `maploc/examples/trajectory.rs` | `DEGEN_LOG=<file>`: every relocalization the search confirmed or the valley test refused, with the pose's error against the truth and the scan's conditioning there — the valley test and the Hessian's eigenvalues, side by… |
 | `FINDME` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_CARRY` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
+| `FINDME_K` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_N` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_SHOVE` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FROZEN` | on only if 1 | `maploc/examples/trajectory.rs` | `FROZEN=1`: the map frozen, as quack-navd's rounds run on a house already mapped — nothing inks while the pose tracks. |
@@ -142,6 +162,8 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MICRODUCK_START` | a value (script) | `scripts/twin/viewer/maploc_overlay.py` |  |
 | `MIN_RES_DEG` | number (default 1.5) | `maploc/examples/submap_fit.rs` |  |
 | `MIN_RES_M` | number (default 0.03) | `maploc/examples/submap_fit.rs` |  |
+| `MIN_WINDOW_BEAMS` | number (default cfg.min_window_beams) | `maploc/examples/truth_export.rs` | `MIN_WINDOW_BEAMS` lowers the window's beam floor for a duck whose head someone else drives (25 on Pollen's sessions); |
+| `NOTES` | on only if 1 | `maploc/examples/truth_export.rs` | `NOTES=1` prints every note with its time. |
 | `ODOM_LOG` | a path, or a value | `maploc/examples/trajectory.rs` | `ODOM_LOG=<file>`: the raw odometry the mapper was fed, on the Unix clock, for its increments against the truth's. |
 | `ODOM_SIGMA_XY` | number (default slam_cfg.odom_sigma_xy) | `maploc/examples/evaluate.rs`, `maploc/examples/trajectory.rs` | How much the graph believes odometry against a closure: a closure 5° wrong turned casa_arredata's first session 5° and walked the pose 0.47 m off across the living room (x13, 2026-09-29), odometry being near perfect on t… |
 | `ODOM_SIGMA_YAW` | number (default slam_cfg.odom_sigma_yaw) | `maploc/examples/evaluate.rs`, `maploc/examples/trajectory.rs` |  |
@@ -173,6 +195,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `TRACK_MAX_AFTER` | number (default mapper_cfg.tracking.max_residual_after_m) | `maploc/examples/evaluate.rs` |  |
 | `TRACK_MIN_BEFORE` | number (default mapper_cfg.tracking.min_residual_before_m) | `maploc/examples/evaluate.rs` |  |
 | `TRACK_PRIOR_XY` | number (default mapper_cfg.tracking.prior_sigma_xy) | `maploc/examples/evaluate.rs` |  |
+| `TRI_DEBUG` | set = on (any value) | `maploc/src/mapper.rs` |  |
 | `TRUTH_HOLES` | a value | `quack-nav/examples/route_on_map.rs` | with `TRUTH_HOLES=<truth.json>` (the twin's truth) also to a true hole, and with `ROUTE_POINTS=1` the route. |
 | `TWIN_CAMERA_BACKWARD` | a value (script) | `scripts/twin/viewer/body_with_map.py` |  |
 | `TWIN_CONTACTS` | a value (script) | `scripts/twin/viewer/body_with_map.py` |  |
