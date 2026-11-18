@@ -789,6 +789,10 @@ pub struct Mapper {
     /// Booted on a saved map and not yet confirmed anywhere on it: the
     /// confirmation of a candidate needs travel, not just a second look.
     booting: bool,
+    /// The search after a believed carry: the map was held before it, so
+    /// the gyro's heading still holds in the map's frame, though `booting`
+    /// is set as at a boot (see `search_cfg`).
+    carried_heading: bool,
     /// Windows spent hard-lost (the watchdog's verdict, not a sit/fall).
     lost_windows: u32,
     /// Lost windows in a row that refuted the carried pose (see
@@ -1097,6 +1101,22 @@ fn after_fall_near(r: &mut crate::relocalize::RelocalizeResult, now: Pose2, cfg:
 /// the same spot are the same window twice, and an alias agrees with
 /// itself; the wall that tells the alias from the truth is the one that
 /// comes into view after a leg. `MAPLOC_CONFIRM_TRAVEL` overrides it.
+/// `MAPLOC_CARRIED_ACCEPT=1`: see the boot search's candidate.
+fn carried_accept() -> bool {
+    std::env::var("MAPLOC_CARRIED_ACCEPT").is_ok_and(|v| v == "1")
+}
+
+/// `MAPLOC_CARRIED_ACCEPT_LEAD` (99 by default: no rival at all): hits the
+/// carried hypothesis must lead its runner-up by to be believed.
+fn carried_accept_lead() -> u32 {
+    std::env::var("MAPLOC_CARRIED_ACCEPT_LEAD").ok().and_then(|v| v.parse().ok()).unwrap_or(99)
+}
+
+/// `MAPLOC_UNJUDGED_KEEPS=1`: see `Mapper::frame`'s candidate check.
+fn unjudged_keeps() -> bool {
+    std::env::var("MAPLOC_UNJUDGED_KEEPS").is_ok_and(|v| v == "1")
+}
+
 fn confirm_travel_m() -> f32 {
     std::env::var("MAPLOC_CONFIRM_TRAVEL")
         .ok()
@@ -1224,6 +1244,7 @@ impl Mapper {
     /// and the windows of a stand cannot settle it alone; the host walks it
     /// (quack-nav's homecoming search) when one does.
     fn distrust(&mut self, notes: &mut Vec<Note>) {
+        self.carried_heading = !self.booting && self.mapped();
         if !self.lost {
             self.arm_suspicion();
         }
@@ -1276,6 +1297,7 @@ impl Mapper {
             looks: std::collections::VecDeque::new(),
             resumed_from_session: false,
             booting: false,
+            carried_heading: false,
             lost_windows: 0,
             refuted_windows: 0,
             held: false,
@@ -1556,7 +1578,7 @@ impl Mapper {
     fn search_cfg(&self, now: Pose2) -> RelocalizeConfig {
         let mut c = self.cfg.relocalize.clone();
         let tol = carry_yaw_deg();
-        if tol > 0.0 && !self.booting {
+        if tol > 0.0 && (!self.booting || self.carried_heading) {
             c.yaw_window = Some((now.2, tol.to_radians()));
         }
         c
@@ -2009,6 +2031,13 @@ impl Mapper {
                     chord_m: (now.0 - then.0).hypot(now.1 - then.1),
                 });
             }
+            // A window the map cannot judge is no evidence: the candidate
+            // waits for one that can (`MAPLOC_UNJUDGED_KEEPS=1`).
+            if let Some((cand, then, (_, Verdict::Unjudgeable))) = &judged
+                && unjudged_keeps()
+            {
+                self.pending_reloc = Some((*cand, *then));
+            }
             if let Some((cand, then, (_, Verdict::Confirmed(pose, resid)))) = judged
             {
                 // At boot, agreement from the spot it was
@@ -2117,7 +2146,17 @@ impl Mapper {
             // the session having been resumed, ran for every later loss
             // too and confirmed an alias a metre off, half a turn round.
             if multi_hypothesis() && self.hard_lost && self.resumed_from_session && (self.booting || !local_after_boot()) {
-                if let Some(r) = relocalize_against_grid(&mut grid, &probe, &self.cfg.relocalize) {
+                if let Some(r) = relocalize_against_grid(&mut grid, &probe, &self.search_cfg(now)) {
+                    if let Some(truth) = debug_truth_at(t_s) {
+                        let c = &self.cfg.relocalize;
+                        let a = crate::relocalize::score_pose(&mut grid, &probe, truth, c.clamp_m, c.wall_threshold_fp, self.cfg.watchdog.observed_fp);
+                        let near = r.basins.iter().map(|b| (b.0 .0 - truth.0).hypot(b.0 .1 - truth.1)).fold(f32::INFINITY, f32::min);
+                        eprintln!(
+                            "    boot t {:.1} truth ({:.2},{:.2},{:.0}°) resid {:.3} n {} | best err {:.2} m resid {:.3} | nearest basin {:.2} m of {} | beams {}",
+                            t_s, truth.0, truth.1, truth.2.to_degrees(), a.mean_residual_m, a.n_observed,
+                            (r.pose.0 - truth.0).hypot(r.pose.1 - truth.1), r.mean_residual_m, near, r.basins.len(), probe.n_valid()
+                        );
+                    }
                     // Carry what we had to now, then match this window's
                     // basins against it.
                     let odom_now = self
@@ -2228,13 +2267,24 @@ impl Mapper {
                     // second apart are the same window twice, and every
                     // basin agrees with itself. It is walking between them
                     // that kills an alias.
+                    let carried_mode = carried_accept() && self.carried_heading && carry_yaw_deg() > 0.0;
+                    let lead = if carried_mode { carried_accept_lead() } else { hypothesis_lead() };
                     if self.pending_reloc.is_none()
                         && let Some(h) = self.hypotheses.first().copied()
                         && h.hits >= self.cfg.relocalize_agree_windows
                         && h.travel >= hypothesis_travel_m()
-                        && self.hypotheses.get(1).is_none_or(|o| h.hits >= o.hits + hypothesis_lead())
+                        && self.hypotheses.get(1).is_none_or(|o| h.hits >= o.hits + lead)
                     {
                         let pose = h.pose;
+                        // After a carry, at the gyro's heading, two looks from
+                        // spots apart that agree and no rival: Pollen's two
+                        // stops, believed without a third window
+                        // (`MAPLOC_CARRIED_ACCEPT=1`).
+                        if carried_mode {
+                            self.resume_at(&mut grid, pose, composite, t_s);
+                            notes.push(Note::Relocalized { pose, mean_residual_m: r.mean_residual_m });
+                            return;
+                        }
                         self.pending_reloc = Some((pose, now));
                         notes.push(Note::RelocalizeCandidate {
                             pose,
@@ -2919,6 +2969,7 @@ impl Mapper {
             self.cfg.lost_give_up_windows = give_up;
         }
         self.booting = false;
+        self.carried_heading = false;
     }
 
     /// Does the valley test refuse `pose` on this window? A refusal is

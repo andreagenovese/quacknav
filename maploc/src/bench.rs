@@ -179,13 +179,18 @@ pub fn replay_loading(
             v.into()
         })
         .unwrap_or_default();
+    // Live, the host tells the mapper every tick whether a hand holds the
+    // duck (and whether it lies down), so a hold of two seconds is believed
+    // (`Mapper::set_held`); replayed only at its transitions a long carry
+    // stayed doubted. `None` until the first event: nothing to repeat.
+    let mut held_now: Option<bool> = None;
     for record in records {
         let t = record.ts_us() as f32 / 1e6;
         while events.front().is_some_and(|(at, _)| *at <= epoch_s + f64::from(t)) {
             let (_, what) = events.pop_front().expect("front seen");
             match what.as_str() {
-                "held" => mapper.set_held(true, false, t, &mut notes),
-                "released" => mapper.set_held(false, false, t, &mut notes),
+                "held" => held_now = Some(true),
+                "released" => held_now = Some(false),
                 "engaged" => mapper.set_engaged(true),
                 "idle" => mapper.set_engaged(false),
                 _ => {}
@@ -207,6 +212,13 @@ pub fn replay_loading(
             }
             Record::Odom(o) => {
                 out.odom += 1;
+                if let Some(held) = held_now {
+                    // Down as live: tilted more than ~30° off upright.
+                    let g = o.gravity;
+                    let norm = (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).sqrt();
+                    let down = norm > 0.0 && g[2] / norm > -0.85;
+                    mapper.set_held(held, down, t, &mut notes);
+                }
                 mapper.observe(
                     t,
                     MapperSample { odom: (o.odom_x, o.odom_y, o.odom_yaw), moving: o.moving, sitting: o.sitting, fallen: o.fallen },
