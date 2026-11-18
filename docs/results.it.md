@@ -1720,6 +1720,11 @@ ogni daemon dalla 0.16.2 alla linea 0.17, la camminata del set v8.
   trasporti e punteggi della mappa invariati — dopo i loro trasporti il
   limite è la nostra mappa, non la ricerca (Limiti noti).
 - Bench (840) e scudi a 600 semi (12.600): identici episodio per episodio (`rl_eval` non usa il mapper).
+- **Viaggi** (A/B sul gemello contro main 2b5c84c, 4 giri per casa, due gemelli):
+  tutti i viaggi arrivati in entrambi i bracci. casa_arredata: 0 cadute in entrambi,
+  94 contro 93 s. casa_ingombra: 3 contro 9 cadute, poi 5 contro 3 a gemelli
+  scambiati (8 contro 12 su 48, ogni caduta recuperata e la meta raggiunta); 118
+  contro 118 s, poi 125 contro 112 s.
 
 ## Limiti noti
 

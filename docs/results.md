@@ -1606,6 +1606,10 @@ line, set v8's walk.
   scores unchanged — after their carries our map, not the search, is the
   limit (Known limits).
 - Bench (840) and 600-seed shields (12,600): identical to the episode (`rl_eval` does not run the mapper).
+- **Journeys** (twin A/B against main 2b5c84c, 4 rounds per house, two twins):
+  every journey arrived in both arms. casa_arredata: 0 falls in both, 94 vs 93 s.
+  casa_ingombra: 3 vs 9 falls, then 5 vs 3 with the twins swapped (8 vs 12 in
+  48, every fall recovered and the goal reached); 118 vs 118 s, then 125 vs 112 s.
 
 ## Known limits
 
