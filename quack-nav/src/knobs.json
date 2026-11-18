@@ -57,6 +57,28 @@
    "doc": "A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near."
   },
   {
+   "name": "MAPLOC_DOWN_PULSES",
+   "group": "MAPLOC",
+   "read_as": "number (default 3)",
+   "type": "number",
+   "default": "3",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand."
+  },
+  {
+   "name": "MAPLOC_DOWN_PULSE_GAP_S",
+   "group": "MAPLOC",
+   "read_as": "number (default 3.0)",
+   "type": "number",
+   "default": "3.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand."
+  },
+  {
    "name": "MAPLOC_DUMP_SCANS",
    "group": "MAPLOC",
    "read_as": "a path, or a value",
@@ -279,6 +301,17 @@
    "doc": "`MAPLOC_SHADOW=0`: no shadow map at boot."
   },
   {
+   "name": "MAPLOC_SHADOW_ANY",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_SHADOW_ANY=1`: see `Mapper::shadow_on_any_loss`."
+  },
+  {
    "name": "MAPLOC_SHADOW_ASKS",
    "group": "MAPLOC",
    "read_as": "number (default 2)",
@@ -299,6 +332,17 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "How often the shadow asks, how many answers in a row must agree, and what an answer must be (the homecoming's adoption rule, see quack-nav's `HomecomingConfig`, measured on 27 replayed wakes: 626 of 655 right answers pas…"
+  },
+  {
+   "name": "MAPLOC_SHADOW_TRUST",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several stops agreeing, apart along a walk — believed as it stands, not re-judged by one window against a map that may hold the place shifted."
   },
   {
    "name": "MAPLOC_SIT_NEAR",
@@ -344,6 +388,61 @@
     "maploc/src/bench.rs"
    ],
    "doc": "Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much."
+  },
+  {
+   "name": "MAPLOC_TRIANGULATE",
+   "group": "MAPLOC",
+   "read_as": "on unless 0",
+   "type": "switch",
+   "default": "1",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "Triangulation (see `Mapper::triangulate`), on by default since 2026-11-18: the twin's A/B over two houses, 12 carries and 24 carries from a fall per arm, together with `MAPLOC_DOWN_PULSES`: wrong poses 2 → 0, relocalizat…"
+  },
+  {
+   "name": "MAPLOC_TRI_MAX_RESID_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.05)",
+   "type": "number",
+   "default": "0.05",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_TRI_MAX_RESID_M`: the residual each of the three looks must stay under at the place."
+  },
+  {
+   "name": "MAPLOC_TRI_MIN_JUDGED",
+   "group": "MAPLOC",
+   "read_as": "number (default 2)",
+   "type": "number",
+   "default": "2",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_TRI_MIN_JUDGED`: of the three looks, how many must judge a place and agree (the rest cannot judge it)."
+  },
+  {
+   "name": "MAPLOC_TRI_SPACING_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.25)",
+   "type": "number",
+   "default": "0.25",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_TRI_SPACING_M`: how far apart, by odometry, the three looks."
+  },
+  {
+   "name": "MAPLOC_TRI_SPOTS",
+   "group": "MAPLOC",
+   "read_as": "number (default 3)",
+   "type": "number",
+   "default": "3",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_TRI_SPOTS`: the most looks, apart, asked of a place (three at least before any is believed)."
   },
   {
    "name": "MAPLOC_VALLEY_CROSS",

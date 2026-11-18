@@ -1014,7 +1014,8 @@ fn sit_near() -> bool {
     std::env::var("MAPLOC_SIT_NEAR").map_or(true, |v| v != "0")
 }
 
-/// `MAPLOC_DOWN_PULSES=n` (0 = off): n pick-ups while down, each within
+/// `MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18):
+/// n pick-ups while down, each within
 /// `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. A hand
 /// lifting a fallen duck reads as pulses 1–3 s apart for as long as the
 /// carry lasts; the duck's own stand-up as one every 15–20 s. Doubted one
@@ -1022,7 +1023,7 @@ fn sit_near() -> bool {
 /// confirmed an alias by the old pose 4 times in 5 (the twin, casa_arredata
 /// fallcarry from (1.4, 1.2), 2026-11-17).
 fn down_pulses() -> usize {
-    std::env::var("MAPLOC_DOWN_PULSES").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+    std::env::var("MAPLOC_DOWN_PULSES").ok().and_then(|v| v.parse().ok()).unwrap_or(3)
 }
 
 fn down_pulse_gap_s() -> f32 {
@@ -1118,7 +1119,7 @@ struct Hypothesis {
     /// that advances it is skipped, so a guess is never laundered into the
     /// graph — and odometry is the only thing that still moves.
     seen: Pose2,
-    /// Windows that have agreed with it — with `MAPLOC_TRIANGULATE=1`,
+    /// Windows that have agreed with it — with triangulation on (`MAPLOC_TRIANGULATE`),
     /// spots: a window counts only `tri_spacing_m()` from the last that did.
     hits: u32,
     /// The raw odometry pose of the last window that counted a hit.
@@ -2727,7 +2728,7 @@ impl Mapper {
     }
 
     /// Tracking resumes at `pose`; the window that earned it inks there.
-    /// Triangulation (`MAPLOC_TRIANGULATE=1`): one window's search, in a
+    /// Triangulation (on unless `MAPLOC_TRIANGULATE=0`): one window's search, in a
     /// house of repeated corners, proposes several places that fit as well
     /// as each other; walking a little and looking again tells them apart,
     /// for an alias that fits from here stops fitting from a spot 30 cm
@@ -4161,10 +4162,14 @@ mod tests {
         let (mut mapper, mut notes, t) = localized_in(furnished_room_scan);
         // A job is out (the explorer's search walks it).
         mapper.set_engaged(true);
-        let found = carried_then_walks(furnished_room_scan, &mut mapper, t, CARRIED_TO, (-0.9, 0.4, 2.0), &CARRIED_LEGS, 10.0, &mut notes);
+        // Triangulation counts a place's agreements from spots apart, and
+        // in this room the mirror of the truth agrees from three of the
+        // five: three more legs, as the explorer's search would walk on.
+        let legs: Vec<Pose2> = CARRIED_LEGS.iter().copied().chain([(0.9, -0.6, -1.2), (-0.9, 0.4, 2.0), (0.0, 0.0, -0.8)]).collect();
+        let found = carried_then_walks(furnished_room_scan, &mut mapper, t, CARRIED_TO, (-0.9, 0.4, 2.0), &legs, 10.0, &mut notes);
         let p = found.expect("walking, the carried duck must find itself");
         assert!(mapper.tracking());
-        let end = CARRIED_LEGS[CARRIED_LEGS.len() - 1];
+        let end = legs[legs.len() - 1];
         let at = mapper.slam().tracked();
         assert!((at.0 - end.0).hypot(at.1 - end.1) < 0.25, "found at {p:?}, tracked at {at:?}, truth {end:?}");
     }
@@ -4284,6 +4289,47 @@ mod tests {
         let end = CARRIED_LEGS[CARRIED_LEGS.len() - 1];
         let at = mapper.slam().tracked();
         assert!((at.0 - end.0).hypot(at.1 - end.1) < 0.25, "tracked at {at:?}, truth {end:?}");
+    }
+
+    /// ... and a hand carrying it away while down, read by the detector as
+    /// short pulses a second or two apart (the twin, 2026-11-17): three
+    /// within `MAPLOC_DOWN_PULSE_GAP_S` of each other are a hand, believed.
+    #[test]
+    fn a_burst_of_pick_ups_while_down_is_a_hand() {
+        let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
+        let odom = (-0.9, 0.4, 2.0);
+        for _ in 0..50 {
+            mapper.observe(t, MapperSample { odom, moving: false, sitting: false, fallen: true }, &mut notes);
+            t += 0.02;
+        }
+        for pulse in 0..3 {
+            for held in [true, false] {
+                mapper.set_held(held, true, t, &mut notes);
+                t += if held { 0.5 } else { 1.0 };
+            }
+            if pulse < 2 {
+                assert!(!mapper.untrusted(), "pulse {pulse}: still doubted, {notes:?}");
+            }
+        }
+        assert!(notes.iter().any(|n| matches!(n, Note::PickedUp)) && mapper.untrusted(), "{notes:?}");
+    }
+
+    /// ... but the duck's own stand-up attempts, one every 15 s, are not.
+    #[test]
+    fn stand_up_attempts_far_apart_are_not_a_hand() {
+        let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
+        let odom = (-0.9, 0.4, 2.0);
+        for _ in 0..50 {
+            mapper.observe(t, MapperSample { odom, moving: false, sitting: false, fallen: true }, &mut notes);
+            t += 0.02;
+        }
+        for _ in 0..4 {
+            mapper.set_held(true, true, t, &mut notes);
+            t += 0.5;
+            mapper.set_held(false, true, t, &mut notes);
+            t += 15.0;
+        }
+        assert!(!notes.iter().any(|n| matches!(n, Note::PickedUp)) && !mapper.untrusted(), "{notes:?}");
     }
 
     /// A resumed session boots with a suspect pose (the robot may have
@@ -4651,9 +4697,13 @@ struct Look {
 /// Lost windows kept for triangulation.
 const TRI_KEEP: usize = 16;
 
-/// `MAPLOC_TRIANGULATE=1`: see `Mapper::triangulate`.
+/// Triangulation (see `Mapper::triangulate`), on by default since
+/// 2026-11-18: the twin's A/B over two houses, 12 carries and 24 carries
+/// from a fall per arm, together with `MAPLOC_DOWN_PULSES`: wrong poses
+/// 2 → 0, relocalizations over 0.5 m off 3 of 38 → 0 of 40.
+/// `MAPLOC_TRIANGULATE=0`: off, as before.
 fn triangulate_on() -> bool {
-    std::env::var("MAPLOC_TRIANGULATE").is_ok_and(|v| v == "1")
+    std::env::var("MAPLOC_TRIANGULATE").map_or(true, |v| v != "0")
 }
 
 /// `MAPLOC_TRI_SPACING_M`: how far apart, by odometry, the three looks.

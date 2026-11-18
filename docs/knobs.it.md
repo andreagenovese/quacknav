@@ -78,6 +78,8 @@ del processo.
 | `MAPLOC_CONTINUOUS` | presente = accesa (qualsiasi valore) | `maploc/examples/replay.rs` |  |
 | `MAPLOC_DEBUG_TRUTH` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_TRUTH=<file>`: lines "<session s> <x> <y> <yaw rad>", the true pose in the map's frame; |
 | `MAPLOC_DOUBT_AS_SIT` | accesa solo con 1 | `maploc/src/mapper.rs` | A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near. |
+| `MAPLOC_DOWN_PULSES` | numero (default 3) | `maploc/src/mapper.rs` | `MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. |
+| `MAPLOC_DOWN_PULSE_GAP_S` | numero (default 3.0) | `maploc/src/mapper.rs` | `MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. |
 | `MAPLOC_DUMP_SCANS` | un percorso, o un valore | `maploc/src/bench.rs` | `MAPLOC_DUMP_SCANS=<file>`: every hit's endpoint in the body frame with the instant it was paired at — to place them at the true pose and see what the projection alone gets right. |
 | `MAPLOC_FROZEN_RESIDUAL_BAR` | numero (default 0.06) | `maploc/src/mapper.rs` | `MAPLOC_FROZEN_RESIDUAL_BAR=<metres>`: a frozen map's bar on the tracking's correction (0.06; 0.02 is the bar of a map still inked, as before 2026-11-06). |
 | `MAPLOC_GRAPH_DEBUG` | presente = accesa (qualsiasi valore) | `maploc/src/pipeline.rs` |  |
@@ -100,12 +102,19 @@ del processo.
 | `MAPLOC_SEED_NEAR_M` | numero (default 1.0) | `maploc/src/mapper.rs` | The one basin of this window near a refuted shadow seed (`MAPLOC_SEED_NEAR_M`, 1.0 m by default, 0 off; |
 | `MAPLOC_SEED_NEAR_UNIQUE` | accesa solo con 1 | `maploc/src/mapper.rs` | At boot the seed is the pose the session ended at, and a duck switched on in another room that looks the same agrees with it in one window: the agreement has to be unique before it is believed. |
 | `MAPLOC_SHADOW` | accesa salvo 0 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW=0`: no shadow map at boot. |
+| `MAPLOC_SHADOW_ANY` | accesa solo con 1 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_ANY=1`: see `Mapper::shadow_on_any_loss`. |
 | `MAPLOC_SHADOW_ASKS` | numero (default 2) | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_EVERY_S` and `MAPLOC_SHADOW_ASKS` override them. |
 | `MAPLOC_SHADOW_EVERY_S` | numero (default 30.0) | `maploc/src/mapper.rs` | How often the shadow asks, how many answers in a row must agree, and what an answer must be (the homecoming's adoption rule, see quack-nav's `HomecomingConfig`, measured on 27 replayed wakes: 626 of 655 right answers pas… |
+| `MAPLOC_SHADOW_TRUST` | accesa solo con 1 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several stops agreeing, apart along a walk — believed as it stands, not re-judged by one window against a map that may hold the place shifted. |
 | `MAPLOC_SIT_NEAR` | accesa salvo 0 | `maploc/src/mapper.rs` | A fall holds to it too, see `after_fall_near`, and so does a sit on its feet (`MAPLOC_SIT_NEAR`); |
 | `MAPLOC_SIT_NEAR_SEARCHES` | numero (default 0) | `maploc/src/mapper.rs` | `MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`). |
 | `MAPLOC_TOF_AXIAL` | presente = accesa (qualsiasi valore) | `maploc/src/bench.rs` | Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much. |
 | `MAPLOC_TOF_PITCH_DEG` | number (unset: none) | `maploc/src/bench.rs` | Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much. |
+| `MAPLOC_TRIANGULATE` | accesa salvo 0 | `maploc/src/mapper.rs` | Triangulation (see `Mapper::triangulate`), on by default since 2026-11-18: the twin's A/B over two houses, 12 carries and 24 carries from a fall per arm, together with `MAPLOC_DOWN_PULSES`: wrong poses 2 → 0, relocalizat… |
+| `MAPLOC_TRI_MAX_RESID_M` | numero (default 0.05) | `maploc/src/mapper.rs` | `MAPLOC_TRI_MAX_RESID_M`: the residual each of the three looks must stay under at the place. |
+| `MAPLOC_TRI_MIN_JUDGED` | numero (default 2) | `maploc/src/mapper.rs` | `MAPLOC_TRI_MIN_JUDGED`: of the three looks, how many must judge a place and agree (the rest cannot judge it). |
+| `MAPLOC_TRI_SPACING_M` | numero (default 0.25) | `maploc/src/mapper.rs` | `MAPLOC_TRI_SPACING_M`: how far apart, by odometry, the three looks. |
+| `MAPLOC_TRI_SPOTS` | numero (default 3) | `maploc/src/mapper.rs` | `MAPLOC_TRI_SPOTS`: the most looks, apart, asked of a place (three at least before any is believed). |
 | `MAPLOC_VALLEY_CROSS` | accesa salvo 0 | `maploc/src/mapper.rs` | Two valleys that cross resolve each other (see `Mapper::valley_blocks`); `MAPLOC_VALLEY_CROSS=0` for the valley test alone. |
 | `MAPLOC_VERBOSE` | presente = accesa (qualsiasi valore) | `maploc/examples/replay.rs` |  |
 | `MAPLOC_WATCHDOG_RESCUE` | accesa salvo 0 | `maploc/src/mapper.rs` | `MAPLOC_WATCHDOG_RESCUE=0`: the watchdog judges a window at the carried pose alone, as before 2026-09-28. |
@@ -128,6 +137,7 @@ del processo.
 | `DEGEN_LOG` | un percorso, o un valore | `maploc/examples/trajectory.rs` | `DEGEN_LOG=<file>`: every relocalization the search confirmed or the valley test refused, with the pose's error against the truth and the scan's conditioning there — the valley test and the Hessian's eigenvalues, side by… |
 | `FINDME` | un valore (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_CARRY` | un valore (script) | `scripts/twin/houses/findme_bench.py` |  |
+| `FINDME_K` | un valore (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_N` | un valore (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_SHOVE` | un valore (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FROZEN` | accesa solo con 1 | `maploc/examples/trajectory.rs` | `FROZEN=1`: the map frozen, as quack-navd's rounds run on a house already mapped — nothing inks while the pose tracks. |
@@ -187,6 +197,7 @@ del processo.
 | `TRACK_MAX_AFTER` | numero (default mapper_cfg.tracking.max_residual_after_m) | `maploc/examples/evaluate.rs` |  |
 | `TRACK_MIN_BEFORE` | numero (default mapper_cfg.tracking.min_residual_before_m) | `maploc/examples/evaluate.rs` |  |
 | `TRACK_PRIOR_XY` | numero (default mapper_cfg.tracking.prior_sigma_xy) | `maploc/examples/evaluate.rs` |  |
+| `TRI_DEBUG` | presente = accesa (qualsiasi valore) | `maploc/src/mapper.rs` |  |
 | `TRUTH_HOLES` | un valore | `quack-nav/examples/route_on_map.rs` | with `TRUTH_HOLES=<truth.json>` (the twin's truth) also to a true hole, and with `ROUTE_POINTS=1` the route. |
 | `TWIN_CAMERA_BACKWARD` | un valore (script) | `scripts/twin/viewer/body_with_map.py` |  |
 | `TWIN_CONTACTS` | un valore (script) | `scripts/twin/viewer/body_with_map.py` |  |
