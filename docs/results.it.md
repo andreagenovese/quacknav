@@ -1691,6 +1691,36 @@ ogni daemon dalla 0.16.2 alla linea 0.17, la camminata del set v8.
   `mtruth`): prima nessuna finestra inchiostrata; dopo, le soste cadono a
   2,8 e 9,9 cm di mediana (il maploc di Pollen 2,8 e 5,5 cm).
 
+### Ritrovarsi dopo un trasporto: triangolazione e raffica di impulsi (2026-11-17/18)
+
+- **Lo sbaglio ricorrente**, casa_arredata, una caduta poi un trasporto a
+  mano di 4 m fino a (1.4, 1.2), la stessa prova 5 volte su un gemello:
+
+  | | giusta | sbagliata | rimasta a terra | mai |
+  |---|---|---|---|---|
+  | prima | 0/5 | 4/5 (3,6, 3,7, 4,3, 0,97 m) | 0 | 1 |
+  | `MAPLOC_DOWN_PULSES=3` | 3/5 | 0/5 | 2 | 0 |
+
+  Ogni posa sbagliata era vicino al punto della caduta: il trasporto si
+  leggeva come 4–6 impulsi di presa a 1–3 s l'uno dall'altro, ciascuno preso
+  per un tentativo di rialzarsi, e la ricerca vicina continuava.
+- **A/B sul gemello**, un solo binario, base = entrambe spente, 2 case, per
+  parte 12 trasporti e 24 trasporti dopo una caduta:
+
+  | | base | entrambe accese |
+  |---|---|---|
+  | giuste / sbagliate / mai / rimasta a terra | 21 / 2 / 5 / 8 | 24 / 0 / 3 / 9 |
+  | trasporti dopo una caduta, papera in piedi: giuste, sbagliate | 10/16, 2 | 13/15, 0 |
+  | rilocalizzazioni oltre 0,5 m dalla verità del simulatore | 3 su 38 (1,0–1,25 m) | 0 su 40 |
+
+  Trasporti in piedi 11/12 in entrambe. "Rimasta a terra": la papera non si
+  è rialzata da sola entro la prova (robotd non rialza una papera caduta),
+  uguale nelle due parti.
+- **Le registrazioni reali di Pollen** (salone_jj s2, s3): fermate,
+  trasporti e punteggi della mappa invariati — dopo i loro trasporti il
+  limite è la nostra mappa, non la ricerca (Limiti noti).
+- Bench (840) e scudi a 600 semi (12.600): identici episodio per episodio (`rl_eval` non usa il mapper).
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen non ci ritroviamo dopo un

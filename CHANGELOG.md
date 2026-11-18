@@ -11,7 +11,43 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ## [Unreleased]
 
+### Added
+
+- **Pollen's real recordings, replayed through our mapper.**
+  `maploc/examples/truth_export` (feature `kinematics`) turns a recorded
+  session into the poses Pollen's ground-truth scorer reads, and
+  `quack-nav/examples/pollen_session` converts their sessions; the
+  replay-only knobs (`MAPLOC_DEBUG_TRUTH`, `MAPLOC_DUMP_SCANS`, …) are on
+  [the knobs page](docs/knobs.md). Several search ideas tried on them
+  stay in the code, off by default (`MAPLOC_ISLAND_WINDOWS`,
+  `MAPLOC_SHADOW_ANY`, `MAPLOC_DOUBT_AS_SIT`, …): none found more carries.
+- **findme_bench**: `FINDME_K` repeats chosen trials; a duck robotd still
+  calls fallen at a trial's end is `down`, not `never`.
+
 ### Changed
+
+- **Lost, the duck believes a place only once spots apart agree on it.**
+  After a carry or a fall the search believed a place once a few scans
+  agreed, even from the same spot, and in a furnished room an alias agrees
+  with itself. Now each agreement must come from a spot at least 25 cm
+  (by odometry) from the one before, a scan that cannot judge a place
+  leaves it be, and the near search believes a place only when three
+  looks apart all fit it and no rival does (`MAPLOC_TRIANGULATE=0`, as
+  before).
+- **A fallen duck carried off by hand is a carry.** Lifting a duck that
+  lies on the floor reads to robotd's detector as short pick-up pulses
+  1–3 s apart, each doubted as the duck's own stand-up attempt (those come
+  one every 15–20 s), so the search stayed by the spot of the fall and
+  confirmed an alias there: carried 4 m from (1.4, 1.2) in casa_arredata,
+  4 times in 5 it settled 3.6–4.3 m off. Three pulses each within 3 s of
+  the one before are now a hand: the pose is untrusted and searched for on
+  the whole map (`MAPLOC_DOWN_PULSES=0`, as before). The same 5 trials
+  after: 3 right, 2 lying fallen, none wrong.
+  Twin A/B of both together against the defaults, casa_arredata and
+  casa_ingombra, 12 carries and 24 carries from a fall a side: right 21 →
+  24, wrong 2 → 0, and of every relocalization checked against the
+  simulator, 3 of 38 more than 0.5 m off → 0 of 40. Pollen's two real
+  recordings with ground truth: unchanged.
 
 - **A sit no hand was seen in keeps the search near, as a fall does.**
   A sit made the pose suspect and the search global at once; beside

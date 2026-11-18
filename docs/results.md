@@ -1577,6 +1577,36 @@ line, set v8's walk.
   no window inked; after, the stops land 2.8 and 9.9 cm median (Pollen's
   maploc 2.8 and 5.5 cm).
 
+### Finding itself after a carry: triangulation and the down-pulse burst (2026-11-17/18)
+
+- **The recurring wrong**, casa_arredata, a fall then a hand carry of 4 m
+  to (1.4, 1.2), the same trial 5 times on one twin:
+
+  | | right | wrong | lying fallen | never |
+  |---|---|---|---|---|
+  | before | 0/5 | 4/5 (3.6, 3.7, 4.3, 0.97 m) | 0 | 1 |
+  | `MAPLOC_DOWN_PULSES=3` | 3/5 | 0/5 | 2 | 0 |
+
+  Every wrong pose lay by the spot of the fall: the carry read as 4–6
+  pick-up pulses 1–3 s apart, each doubted as a stand-up, and the near
+  search kept on.
+- **A/B on the twin**, one binary, base = both off, 2 houses, a side 12
+  carries and 24 carries from a fall:
+
+  | | base | both on |
+  |---|---|---|
+  | right / wrong / never / lying fallen | 21 / 2 / 5 / 8 | 24 / 0 / 3 / 9 |
+  | carries from a fall, the duck up: right, wrong | 10/16, 2 | 13/15, 0 |
+  | relocalizations over 0.5 m from the simulator's truth | 3 of 38 (1.0–1.25 m) | 0 of 40 |
+
+  Standing carries 11/12 both. "Lying fallen": the duck did not get up on
+  its own within the trial (robotd does not stand a fallen duck up), the
+  same in both arms.
+- **Pollen's real recordings** (salone_jj s2, s3): stops, carries and map
+  scores unchanged — after their carries our map, not the search, is the
+  limit (Known limits).
+- Bench (840) and 600-seed shields (12,600): identical to the episode (`rl_eval` does not run the mapper).
+
 ## Known limits
 
 - **On Pollen's real recordings we do not find ourselves after a carry**

@@ -13,7 +13,46 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ## [Unreleased]
 
+### Aggiunto
+
+- **Le registrazioni reali di Pollen, ripassate nel nostro mapper.**
+  `maploc/examples/truth_export` (feature `kinematics`) trasforma una
+  sessione registrata nelle pose che legge lo strumento di Pollen per la
+  verità a terra, e `quack-nav/examples/pollen_session` converte le loro
+  sessioni; le manopole solo per il ripasso (`MAPLOC_DEBUG_TRUTH`,
+  `MAPLOC_DUMP_SCANS`, …) sono nella [pagina delle manopole](docs/knobs.it.md).
+  Alcune idee di ricerca provate lì restano nel codice, spente di default
+  (`MAPLOC_ISLAND_WINDOWS`, `MAPLOC_SHADOW_ANY`, `MAPLOC_DOUBT_AS_SIT`, …):
+  nessuna ha ritrovato più trasporti.
+- **findme_bench**: `FINDME_K` ripete prove scelte; una papera che robotd
+  dice ancora caduta alla fine di una prova è `down`, non `never`.
+
 ### Modificato
+
+- **Persa, la papera crede a un posto solo quando punti distanti sono
+  d'accordo.** Dopo un trasporto o una caduta la ricerca credeva a un
+  posto appena alcune scansioni erano d'accordo, anche dallo stesso punto,
+  e in una stanza arredata un alias è d'accordo con se stesso. Ora ogni
+  conferma deve venire da un punto ad almeno 25 cm (secondo l'odometria)
+  da quello prima, una scansione che non può giudicare un posto lo lascia
+  com'è, e la ricerca vicina crede a un posto solo se tre sguardi distanti
+  ci stanno tutti e nessun rivale ci sta (`MAPLOC_TRIANGULATE=0`, come
+  prima).
+- **Una papera caduta portata via a mano è un trasporto.** Sollevare una
+  papera a terra, per il rilevatore di robotd, sono brevi impulsi di presa
+  a 1–3 s l'uno dall'altro, ciascuno preso per un tentativo di rialzarsi
+  (quelli arrivano uno ogni 15–20 s); così la ricerca restava sul punto
+  della caduta e lì confermava un alias: portata a 4 m da (1.4, 1.2) in
+  casa_arredata, 4 volte su 5 si è fermata a 3,6–4,3 m dal vero. Ora tre
+  impulsi, ciascuno entro 3 s dal precedente, sono una mano: la posa non è
+  più creduta e si cerca su tutta la mappa (`MAPLOC_DOWN_PULSES=0`, come
+  prima). Le stesse 5 prove dopo: 3 giuste, 2 rimasta a terra, nessuna
+  sbagliata.
+  A/B sul gemello delle due insieme contro i default, casa_arredata e
+  casa_ingombra, 12 trasporti e 24 trasporti dopo una caduta per parte:
+  giuste 21 → 24, sbagliate 2 → 0, e di tutte le rilocalizzazioni
+  confrontate con il simulatore, 3 su 38 oltre 0,5 m → 0 su 40. Le due
+  registrazioni reali di Pollen con la verità a terra: invariate.
 
 - **Una seduta senza mano vista tiene la ricerca vicina, come una caduta.**
   Una seduta rendeva la posa sospetta e la ricerca globale subito; accanto
