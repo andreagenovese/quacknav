@@ -872,6 +872,8 @@ pub struct Mapper {
     /// Where the tracking's last correction left the pose: a frozen map's
     /// wider bar waits for the body to have left it (`tracking_cfg`).
     last_fix: Option<(f32, f32)>,
+    /// Residuals after the tracking's match, latest first-in (`MAPLOC_TRACK_ADAPT_Q`).
+    track_after: std::collections::VecDeque<f32>,
     /// When the current stand began, while the body is still.
     still_since: Option<f32>,
     /// A job drives the body (the host's word, [`Mapper::set_engaged`]):
@@ -1310,6 +1312,7 @@ impl Mapper {
             was_still: false,
             stand_moved: (0.0, 0.0),
             last_fix: None,
+            track_after: std::collections::VecDeque::new(),
             still_since: None,
             engaged: false,
             rest: None,
@@ -2561,6 +2564,7 @@ impl Mapper {
         let mut pose = pose;
         let mut correction: Option<Pose2> = None;
         let tracking = self.tracking_cfg(pose);
+        LAST_AFTER.with(|c| c.set(f32::NAN));
         // A rescued window is not corrected by the rescue's match: applied,
         // one of them — a local alias at residual 0.05 — took a replay from
         // 0.06 m to 0.41 m. It is only not called a contradiction; the
@@ -2592,6 +2596,13 @@ impl Mapper {
                 residual_after_m: after,
                 n_beams_used: n_used,
             });
+        }
+        let after = LAST_AFTER.with(|c| c.get());
+        if after.is_finite() {
+            self.track_after.push_back(after);
+            if self.track_after.len() > TRACK_AFTER_KEEP {
+                self.track_after.pop_front();
+            }
         }
         let judged = self.stand_grid.as_mut().map(|grid| window_at_pose(grid, composite, pose, &self.cfg.uncertainty));
         let skip = self.cfg.uncertainty.skip_recent_submaps;
@@ -3217,6 +3228,33 @@ impl Mapper {
     /// (`a_long_stand_does_not_walk_the_pose_along_a_wall`).
     fn tracking_cfg(&self, pose: Pose2) -> TrackingConfig {
         let mut cfg = self.cfg.tracking;
+        // Experiment knobs (real-data tracking, 2026-11-19).
+        let envf = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok());
+        // The bar from this house's own noise floor: a quantile of the
+        // residuals the tracking's match has reached lately, never under
+        // the configured bar (the twin's 2 cm sits at its own 25th centile;
+        // a real ToF room's at 3.8 cm, where 2 cm refused 46 of 47).
+        if let Some(q) = envf("MAPLOC_TRACK_ADAPT_Q")
+            && self.track_after.len() >= 8
+        {
+            let mut v: Vec<f32> = self.track_after.iter().copied().collect();
+            v.sort_by(f32::total_cmp);
+            let at = v[((v.len() - 1) as f32 * q).round() as usize];
+            let cap = envf("MAPLOC_TRACK_ADAPT_CAP").unwrap_or(0.06);
+            cfg.max_residual_after_m = cfg.max_residual_after_m.max(at.min(cap));
+        }
+        if let Some(v) = envf("MAPLOC_TRACK_MAX_AFTER") {
+            cfg.max_residual_after_m = v;
+        }
+        if let Some(v) = envf("MAPLOC_TRACK_MIN_GAIN") {
+            cfg.min_improvement = v;
+        }
+        if let Some(v) = envf("MAPLOC_TRACK_MIN_BEAMS") {
+            cfg.min_observed_beams = v as u32;
+        }
+        if let Some(v) = envf("MAPLOC_TRACK_MIN_FRAC") {
+            cfg.min_observed_fraction = v;
+        }
         let walked = self.last_fix.is_none_or(|f| (pose.0 - f.0).hypot(pose.1 - f.1) >= FROZEN_FIX_AFTER_M);
         if self.cfg.frozen && walked {
             cfg.max_residual_after_m = frozen_residual_bar();
@@ -3260,6 +3298,24 @@ fn rescue_match(grid: &mut OccupancyGrid, composite: &Scan, pose: Pose2) -> Opti
 const RESCUE_MAX_M: f32 = 0.40;
 const RESCUE_MAX_RAD: f32 = 0.30;
 
+thread_local! {
+    /// The last tracking match's residual after, when the match had beams
+    /// enough to judge (experiment plumbing for `MAPLOC_TRACK_ADAPT_Q`).
+    static LAST_AFTER: std::cell::Cell<f32> = const { std::cell::Cell::new(f32::NAN) };
+}
+
+const TRACK_AFTER_KEEP: usize = 40;
+
+fn track_dbg(why: &str, seed: &crate::scan_matcher::ScanMatchResult, r: &crate::scan_matcher::ScanMatchResult) {
+    if std::env::var_os("MAPLOC_TRACK_DEBUG").is_some() {
+        eprintln!(
+            "track {why} seed {:.4} after {:.4} obs {}/{} used {} d ({:.3},{:.3},{:.1}°)",
+            seed.residual_m, r.residual_m, r.n_beams_observed, r.n_beams_valid, r.n_beams_used,
+            r.pose.0 - seed.pose.0, r.pose.1 - seed.pose.1, wrap_pi(r.pose.2 - seed.pose.2).to_degrees()
+        );
+    }
+}
+
 fn tracking_correction(
     grid: &mut OccupancyGrid,
     composite: &Scan,
@@ -3290,9 +3346,12 @@ fn tracking_correction(
         || (r.n_beams_observed as f32) < cfg.min_observed_fraction * r.n_beams_valid as f32
         || r.n_beams_used < cfg.min_observed_beams
     {
+        track_dbg("beams", &at_seed, &r);
         return None;
     }
+    LAST_AFTER.with(|c| c.set(r.residual_m));
     if at_seed.residual_m.is_finite() && r.residual_m > cfg.min_improvement * at_seed.residual_m {
+        track_dbg("gain", &at_seed, &r);
         return None;
     }
     if !at_seed.residual_m.is_finite() || at_seed.residual_m < cfg.min_residual_before_m {
@@ -3300,8 +3359,11 @@ fn tracking_correction(
     }
     // And it must land somewhere the map and the sensor actually agree.
     if cfg.max_residual_after_m > 0.0 && r.residual_m > cfg.max_residual_after_m {
+        track_dbg("after", &at_seed, &r);
         return None;
     }
+    track_dbg("ok", &at_seed, &r);
+    LAST_AFTER.with(|c| c.set(r.residual_m));
     // Map-frame correction, then projected onto the constrained directions.
     let (mut dx, mut dy) = (r.pose.0 - pose.0, r.pose.1 - pose.1);
     let mut dyaw = wrap_pi(r.pose.2 - pose.2);

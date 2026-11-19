@@ -48,6 +48,11 @@ pub fn flatten(
     let mut rays = Vec::with_capacity(N_ZONES);
     for zone in zones {
         let (point, hit) = match zone {
+            // Experiment knobs (2026-11-19, Pollen's maploc drops returns
+            // above 0.40 m and past 2.0 m): `MAPLOC_TOF_CEILING`,
+            // `MAPLOC_TOF_MAX_RANGE`.
+            Zone::Hit { height, .. } if tof_env("MAPLOC_TOF_CEILING").is_some_and(|c| height > c) => continue,
+            Zone::Hit { range, .. } if tof_env("MAPLOC_TOF_MAX_RANGE").is_some_and(|m| range > m) => continue,
             Zone::Hit { point, .. } => (point, true),
             Zone::Floor { point } => (point, false),
             _ => continue,
@@ -71,6 +76,10 @@ pub fn flatten(
         sensor_xy: (sensor[0] as f32, sensor[1] as f32),
         rays,
     }
+}
+
+fn tof_env(k: &str) -> Option<f64> {
+    std::env::var(k).ok().and_then(|v| v.parse().ok())
 }
 
 /// The rotation taking the trunk-frame gravity to straight down. Identity for
