@@ -53,6 +53,11 @@ pub fn flatten(
             // `MAPLOC_TOF_MAX_RANGE`.
             Zone::Hit { height, .. } if tof_env("MAPLOC_TOF_CEILING").is_some_and(|c| height > c) => continue,
             Zone::Hit { range, .. } if tof_env("MAPLOC_TOF_MAX_RANGE").is_some_and(|m| range > m) => continue,
+            // `MAPLOC_TOF_FLOOR_SLOPE` (with `MAPLOC_TOF_FLOOR_MARGIN`, 0.03):
+            // a return lower than margin + slope × range is the floor, as in
+            // Pollen's projection — pitch error grows into height with range,
+            // and the floor's returns draw streaks along the beams.
+            Zone::Hit { height, range, .. } if tof_env("MAPLOC_TOF_FLOOR_SLOPE").is_some_and(|k| height < tof_env("MAPLOC_TOF_FLOOR_MARGIN").unwrap_or(0.03) + k * range) => continue,
             Zone::Hit { point, .. } => (point, true),
             Zone::Floor { point } => (point, false),
             _ => continue,

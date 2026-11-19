@@ -782,6 +782,11 @@ pub struct Mapper {
     /// The windows seen while lost, each at the pose odometry carried it
     /// to: the island the search looks for (see `island_scan`).
     island: std::collections::VecDeque<(Pose2, Scan)>,
+    /// The stop being looked at while lost, the last stops' views, and the
+    /// places their searches proposed (`MAPLOC_STOP_VIEWS`, see `StopView`).
+    stop: Option<StopBuilder>,
+    stops: std::collections::VecDeque<StopView>,
+    stop_cands: std::collections::VecDeque<(Pose2, Pose2)>,
     /// The lost windows' searches kept for triangulation (see
     /// `triangulate`): where odometry had the duck, the window, and the
     /// basins its search proposed.
@@ -1334,6 +1339,9 @@ impl Mapper {
             sit_near: false,
             near_searches: 0,
             island: std::collections::VecDeque::new(),
+            stop: None,
+            stops: std::collections::VecDeque::new(),
+            stop_cands: std::collections::VecDeque::new(),
             looks: std::collections::VecDeque::new(),
             resumed_from_session: false,
             booting: false,
@@ -1386,6 +1394,7 @@ impl Mapper {
         self.lost = true;
         self.near_searches = 0;
         self.island.clear();
+        self.clear_stops();
         self.looks.clear();
         self.suspect = 0;
         self.unjudged = 0;
@@ -1437,6 +1446,7 @@ impl Mapper {
         // A carry breaks odometry's chain: the island starts after it.
         if held != self.held {
             self.island.clear();
+            self.clear_stops();
             self.looks.clear();
         }
         let doubted = self.held_while_down || self.held_pending;
@@ -1793,6 +1803,12 @@ impl Mapper {
         if stand_ended {
             self.window_opened = None;
         }
+        if (stand_ended || self.stop.as_ref().is_some_and(|b| b.frames >= STOP_MAX_FRAMES))
+            && let Some(b) = self.stop.take()
+            && self.lost
+        {
+            self.stop_search(b, t_s, notes);
+        }
         if still && !self.was_still {
             // A stand begins: freeze the map the watchdog will judge this
             // stand's windows against.
@@ -1888,6 +1904,10 @@ impl Mapper {
         {
             shadow.fresh.frame(t_s, scan.clone());
         }
+        if self.lost && self.was_still && stop_views() {
+            let here = self.slam.tracked();
+            self.stop.get_or_insert_with(|| StopBuilder::new(here)).add(here, &scan);
+        }
         // Resting: nothing but a watch's window (see `RestConfig`).
         if let Some(rest) = self.rest.as_mut()
             && !rest.watching
@@ -1919,6 +1939,86 @@ impl Mapper {
         }
         self.acc.push(self.slam.tracked(), scan);
         true
+    }
+
+    fn clear_stops(&mut self) {
+        self.stop = None;
+        self.stops.clear();
+        self.stop_cands.clear();
+    }
+
+    /// A finished stop while lost, `MAPLOC_STOP_VIEWS=1`: its view (see
+    /// `StopView`) joined to the last stops' by odometry is searched for in
+    /// the map at the gyro's heading. An answer that fits, sees enough of
+    /// the circle and has no close rival is a candidate; two candidates
+    /// from stops apart that odometry carries onto each other are believed.
+    /// Measured on the salon's 36 real kidnaps with Pollen's own stop
+    /// scans through this search (2026-11-19): 16 right, 3 wrong, against
+    /// 3 right from one-second windows.
+    fn stop_search(&mut self, b: StopBuilder, t_s: f32, notes: &mut Vec<Note>) {
+        let Some(view) = b.finish() else { return };
+        let at = view.pose;
+        let mut pts: Vec<(f32, f32)> = view.pts.clone();
+        for old in self.stops.iter().rev().take(stop_composite().saturating_sub(1)) {
+            let rel = between(at, old.pose);
+            let (c, sn) = (rel.2.cos(), rel.2.sin());
+            pts.extend(old.pts.iter().map(|&(x, y)| (rel.0 + c * x - sn * y, rel.1 + sn * x + c * y)));
+        }
+        self.stops.push_back(view);
+        while self.stops.len() > stop_composite().max(1) {
+            self.stops.pop_front();
+        }
+        if !(self.carried_heading && carry_yaw_deg() > 0.0) || self.pending_reloc.is_some() {
+            return;
+        }
+        let span = span_deg(&pts);
+        let scan = Scan { beams: pts.iter().map(|&e| ((0.0, 0.0), e)).collect() };
+        let dbg = std::env::var("MAPLOC_STOP_DEBUG").is_ok();
+        if pts.len() < STOP_MIN_POINTS || span < stop_min_span_deg() {
+            if dbg {
+                eprintln!("    stop t {t_s:.1}: {} points, span {span:.0}° — too little", pts.len());
+            }
+            return;
+        }
+        if let Ok(path) = std::env::var("MAPLOC_STOP_DUMP") {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                let _ = writeln!(f, "{t_s:.2} {}", pts.iter().map(|p| format!("{:.3} {:.3}", p.0, p.1)).collect::<Vec<_>>().join(" "));
+            }
+        }
+        let Some(mut grid) = self.slam.render() else { return };
+        let mut cfg = self.search_cfg(at);
+        cfg.min_beams_used = cfg.min_beams_used.min(scan.n_valid() as u32 / 2).max(8);
+        let Some(r) = relocalize_against_grid(&mut grid, &scan, &cfg) else { return };
+        let Some(&(best, resid)) = r.basins.first() else { return };
+        let rival = r.basins.get(1).map(|b| b.1);
+        let ok = resid <= stop_max_resid_m() && rival.is_none_or(|e| e - resid >= stop_margin_m());
+        if dbg {
+            eprintln!(
+                "    stop t {t_s:.1}: {} points, span {span:.0}°, best ({:.2},{:.2},{:.0}°) resid {resid:.3} rival {:?} — {}",
+                pts.len(), best.0, best.1, best.2.to_degrees(), rival, if ok { "candidate" } else { "refused" }
+            );
+        }
+        if !ok {
+            return;
+        }
+        let agrees = self.stop_cands.iter().any(|&(place, then)| {
+            let carried = compose(place, between(then, at));
+            (carried.0 - best.0).hypot(carried.1 - best.1) <= stop_env("MAPLOC_STOP_AGREE_M", STOP_AGREE_M)
+                && wrap_pi(carried.2 - best.2).abs() <= STOP_AGREE_RAD
+                && (then.0 - at.0).hypot(then.1 - at.1) >= stop_apart_m()
+        });
+        self.stop_cands.push_back((best, at));
+        while self.stop_cands.len() > STOP_KEEP_CANDIDATES {
+            self.stop_cands.pop_front();
+        }
+        if agrees {
+            // Where the duck is now: the stop's place, carried by the
+            // odometry since the stop began.
+            let pose = compose(best, between(at, self.slam.tracked()));
+            self.resume_at(&mut grid, pose, &scan, t_s);
+            notes.push(Note::Relocalized { pose, mean_residual_m: resid });
+        }
     }
 
     fn run_probes(&mut self, t_s: f32) {
@@ -5009,6 +5109,103 @@ fn tri_min_judged() -> usize {
 /// stay under at the place.
 fn tri_max_residual_m() -> f32 {
     std::env::var("MAPLOC_TRI_MAX_RESID_M").ok().and_then(|v| v.parse().ok()).unwrap_or(0.05)
+}
+
+/// `MAPLOC_STOP_VIEWS=1`: see `Mapper::stop_search`.
+fn stop_views() -> bool {
+    std::env::var("MAPLOC_STOP_VIEWS").is_ok_and(|v| v == "1")
+}
+fn stop_env(name: &str, default: f32) -> f32 {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+}
+/// Stops joined into one view (`MAPLOC_STOP_COMPOSITE`).
+fn stop_composite() -> usize {
+    stop_env("MAPLOC_STOP_COMPOSITE", 3.0) as usize
+}
+fn stop_max_resid_m() -> f32 {
+    stop_env("MAPLOC_STOP_MAX_RESID", 0.03)
+}
+fn stop_margin_m() -> f32 {
+    stop_env("MAPLOC_STOP_MARGIN", 0.01)
+}
+fn stop_min_span_deg() -> f32 {
+    stop_env("MAPLOC_STOP_MIN_SPAN_DEG", 60.0)
+}
+fn stop_apart_m() -> f32 {
+    stop_env("MAPLOC_STOP_APART_M", 0.15)
+}
+/// A stop's cells are 2.5 cm; a cell is an obstacle once this many frames
+/// put a return in it; a stop shorter than `STOP_MIN_FRAMES` is a pause in
+/// the walk, and one longer than `STOP_MAX_FRAMES` is closed and searched.
+const STOP_CELL_M: f32 = 0.025;
+const STOP_MIN_HITS: u16 = 3;
+const STOP_MIN_FRAMES: u32 = 10;
+const STOP_MAX_FRAMES: u32 = 150;
+const STOP_MIN_POINTS: usize = 15;
+const STOP_AGREE_M: f32 = 0.25;
+const STOP_AGREE_RAD: f32 = 0.07;
+const STOP_KEEP_CANDIDATES: usize = 3;
+
+/// What one stop saw while lost: the cells that several frames agree
+/// hold an obstacle, in the body frame of the stop's start. A one-second
+/// window carries a thousand raw returns, noise and floor included; a
+/// stop's view carries the few dozen cells that stayed put while the duck
+/// stood, which is what Pollen's maploc searches with.
+struct StopView {
+    /// Where odometry had the duck when the stop began.
+    pose: Pose2,
+    pts: Vec<(f32, f32)>,
+}
+
+struct StopBuilder {
+    pose: Pose2,
+    frames: u32,
+    cells: std::collections::HashMap<(i32, i32), (u16, u32)>,
+}
+
+impl StopBuilder {
+    fn new(pose: Pose2) -> Self {
+        Self { pose, frames: 0, cells: std::collections::HashMap::new() }
+    }
+
+    fn add(&mut self, here: Pose2, scan: &Scan) {
+        self.frames += 1;
+        let rel = between(self.pose, here);
+        let (c, sn) = (rel.2.cos(), rel.2.sin());
+        for (x, y) in scan.endpoints_body() {
+            let (px, py) = (rel.0 + c * x - sn * y, rel.1 + sn * x + c * y);
+            let key = ((px / STOP_CELL_M).floor() as i32, (py / STOP_CELL_M).floor() as i32);
+            let e = self.cells.entry(key).or_insert((0, 0));
+            // One count a frame, however many zones land in the cell.
+            if e.1 != self.frames {
+                *e = (e.0 + 1, self.frames);
+            }
+        }
+    }
+
+    fn finish(self) -> Option<StopView> {
+        if self.frames < STOP_MIN_FRAMES {
+            return None;
+        }
+        let mut pts: Vec<(f32, f32)> = self
+            .cells
+            .iter()
+            .filter(|(_, v)| v.0 >= STOP_MIN_HITS && v.0 as f32 >= stop_env("MAPLOC_STOP_HIT_FRAC", 0.0) * self.frames as f32)
+            .map(|(k, _)| ((k.0 as f32 + 0.5) * STOP_CELL_M, (k.1 as f32 + 0.5) * STOP_CELL_M))
+            .collect();
+        pts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        (!pts.is_empty()).then_some(StopView { pose: self.pose, pts })
+    }
+}
+
+/// How much of the circle around the origin the points cover, in 10° bins.
+fn span_deg(pts: &[(f32, f32)]) -> f32 {
+    let mut bins = [false; 36];
+    for &(x, y) in pts {
+        let a = y.atan2(x).to_degrees().rem_euclid(360.0);
+        bins[((a / 10.0) as usize).min(35)] = true;
+    }
+    bins.iter().filter(|b| **b).count() as f32 * 10.0
 }
 
 /// `MAPLOC_SHADOW_ANY=1`: see `Mapper::shadow_on_any_loss`.
