@@ -1698,6 +1698,13 @@ impl Mapper {
         if sample.sitting || sample.fallen {
             self.looks.clear();
         }
+        // `MAPLOC_PROBE_FILE=<file>` (lines: `t id x y x y ...`, points in the
+        // body frame): while lost, each scan is searched for in the map as
+        // its time comes, at the carried heading, and the answer printed —
+        // a bench for the search itself on scans made elsewhere.
+        if self.lost && std::env::var("MAPLOC_PROBE_FILE").is_ok() {
+            self.run_probes(t_s);
+        }
         if self.lost
             && let Some(mut shadow) = self.shadow.take()
         {
@@ -1912,6 +1919,48 @@ impl Mapper {
         }
         self.acc.push(self.slam.tracked(), scan);
         true
+    }
+
+    fn run_probes(&mut self, t_s: f32) {
+        thread_local! {
+            static PROBES: std::cell::RefCell<Option<Vec<(f32, String, Scan, bool)>>> = const { std::cell::RefCell::new(None) };
+        }
+        PROBES.with(|p| {
+            let mut p = p.borrow_mut();
+            let probes = p.get_or_insert_with(|| {
+                let text = std::env::var("MAPLOC_PROBE_FILE").ok().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
+                text.lines()
+                    .filter_map(|l| {
+                        let mut it = l.split_whitespace();
+                        let t: f32 = it.next()?.parse().ok()?;
+                        let id = it.next()?.to_string();
+                        let v: Vec<f32> = it.filter_map(|x| x.parse().ok()).collect();
+                        let beams = v.chunks_exact(2).map(|c| ((0.0, 0.0), (c[0], c[1]))).collect();
+                        Some((t, id, Scan { beams }, false))
+                    })
+                    .collect()
+            });
+            for (t, id, scan, done) in probes.iter_mut() {
+                if *done || *t > t_s || *t < t_s - 1.0 {
+                    continue;
+                }
+                *done = true;
+                let Some(mut grid) = self.slam.render() else { continue };
+                let now = self.slam.tracked();
+                let mut cfg = self.search_cfg(now);
+                if let Some(m) = std::env::var("MAPLOC_PROBE_MAX_RESID").ok().and_then(|v| v.parse().ok()) {
+                    cfg.max_mean_residual_m = m;
+                }
+                cfg.min_beams_used = cfg.min_beams_used.min(scan.n_valid() as u32 / 2).max(8);
+                match relocalize_against_grid(&mut grid, scan, &cfg) {
+                    Some(r) => {
+                        let basins: Vec<String> = r.basins.iter().map(|(b, e)| format!("{:.3},{:.3},{:.4},{:.4}", b.0, b.1, b.2, e)).collect();
+                        eprintln!("PROBE {t:.2} {id} now {:.3},{:.3},{:.4} n {} used {} basins {}", now.0, now.1, now.2, scan.n_valid(), r.n_beams_used, basins.join(";"));
+                    }
+                    None => eprintln!("PROBE {t:.2} {id} now {:.3},{:.3},{:.4} n {} used 0 basins", now.0, now.1, now.2, scan.n_valid()),
+                }
+            }
+        });
     }
 
     fn absorb_window(&mut self, pose: Pose2, composite: &Scan, t_s: f32, notes: &mut Vec<Note>) {
