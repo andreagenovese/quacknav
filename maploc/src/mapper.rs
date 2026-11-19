@@ -1112,6 +1112,39 @@ fn carried_accept_lead() -> u32 {
     std::env::var("MAPLOC_CARRIED_ACCEPT_LEAD").ok().and_then(|v| v.parse().ok()).unwrap_or(99)
 }
 
+/// `MAPLOC_RESID_ACCEPT=1`: after a carry, judge hypotheses by their mean
+/// fit over the windows, not by their hit count (see the boot search).
+fn resid_accept() -> bool {
+    std::env::var("MAPLOC_RESID_ACCEPT").is_ok_and(|v| v == "1")
+}
+
+/// `MAPLOC_RESID_MARGIN` (metres, 0.03): how much worse every judged rival
+/// must fit than the best for the best to be believed.
+fn resid_margin_m() -> f32 {
+    std::env::var("MAPLOC_RESID_MARGIN").ok().and_then(|v| v.parse().ok()).unwrap_or(0.03)
+}
+
+/// `MAPLOC_RESID_SCORE` (0): bit 1 judges along the ray (no seeing
+/// through a confident wall), bit 2 charges beams the map cannot judge.
+fn resid_score_mode() -> u32 {
+    std::env::var("MAPLOC_RESID_SCORE").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+fn resid_see_through_fp() -> i16 {
+    std::env::var("MAPLOC_RESID_SEE_THROUGH").ok().and_then(|v| v.parse().ok()).unwrap_or(300)
+}
+
+/// `MAPLOC_RESID_MAX` (metres, off by default): the best fit's own mean
+/// must be under it — a place the map hardly knows fits nothing well.
+fn resid_max_m() -> f32 {
+    std::env::var("MAPLOC_RESID_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(f32::INFINITY)
+}
+
+/// `MAPLOC_RESID_MIN_WINDOWS` (2): judged windows the best needs.
+fn resid_min_windows() -> u32 {
+    std::env::var("MAPLOC_RESID_MIN_WINDOWS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
+}
+
 /// `MAPLOC_UNJUDGED_KEEPS=1`: see `Mapper::frame`'s candidate check.
 fn unjudged_keeps() -> bool {
     std::env::var("MAPLOC_UNJUDGED_KEEPS").is_ok_and(|v| v == "1")
@@ -1149,6 +1182,10 @@ struct Hypothesis {
     /// The farthest the body has been from `origin` while it survived —
     /// a chord, so turning on the spot counts for nothing.
     travel: f32,
+    /// Sum of the mean residuals of the windows that could judge it, and
+    /// how many those were (`MAPLOC_RESID_ACCEPT`).
+    rsum: f32,
+    rn: u32,
 }
 
 impl Mapper {
@@ -2178,6 +2215,8 @@ impl Mapper {
                                 travel: h
                                     .travel
                                     .max((odom_now.0 - h.origin.0).hypot(odom_now.1 - h.origin.1)),
+                                rsum: h.rsum,
+                                rn: h.rn,
                             }
                         })
                         .collect();
@@ -2205,6 +2244,8 @@ impl Mapper {
                             spot,
                             origin: seen_before.map_or(odom_now, |h| h.origin),
                             travel: seen_before.map_or(0.0, |h| h.travel),
+                            rsum: seen_before.map_or(0.0, |h| h.rsum),
+                            rn: seen_before.map_or(0, |h| h.rn),
                         });
                     }
                     // A hypothesis the search did not propose again is not
@@ -2241,6 +2282,35 @@ impl Mapper {
                             });
                         }
                     }
+                    // How well each one fits this window, kept as a running
+                    // mean: hits say how often a place came back, not how
+                    // well it fits, and an alias a metre and a half off
+                    // comes back as often as the truth.
+                    if resid_accept() {
+                        let mode = resid_score_mode();
+                        let c = &self.cfg.relocalize;
+                        for h in next.iter_mut() {
+                            let a = if mode & 1 == 1 {
+                                crate::relocalize::score_pose_rays(&mut grid, &probe, h.pose, c.clamp_m, c.wall_threshold_fp, self.cfg.watchdog.observed_fp, resid_see_through_fp())
+                            } else {
+                                score_pose(&mut grid, &probe, h.pose, c.clamp_m, c.wall_threshold_fp, self.cfg.watchdog.observed_fp)
+                            };
+                            if a.n_observed >= c.min_beams_used {
+                                // Mode 2: a beam the map cannot judge at this
+                                // pose costs half the clamp — a place where
+                                // little of what is seen is on the map is not
+                                // a good fit, only an unrefuted one.
+                                let r = if mode & 2 == 2 {
+                                    let unseen = a.n_beams.saturating_sub(a.n_observed) as f32;
+                                    (a.mean_residual_m * a.n_observed as f32 + 0.5 * c.clamp_m * unseen) / a.n_beams.max(1) as f32
+                                } else {
+                                    a.mean_residual_m
+                                };
+                                h.rsum += r;
+                                h.rn += 1;
+                            }
+                        }
+                    }
                     next.sort_by_key(|h| std::cmp::Reverse(h.hits));
                     next.truncate(crate::relocalize::MAX_BASINS);
                     self.hypotheses = next;
@@ -2251,12 +2321,14 @@ impl Mapper {
                             .take(4)
                             .map(|h| {
                                 format!(
-                                    "({:.2},{:.2},{:.0}°) x{} {:.1}m",
+                                    "({:.2},{:.2},{:.0}°) x{} {:.1}m r{:.3}/{}",
                                     h.pose.0,
                                     h.pose.1,
                                     h.pose.2.to_degrees(),
                                     h.hits,
-                                    h.travel
+                                    h.travel,
+                                    if h.rn > 0 { h.rsum / h.rn as f32 } else { f32::NAN },
+                                    h.rn
                                 )
                             })
                             .collect();
@@ -2269,7 +2341,36 @@ impl Mapper {
                     // that kills an alias.
                     let carried_mode = carried_accept() && self.carried_heading && carry_yaw_deg() > 0.0;
                     let lead = if carried_mode { carried_accept_lead() } else { hypothesis_lead() };
+                    // `MAPLOC_RESID_ACCEPT=1`, after a carry: the best-fitting
+                    // hypothesis, once seen from spots apart, believed when
+                    // every rival that was judged fits worse by a margin.
+                    let by_fit = if carried_mode && resid_accept() {
+                        let mean = |h: &Hypothesis| h.rsum / h.rn.max(1) as f32;
+                        let min_rn = resid_min_windows();
+                        self.hypotheses
+                            .iter()
+                            .filter(|h| h.rn >= min_rn && h.hits >= self.cfg.relocalize_agree_windows && h.travel >= hypothesis_travel_m() && mean(h) <= resid_max_m())
+                            .min_by(|a, b| mean(a).total_cmp(&mean(b)))
+                            .copied()
+                            .filter(|best| {
+                                self.hypotheses
+                                    .iter()
+                                    .filter(|o| o.rn >= 1 && !(o.pose.0 == best.pose.0 && o.pose.1 == best.pose.1))
+                                    .all(|o| mean(o) >= mean(best) + resid_margin_m())
+                            })
+                    } else {
+                        None
+                    };
+                    if let Some(h) = by_fit
+                        && self.pending_reloc.is_none()
+                    {
+                        let pose = h.pose;
+                        self.resume_at(&mut grid, pose, composite, t_s);
+                        notes.push(Note::Relocalized { pose, mean_residual_m: h.rsum / h.rn as f32 });
+                        return;
+                    }
                     if self.pending_reloc.is_none()
+                        && !(carried_mode && resid_accept())
                         && let Some(h) = self.hypotheses.first().copied()
                         && h.hits >= self.cfg.relocalize_agree_windows
                         && h.travel >= hypothesis_travel_m()
