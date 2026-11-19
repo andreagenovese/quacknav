@@ -1704,7 +1704,12 @@ impl Mapper {
             let mut ignored = Vec::new();
             shadow.fresh.observe(t_s, sample, &mut ignored);
             let starts = *shadow.starts.get_or_insert((shadow.fresh.slam().tracked(), self.slam.tracked()));
-            if let Some(found) = shadow.ask(t_s, notes) {
+            // `MAPLOC_SHADOW_GYRO_DEG=<half width>`: after a carry the gyro
+            // has kept the heading, so the fit's turn is known — the lost
+            // mapper's heading against the shadow's at its start.
+            let gyro = std::env::var("MAPLOC_SHADOW_GYRO_DEG").ok().and_then(|v| v.parse::<f32>().ok()).filter(|d| *d > 0.0 && self.carried_heading);
+            let yaw_window = gyro.map(|d| (wrap_pi(starts.1.2 - starts.0.2), d.to_radians()));
+            if let Some(found) = shadow.ask(t_s, yaw_window, notes) {
                 // Where the duck stands on the saved map now: the fit
                 // carries the shadow's frame onto it, and odometry since the
                 // shadow began carries its start to here. Not the shadow's
@@ -1910,6 +1915,20 @@ impl Mapper {
     }
 
     fn absorb_window(&mut self, pose: Pose2, composite: &Scan, t_s: f32, notes: &mut Vec<Note>) {
+        // `MAPLOC_DUMP_WINDOWS=<file>`: every window as one JSON line (time,
+        // pose, lost flags, beams as origin+endpoint in the body frame), for
+        // offline prototypes.
+        if let Ok(path) = std::env::var("MAPLOC_DUMP_WINDOWS") {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                let beams: Vec<String> = composite.beams.iter().map(|&((ox, oy), (ex, ey))| format!("[{ox:.3},{oy:.3},{ex:.3},{ey:.3}]")).collect();
+                let _ = writeln!(
+                    f,
+                    "{{\"t\":{t_s:.3},\"pose\":[{:.4},{:.4},{:.5}],\"lost\":{},\"untrusted\":{},\"rest\":{},\"beams\":[{}]}}",
+                    pose.0, pose.1, pose.2, self.lost, self.untrusted, self.rest.is_some(), beams.join(",")
+                );
+            }
+        }
         if self.rest.is_some() {
             self.watch(pose, composite, t_s, notes);
             return;
@@ -5016,7 +5035,7 @@ struct Shadow {
 impl Shadow {
     /// Ask when it is time; the fit of the shadow's frame on the saved map
     /// once `shadow_asks()` passing answers in a row agree.
-    fn ask(&mut self, t_s: f32, notes: &mut Vec<Note>) -> Option<Pose2> {
+    fn ask(&mut self, t_s: f32, yaw_window: Option<(f32, f32)>, notes: &mut Vec<Note>) -> Option<Pose2> {
         let here = self.fresh.slam().tracked();
         let origin = *self.origin.get_or_insert(here);
         self.chord = self.chord.max((here.0 - origin.0).hypot(here.1 - origin.1));
@@ -5026,7 +5045,7 @@ impl Shadow {
         }
         self.next_ask = Some(t_s + shadow_ask_every_s());
         let live = self.fresh.slam().render()?;
-        let cfg = crate::align::AlignConfig::default();
+        let cfg = crate::align::AlignConfig { yaw_window, ..Default::default() };
         let cells = crate::align::wall_cells(&live, cfg.certain_log);
         let found = crate::align::match_maps(&live, &mut self.saved, &cfg);
         let Some(best) = found.first() else {
