@@ -41,6 +41,12 @@ for arm in sys.argv[2:]:
     rl = next((e for e in ex["events"] if e["kind"] == "relocalized" and e["t_ns"] >= T0 + t1 * 1e9), None)
     if rl is None: print(f"{d.name:20s} {arm:12s} fit {100*np.median(res):4.1f} cm | not relocalized"); continue
     q = next((q for q in ex["poses"] if q["t_ns"] >= rl["t_ns"] and q["pose"] is not None and not q.get("lost") and truth(q["t_ns"]) is not None), None)
+    # Our exports name the pose in the event itself: judged there, at its own
+    # instant, also when the mapper doubts it again at once (a sit ends the stand).
+    import re
+    m = re.search(r"Relocalized \{ pose: \(([-\d.e]+), ([-\d.e]+), ([-\d.e]+)\)", rl.get("text", ""))
+    if m and truth(rl["t_ns"]) is not None:
+        q = {"t_ns": rl["t_ns"], "pose": [float(m.group(1)), float(m.group(2)), float(m.group(3))]}
     if q is None: print(f"{d.name:20s} {arm:12s} relocalized, unseen after"); continue
     g = truth(q["t_ns"]); pq = np.array(q["pose"][:2])
     eg = np.linalg.norm(R @ pq + t - g[:2])

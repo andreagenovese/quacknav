@@ -51,6 +51,7 @@ pub mod flat;
 pub mod follower;
 pub mod global_render;
 pub mod grid;
+pub mod gridfilter;
 pub mod loop_closer;
 pub mod mapper;
 pub mod mcl;

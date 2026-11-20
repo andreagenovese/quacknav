@@ -1,0 +1,478 @@
+//! A Bayes filter on the map's own cells, for a duck that is lost on a map
+//! it has.
+//!
+//! The one-shot searches ask one view where it fits and gate the answer; a
+//! view through a 45° wedge fits in several places, and the gates throw
+//! most answers away. Here nothing is thrown away: a belief over (heading
+//! offset, y, x) is carried by odometry and multiplied by what every view
+//! says of every place — the stands' views and, more weakly, what the duck
+//! sees a second at a time while it walks. Places that fit one view by
+//! chance stop fitting as the duck moves on.
+//!
+//! The heading is the gyro's, carried across the carry; the belief keeps a
+//! few offsets around it (it drifts by degrees, not tens). The position
+//! starts uniform over the floor the map knows free.
+//!
+//! The filter only ranks places, and ranks them even when the true one is
+//! not on the map yet. So the verdict needs two things: most of the belief
+//! within a step of its peak, and the last stand's view fitting there in
+//! absolute terms.
+//!
+//! Measured offline on Pollen's ground-truth sessions (2026-11-20, 72
+//! kidnaps cut out of two recordings): 46 right, 2 wrong at 16 cm, 24
+//! never answered; the two-stops rule on the same views 28, 4, 40.
+
+use crate::grid::OccupancyGrid;
+use crate::pose_graph::{between, wrap_pi};
+use crate::submap::Pose2;
+
+#[derive(Debug, Clone, Copy)]
+pub struct GridFilterConfig {
+    /// Heading offsets around the gyro's hint: ± this many steps of `yaw_step_rad`.
+    pub yaw_steps: i32,
+    pub yaw_step_rad: f32,
+    /// A view's mean distance to the walls, worse than the best place's by
+    /// this much, makes a place e times less likely.
+    pub scale_m: f32,
+    /// A walking second counts this many times less than a stand.
+    pub walk_scale: f32,
+    /// The share of the belief spread back over the whole floor at every view.
+    pub uniform_mix: f32,
+    /// Odometry's blur: a floor and a share of the distance walked.
+    pub sigma0_m: f32,
+    pub sigma_per_m: f32,
+    /// The verdict: this much of the belief within `radius_m` of the peak...
+    pub mass: f32,
+    pub radius_m: f32,
+    /// ...after this many stands, this far apart...
+    pub min_stands: u32,
+    pub min_travel_m: f32,
+    /// ...and the stand's view no farther than this from the walls there.
+    pub fit_m: f32,
+    /// A point's distance to the walls counts up to this.
+    pub clamp_m: f32,
+    pub wall_fp: i16,
+    pub free_fp: i16,
+}
+
+impl Default for GridFilterConfig {
+    fn default() -> Self {
+        Self {
+            yaw_steps: 4,
+            yaw_step_rad: 2.0_f32.to_radians(),
+            scale_m: 0.01,
+            walk_scale: 3.0,
+            uniform_mix: 0.02,
+            sigma0_m: 0.02,
+            sigma_per_m: 0.10,
+            mass: 0.9,
+            radius_m: 0.15,
+            min_stands: 2,
+            min_travel_m: 0.15,
+            fit_m: 0.04,
+            clamp_m: 0.10,
+            wall_fp: 150,
+            free_fp: -50,
+        }
+    }
+}
+
+pub struct GridFilter {
+    cfg: GridFilterConfig,
+    w: usize,
+    h: usize,
+    cell: f32,
+    x0: f32,
+    y0: f32,
+    /// Distance to the nearest wall, clamped.
+    dist: Vec<f32>,
+    free: Vec<bool>,
+    n_free: usize,
+    /// `nd` planes of `h * w`.
+    belief: Vec<f32>,
+    nd: usize,
+    /// The odometry-carried pose at the last view.
+    prev: Option<Pose2>,
+    stands: u32,
+    first: Option<Pose2>,
+}
+
+/// The peak of the belief and how much of it stands around the peak.
+#[derive(Debug, Clone, Copy)]
+pub struct Peak {
+    pub pose: Pose2,
+    pub mass: f32,
+}
+
+impl GridFilter {
+    /// A filter on the map as it stands; `None` on a map with no free floor.
+    pub fn new(grid: &mut OccupancyGrid, cfg: GridFilterConfig) -> Option<Self> {
+        let (w, h) = (grid.width(), grid.height());
+        let g = *grid.cfg();
+        let field = grid.distance_field_shared(cfg.wall_fp - 1);
+        let dist: Vec<f32> = field.iter().map(|d| d.min(cfg.clamp_m)).collect();
+        let log = grid.log_raw();
+        // The floor the map knows free, two cells out, never a wall.
+        let known: Vec<bool> = log.iter().map(|&l| l <= cfg.free_fp).collect();
+        let mut free = vec![false; w * h];
+        for i in 0..h {
+            for j in 0..w {
+                if log[i * w + j] >= cfg.wall_fp {
+                    continue;
+                }
+                // Two rounds of 4-neighbour dilation: within two steps.
+                'near: for di in -2i32..=2 {
+                    for dj in -2i32..=2 {
+                        if di.abs() + dj.abs() > 2 {
+                            continue;
+                        }
+                        let (a, b) = (i as i32 + di, j as i32 + dj);
+                        if a >= 0 && b >= 0 && (a as usize) < h && (b as usize) < w && known[a as usize * w + b as usize] {
+                            free[i * w + j] = true;
+                            break 'near;
+                        }
+                    }
+                }
+            }
+        }
+        let n_free = free.iter().filter(|&&f| f).count();
+        if n_free == 0 {
+            return None;
+        }
+        let nd = (2 * cfg.yaw_steps + 1) as usize;
+        let mut f = Self { cfg, w, h, cell: g.cell, x0: g.x_range.0, y0: g.y_range.0, dist, free, n_free, belief: Vec::new(), nd, prev: None, stands: 0, first: None };
+        f.restart();
+        Some(f)
+    }
+
+    /// Whether the filter was built on a grid of this shape.
+    pub fn fits(&self, grid: &OccupancyGrid) -> bool {
+        let g = grid.cfg();
+        self.w == grid.width() && self.h == grid.height() && self.x0 == g.x_range.0 && self.y0 == g.y_range.0
+    }
+
+    /// Back to knowing nothing of the position (a hand carried the duck).
+    pub fn restart(&mut self) {
+        let u = 1.0 / (self.n_free * self.nd) as f32;
+        self.belief = (0..self.nd).flat_map(|_| self.free.iter().map(move |&f| if f { u } else { 0.0 })).collect();
+        self.prev = None;
+        self.stands = 0;
+        self.first = None;
+    }
+
+    pub fn stands(&self) -> u32 {
+        self.stands
+    }
+
+    fn delta(&self, k: usize) -> f32 {
+        (k as i32 - self.cfg.yaw_steps) as f32 * self.cfg.yaw_step_rad
+    }
+
+    fn normalise(&mut self) {
+        let s: f64 = self.belief.iter().map(|&v| f64::from(v)).sum();
+        if s > 1e-30 {
+            let k = (1.0 / s) as f32;
+            self.belief.iter_mut().for_each(|v| *v *= k);
+        } else {
+            let (prev, stands, first) = (self.prev, self.stands, self.first);
+            self.restart();
+            (self.prev, self.stands, self.first) = (prev, stands, first);
+        }
+    }
+
+    /// Odometry since the last view: every heading offset's plane slides by
+    /// its own vector and blurs with the distance.
+    fn advance(&mut self, at: Pose2) {
+        let Some(prev) = self.prev else { return };
+        let d = between(prev, at);
+        let sigma = self.cfg.sigma0_m.hypot(self.cfg.sigma_per_m * d.0.hypot(d.1)) / self.cell;
+        let (w, h, n) = (self.w, self.h, self.w * self.h);
+        let radius = (4.0 * sigma).ceil().max(1.0) as i32;
+        let kernel: Vec<f32> = {
+            let k: Vec<f32> = (-radius..=radius).map(|i| (-0.5 * (i as f32 / sigma).powi(2)).exp()).collect();
+            let s: f32 = k.iter().sum();
+            k.iter().map(|v| v / s).collect()
+        };
+        let mut tmp = vec![0.0f32; n];
+        let mut tmp2 = vec![0.0f32; n];
+        for k in 0..self.nd {
+            let hd = prev.2 + self.delta(k);
+            let (sx, sy) = ((hd.cos() * d.0 - hd.sin() * d.1) / self.cell, (hd.sin() * d.0 + hd.cos() * d.1) / self.cell);
+            let plane = &mut self.belief[k * n..(k + 1) * n];
+            // Bilinear shift: out[i][j] = in[i - sy][j - sx].
+            let (fx, fy) = (sx.floor(), sy.floor());
+            let (ax, ay) = (sx - fx, sy - fy);
+            let (ox, oy) = (fx as i32, fy as i32);
+            for i in 0..h as i32 {
+                for j in 0..w as i32 {
+                    let at = |a: i32, b: i32| -> f32 {
+                        if a >= 0 && b >= 0 && (a as usize) < h && (b as usize) < w { plane[a as usize * w + b as usize] } else { 0.0 }
+                    };
+                    let (i0, j0) = (i - oy, j - ox);
+                    tmp[i as usize * w + j as usize] = (1.0 - ay) * ((1.0 - ax) * at(i0, j0) + ax * at(i0, j0 - 1)) + ay * ((1.0 - ax) * at(i0 - 1, j0) + ax * at(i0 - 1, j0 - 1));
+                }
+            }
+            // Separable Gaussian, nothing beyond the edges.
+            for i in 0..h {
+                for j in 0..w as i32 {
+                    let mut s = 0.0;
+                    for (q, kv) in kernel.iter().enumerate() {
+                        let b = j + q as i32 - radius;
+                        if b >= 0 && (b as usize) < w {
+                            s += kv * tmp[i * w + b as usize];
+                        }
+                    }
+                    tmp2[i * w + j as usize] = s;
+                }
+            }
+            for i in 0..h as i32 {
+                for j in 0..w {
+                    let mut s = 0.0;
+                    for (q, kv) in kernel.iter().enumerate() {
+                        let a = i + q as i32 - radius;
+                        if a >= 0 && (a as usize) < h {
+                            s += kv * tmp2[a as usize * w + j];
+                        }
+                    }
+                    plane[i as usize * w + j] = s;
+                }
+            }
+        }
+        // The heading offset drifts a little too.
+        if self.nd > 1 {
+            let kd: [f32; 3] = {
+                let e = (-0.5f32 / 0.25).exp();
+                [e / (1.0 + 2.0 * e), 1.0 / (1.0 + 2.0 * e), e / (1.0 + 2.0 * e)]
+            };
+            let old = self.belief.clone();
+            for k in 0..self.nd {
+                let (lo, hi) = (k.saturating_sub(1), (k + 1).min(self.nd - 1));
+                for c in 0..n {
+                    self.belief[k * n + c] = if self.free[c] { kd[0] * old[lo * n + c] + kd[1] * old[k * n + c] + kd[2] * old[hi * n + c] } else { 0.0 };
+                }
+            }
+        }
+        self.normalise();
+    }
+
+    /// The points' cell offsets at a heading, and how many fall off any map.
+    fn offsets(&self, pts: &[(f32, f32)], yaw: f32) -> Vec<(i32, i32)> {
+        let (c, s) = (yaw.cos(), yaw.sin());
+        pts.iter().map(|&(x, y)| (((s * x + c * y) / self.cell).round() as i32, ((c * x - s * y) / self.cell).round() as i32)).collect()
+    }
+
+    /// The view's mean clamped distance to the walls with the body at cell (i, j).
+    fn cost_at(&self, off: &[(i32, i32)], i: i32, j: i32) -> f32 {
+        let (w, h) = (self.w as i32, self.h as i32);
+        let mut s = 0.0;
+        for &(di, dj) in off {
+            let (a, b) = (i + di, j + dj);
+            s += if a >= 0 && b >= 0 && a < h && b < w { self.dist[(a * w + b) as usize] } else { self.cfg.clamp_m };
+        }
+        s / off.len() as f32
+    }
+
+    /// A view from the odometry-carried pose `at` (its heading is the gyro's
+    /// hint): `pts` in the body's frame there. A stand's view, or a walking
+    /// second's (`walk`), which weighs less.
+    pub fn observe(&mut self, at: Pose2, pts: &[(f32, f32)], walk: bool) {
+        self.advance(at);
+        self.prev = Some(at);
+        if pts.is_empty() {
+            return;
+        }
+        let n = self.w * self.h;
+        let scale = self.cfg.scale_m * if walk { self.cfg.walk_scale } else { 1.0 };
+        let mut cost = vec![0.0f32; self.nd * n];
+        let mut best = f32::INFINITY;
+        for k in 0..self.nd {
+            let off = self.offsets(pts, at.2 + self.delta(k));
+            for i in 0..self.h {
+                for j in 0..self.w {
+                    let c = i * self.w + j;
+                    if self.free[c] {
+                        let v = self.cost_at(&off, i as i32, j as i32);
+                        cost[k * n + c] = v;
+                        best = best.min(v);
+                    }
+                }
+            }
+        }
+        for k in 0..self.nd {
+            for c in 0..n {
+                if self.free[c] {
+                    self.belief[k * n + c] *= (-(cost[k * n + c] - best) / scale).exp();
+                }
+            }
+        }
+        self.normalise();
+        if self.cfg.uniform_mix > 0.0 {
+            let u = self.cfg.uniform_mix / (self.n_free * self.nd) as f32;
+            let keep = 1.0 - self.cfg.uniform_mix;
+            for k in 0..self.nd {
+                for c in 0..n {
+                    if self.free[c] {
+                        self.belief[k * n + c] = keep * self.belief[k * n + c] + u;
+                    }
+                }
+            }
+        }
+        if !walk {
+            self.stands += 1;
+            self.first.get_or_insert(at);
+        }
+    }
+
+    /// Where the belief peaks (the disc that holds the most of it) and how
+    /// much of it stands within the radius; the heading is `hint` plus the
+    /// likeliest offset there.
+    pub fn peak(&self, hint: f32) -> Peak {
+        let (w, h, n) = (self.w, self.h, self.w * self.h);
+        let mut m = vec![0.0f32; n];
+        for k in 0..self.nd {
+            for c in 0..n {
+                m[c] += self.belief[k * n + c];
+            }
+        }
+        // Integral image, for the sums around every cell.
+        let mut ii = vec![0.0f64; (w + 1) * (h + 1)];
+        for i in 0..h {
+            let mut row = 0.0f64;
+            for j in 0..w {
+                row += f64::from(m[i * w + j]);
+                ii[(i + 1) * (w + 1) + j + 1] = ii[i * (w + 1) + j + 1] + row;
+            }
+        }
+        let r = (self.cfg.radius_m / self.cell).round() as i32;
+        let boxed = |i: i32, j: i32| -> f64 {
+            let (a0, a1) = ((i - r).max(0) as usize, ((i + r + 1).min(h as i32)) as usize);
+            let (b0, b1) = ((j - r).max(0) as usize, ((j + r + 1).min(w as i32)) as usize);
+            ii[a1 * (w + 1) + b1] - ii[a0 * (w + 1) + b1] - ii[a1 * (w + 1) + b0] + ii[a0 * (w + 1) + b0]
+        };
+        let (mut bi, mut bj, mut bv) = (0i32, 0i32, -1.0f64);
+        for i in 0..h as i32 {
+            for j in 0..w as i32 {
+                let v = boxed(i, j);
+                if v > bv {
+                    (bi, bj, bv) = (i, j, v);
+                }
+            }
+        }
+        let c = bi as usize * w + bj as usize;
+        let k = (0..self.nd).max_by(|&a, &b| self.belief[a * n + c].total_cmp(&self.belief[b * n + c])).unwrap_or(0);
+        Peak { pose: (self.x0 + (bj as f32 + 0.5) * self.cell, self.y0 + (bi as f32 + 0.5) * self.cell, hint + self.delta(k)), mass: bv as f32 }
+    }
+
+    /// The best a view fits within two cells and one heading step of a pose:
+    /// (mean distance to the walls, the pose it is reached at).
+    pub fn fit(&self, pts: &[(f32, f32)], pose: Pose2, hint: f32) -> Option<(f32, Pose2)> {
+        if pts.is_empty() {
+            return None;
+        }
+        let (i, j) = (((pose.1 - self.y0) / self.cell).floor() as i32, ((pose.0 - self.x0) / self.cell).floor() as i32);
+        let k = ((wrap_pi(pose.2 - hint) / self.cfg.yaw_step_rad).round() as i32).clamp(-self.cfg.yaw_steps, self.cfg.yaw_steps);
+        let mut best: Option<(f32, Pose2)> = None;
+        for dk in (k - 1).max(-self.cfg.yaw_steps)..=(k + 1).min(self.cfg.yaw_steps) {
+            let yaw = hint + dk as f32 * self.cfg.yaw_step_rad;
+            let off = self.offsets(pts, yaw);
+            for a in (i - 2).max(0)..=(i + 2).min(self.h as i32 - 1) {
+                for b in (j - 2).max(0)..=(j + 2).min(self.w as i32 - 1) {
+                    let v = self.cost_at(&off, a, b);
+                    if best.is_none_or(|(e, _)| v < e) {
+                        best = Some((v, (self.x0 + (b as f32 + 0.5) * self.cell, self.y0 + (a as f32 + 0.5) * self.cell, yaw)));
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    /// After a stand at `at`: the pose of that stand, if the belief has
+    /// gathered and the stand's joined view (`composite`) fits there.
+    pub fn verdict(&self, at: Pose2, composite: &[(f32, f32)]) -> Option<(Pose2, Peak, f32)> {
+        let first = self.first?;
+        if self.stands < self.cfg.min_stands || (at.0 - first.0).hypot(at.1 - first.1) < self.cfg.min_travel_m {
+            return None;
+        }
+        let peak = self.peak(at.2);
+        if peak.mass < self.cfg.mass {
+            return None;
+        }
+        let (resid, pose) = self.fit(composite, peak.pose, at.2)?;
+        (resid <= self.cfg.fit_m).then_some((pose, peak, resid))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grid::GridConfig;
+
+    /// An L-shaped room with a pillar: no two places look alike over a walk.
+    fn room() -> OccupancyGrid {
+        let mut g = OccupancyGrid::new(GridConfig { x_range: (-1.0, 3.0), y_range: (-1.0, 3.0), cell: 0.05 });
+        let walls: Vec<((f32, f32), (f32, f32))> = vec![((0.0, 0.0), (2.0, 0.0)), ((2.0, 0.0), (2.0, 1.0)), ((2.0, 1.0), (1.2, 1.0)), ((1.2, 1.0), (1.2, 2.0)), ((1.2, 2.0), (0.0, 2.0)), ((0.0, 2.0), (0.0, 0.0)), ((0.5, 0.6), (0.6, 0.6))];
+        for _ in 0..8 {
+            for &(a, b) in &walls {
+                let n = (((b.0 - a.0).hypot(b.1 - a.1)) / 0.02) as usize;
+                for k in 0..=n {
+                    let t = k as f32 / n as f32;
+                    g.integrate_ray(0.6, 0.3, a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1), true);
+                }
+            }
+        }
+        g
+    }
+
+    /// What a duck at `pose` sees of the room's walls, in its own frame.
+    fn view(pose: Pose2) -> Vec<(f32, f32)> {
+        let walls: Vec<((f32, f32), (f32, f32))> = vec![((0.0, 0.0), (2.0, 0.0)), ((2.0, 0.0), (2.0, 1.0)), ((2.0, 1.0), (1.2, 1.0)), ((1.2, 1.0), (1.2, 2.0)), ((1.2, 2.0), (0.0, 2.0)), ((0.0, 2.0), (0.0, 0.0))];
+        let (c, s) = (pose.2.cos(), pose.2.sin());
+        let mut out = Vec::new();
+        for (a, b) in walls {
+            let n = (((b.0 - a.0).hypot(b.1 - a.1)) / 0.05) as usize;
+            for k in 0..=n {
+                let t = k as f32 / n as f32;
+                let (dx, dy) = (a.0 + t * (b.0 - a.0) - pose.0, a.1 + t * (b.1 - a.1) - pose.1);
+                let (x, y) = (c * dx + s * dy, -s * dx + c * dy);
+                if x > 0.1 && x.hypot(y) < 1.5 && (y / x).abs() < 0.45 {
+                    out.push((x, y));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_belief_gathers_on_the_place_as_the_duck_walks() {
+        let mut g = room();
+        let mut f = GridFilter::new(&mut g, GridFilterConfig::default()).expect("free floor");
+        // Truth: a walk through the room, turning. Odometry: the same walk
+        // from somewhere else, with the heading right (the gyro's).
+        let truth: Vec<Pose2> = vec![(0.5, 0.3, 0.0), (0.8, 0.3, 0.6), (1.0, 0.5, 1.5), (0.9, 0.9, 2.4), (0.6, 1.2, 1.6), (0.6, 1.5, 0.4)];
+        let off = (1.7f32, -0.4f32);
+        let mut verdict = None;
+        for &p in &truth {
+            let at = (p.0 + off.0, p.1 + off.1, p.2);
+            let v = view(p);
+            f.observe(at, &v, false);
+            if let Some((pose, _, _)) = f.verdict(at, &v) {
+                verdict = Some((pose, p));
+                break;
+            }
+        }
+        let (pose, p) = verdict.expect("a verdict before the walk ends");
+        assert!((pose.0 - p.0).hypot(pose.1 - p.1) < 0.12, "verdict {pose:?} for truth {p:?}");
+    }
+
+    #[test]
+    fn a_view_that_fits_nowhere_gives_no_verdict() {
+        let mut g = room();
+        let mut f = GridFilter::new(&mut g, GridFilterConfig::default()).expect("free floor");
+        // A wall the room does not have, seen from two places.
+        let ghost: Vec<(f32, f32)> = (0..40).map(|k| (0.37 + 0.011 * k as f32, -0.5 + 0.031 * k as f32 + if k % 3 == 0 { 0.2 } else { 0.0 })).collect();
+        f.observe((0.5, 0.5, 0.3), &ghost, false);
+        f.observe((0.9, 0.7, 0.3), &ghost, false);
+        assert!(f.verdict((0.9, 0.7, 0.3), &ghost).is_none());
+    }
+}

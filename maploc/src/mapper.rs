@@ -785,6 +785,12 @@ pub struct Mapper {
     /// The stop being looked at while lost, the last stops' views, and the
     /// places their searches proposed (`MAPLOC_STOP_VIEWS`, see `StopView`).
     stop: Option<StopBuilder>,
+    /// The grid filter (`MAPLOC_GRID_FILTER=1`, see `gridfilter`): the belief
+    /// while lost, the walking second being gathered for it, and when a hand
+    /// took the duck (a hold of a second or more restarts the belief).
+    gf: Option<crate::gridfilter::GridFilter>,
+    walk: Option<StopBuilder>,
+    gf_held_since: Option<f32>,
     stops: std::collections::VecDeque<StopView>,
     stop_cands: std::collections::VecDeque<(Pose2, Pose2)>,
     /// The lost windows' searches kept for triangulation (see
@@ -1340,6 +1346,9 @@ impl Mapper {
             near_searches: 0,
             island: std::collections::VecDeque::new(),
             stop: None,
+            gf: None,
+            walk: None,
+            gf_held_since: None,
             stops: std::collections::VecDeque::new(),
             stop_cands: std::collections::VecDeque::new(),
             looks: std::collections::VecDeque::new(),
@@ -1446,7 +1455,20 @@ impl Mapper {
         // A carry breaks odometry's chain: the island starts after it.
         if held != self.held {
             self.island.clear();
-            self.clear_stops();
+            if !grid_filter() {
+                self.clear_stops();
+            } else if held {
+                // The filter's belief survives the detector's blips: only a
+                // hold of a second or more is a carry.
+                self.gf_held_since = Some(t);
+                self.stop = None;
+                self.walk = None;
+            } else if self.gf_held_since.take().is_some_and(|t0| t - t0 > 1.0) {
+                self.clear_stops();
+                if let Some(f) = self.gf.as_mut() {
+                    f.restart();
+                }
+            }
             self.looks.clear();
         }
         let doubted = self.held_while_down || self.held_pending;
@@ -1904,9 +1926,23 @@ impl Mapper {
         {
             shadow.fresh.frame(t_s, scan.clone());
         }
-        if self.lost && self.was_still && stop_views() {
+        if self.lost && (stop_views() || grid_filter()) {
             let here = self.slam.tracked();
-            self.stop.get_or_insert_with(|| StopBuilder::new(here)).add(here, &scan);
+            if self.was_still {
+                if let Some(b) = self.walk.take() {
+                    self.filter_walk(b);
+                }
+                self.stop.get_or_insert_with(|| StopBuilder::new(here)).add(here, &scan);
+            } else if grid_filter() {
+                // What the duck sees while it walks, a second at a time.
+                let b = self.walk.get_or_insert_with(|| StopBuilder::new(here));
+                b.add(here, &scan);
+                if b.frames >= WALK_FRAMES
+                    && let Some(b) = self.walk.take()
+                {
+                    self.filter_walk(b);
+                }
+            }
         }
         // Resting: nothing but a watch's window (see `RestConfig`).
         if let Some(rest) = self.rest.as_mut()
@@ -1943,6 +1979,7 @@ impl Mapper {
 
     fn clear_stops(&mut self) {
         self.stop = None;
+        self.walk = None;
         self.stops.clear();
         self.stop_cands.clear();
     }
@@ -1958,6 +1995,7 @@ impl Mapper {
     fn stop_search(&mut self, b: StopBuilder, t_s: f32, notes: &mut Vec<Note>) {
         let Some(view) = b.finish() else { return };
         let at = view.pose;
+        let single = view.pts.clone();
         let mut pts: Vec<(f32, f32)> = view.pts.clone();
         for old in self.stops.iter().rev().take(stop_composite().saturating_sub(1)) {
             let rel = between(at, old.pose);
@@ -1967,6 +2005,10 @@ impl Mapper {
         self.stops.push_back(view);
         while self.stops.len() > stop_composite().max(1) {
             self.stops.pop_front();
+        }
+        if grid_filter() {
+            self.filter_stop(at, &single, &pts, t_s, notes);
+            return;
         }
         if !(self.carried_heading && carry_yaw_deg() > 0.0) || self.pending_reloc.is_some() {
             return;
@@ -2019,6 +2061,83 @@ impl Mapper {
             self.resume_at(&mut grid, pose, &scan, t_s);
             notes.push(Note::Relocalized { pose, mean_residual_m: resid });
         }
+    }
+
+    /// The filter on the map as it stands, built at the first view while lost.
+    fn filter_ready(&mut self, grid: &mut OccupancyGrid) -> bool {
+        // The heading: the pose's own, carried by the gyro since the mapper
+        // last tracked — across a carry, a sit or a fall alike. Not at a boot
+        // on a saved map, where nothing carried it (a carry searches as a
+        // boot does, but says its heading holds: `carried_heading`).
+        if (self.booting && !self.carried_heading) || !self.mapped() || self.pending_reloc.is_some() {
+            return false;
+        }
+        if self.gf.as_ref().is_none_or(|f| !f.fits(grid)) {
+            let mut cfg = crate::gridfilter::GridFilterConfig::default();
+            cfg.scale_m = stop_env("MAPLOC_GRID_FILTER_S", cfg.scale_m);
+            cfg.walk_scale = stop_env("MAPLOC_GRID_FILTER_WALK", cfg.walk_scale);
+            cfg.mass = stop_env("MAPLOC_GRID_FILTER_MASS", cfg.mass);
+            cfg.fit_m = stop_env("MAPLOC_GRID_FILTER_FIT", cfg.fit_m);
+            self.gf = crate::gridfilter::GridFilter::new(grid, cfg);
+        }
+        self.gf.is_some()
+    }
+
+    /// A walking second for the filter: the cells two of its frames agree on.
+    fn filter_walk(&mut self, b: StopBuilder) {
+        if b.frames < WALK_FRAMES / 2 || stop_env("MAPLOC_GRID_FILTER_WALK", 3.0) <= 0.0 {
+            return;
+        }
+        let at = b.pose;
+        let pts = b.points(WALK_MIN_HITS, 0.0);
+        if pts.len() < WALK_MIN_POINTS {
+            return;
+        }
+        let Some(mut grid) = self.slam.render() else { return };
+        if self.filter_ready(&mut grid)
+            && let Some(f) = self.gf.as_mut()
+        {
+            let began = std::time::Instant::now();
+            f.observe(at, &pts, true);
+            if std::env::var("MAPLOC_GRID_FILTER_DEBUG").is_ok() {
+                eprintln!("    filter walk: {} points, {} ms", pts.len(), began.elapsed().as_millis());
+            }
+        }
+    }
+
+    /// A finished stand for the filter (`MAPLOC_GRID_FILTER=1`): the stand's
+    /// own view updates the belief; if the belief has gathered and the view
+    /// joined to the last stands' fits at its peak, the duck is there.
+    fn filter_stop(&mut self, at: Pose2, single: &[(f32, f32)], composite: &[(f32, f32)], t_s: f32, notes: &mut Vec<Note>) {
+        let Some(mut grid) = self.slam.render() else { return };
+        if !self.filter_ready(&mut grid) {
+            return;
+        }
+        let Some(f) = self.gf.as_mut() else { return };
+        let dbg = std::env::var("MAPLOC_GRID_FILTER_DEBUG").is_ok();
+        let seen = single.len() >= FILTER_MIN_POINTS;
+        let began = std::time::Instant::now();
+        f.observe(at, if seen { single } else { &[] }, false);
+        if dbg {
+            let p = f.peak(at.2);
+            eprintln!(
+                "    filter t {t_s:.1}: stand {} ({} points, joined {}), peak ({:.2},{:.2},{:.0}°) mass {:.2}, {} ms",
+                f.stands(), single.len(), composite.len(), p.pose.0, p.pose.1, p.pose.2.to_degrees(), p.mass, began.elapsed().as_millis()
+            );
+        }
+        if !seen || composite.len() < STOP_MIN_POINTS {
+            return;
+        }
+        let Some((place, peak, resid)) = f.verdict(at, composite) else { return };
+        if dbg {
+            eprintln!("    filter t {t_s:.1}: verdict ({:.2},{:.2},{:.0}°) mass {:.2} fit {resid:.3}", place.0, place.1, place.2.to_degrees(), peak.mass);
+        }
+        // Where the duck is now: the stand's place, carried by the odometry
+        // since the stand began.
+        let pose = compose(place, between(at, self.slam.tracked()));
+        let scan = Scan { beams: composite.iter().map(|&e| ((0.0, 0.0), e)).collect() };
+        self.resume_at(&mut grid, pose, &scan, t_s);
+        notes.push(Note::Relocalized { pose, mean_residual_m: resid });
     }
 
     fn run_probes(&mut self, t_s: f32) {
@@ -2093,8 +2212,9 @@ impl Mapper {
             if self.untrusted && !self.engaged {
                 return;
             }
-            // The offline bench (`MAPLOC_LAB_FROM`): lost stays lost.
-            if lab_from().is_some_and(|f| t_s >= f) {
+            // The offline bench (`MAPLOC_LAB_FROM`): lost stays lost. And
+            // `MAPLOC_GRID_FILTER_ONLY=1`: only the filter may find the duck.
+            if lab_from().is_some_and(|f| t_s >= f) || std::env::var("MAPLOC_GRID_FILTER_ONLY").is_ok_and(|v| v == "1") {
                 return;
             }
             let Some(mut grid) = self.slam.render() else {
@@ -3191,6 +3311,8 @@ impl Mapper {
 
     fn resume_at(&mut self, grid: &mut OccupancyGrid, pose: Pose2, composite: &Scan, t_s: f32) {
         self.looks.clear();
+        self.gf = None;
+        self.walk = None;
         // What the confirming window alone says of the pose: the search's
         // odometry since boot vouches for nothing. What it cannot see is
         // capped at the width of the search's own agreement.
@@ -5122,6 +5244,22 @@ pub fn lab_from() -> Option<f32> {
     std::env::var("MAPLOC_LAB_FROM").ok().and_then(|v| v.parse().ok())
 }
 
+/// `MAPLOC_GRID_FILTER=1`: while lost on a map, a Bayes filter on the map's
+/// cells gathers every stand's view and every walking second (see
+/// `gridfilter`). `_S`, `_WALK`, `_MASS`, `_FIT` override its scale, the
+/// walking seconds' weight (0: none), the belief asked around the peak and
+/// the fit asked of the stand's view; `_ONLY=1` leaves the other searches
+/// out; `_DEBUG` prints every stand.
+fn grid_filter() -> bool {
+    std::env::var("MAPLOC_GRID_FILTER").is_ok_and(|v| v == "1")
+}
+/// Frames in a walking second, the frames of it a cell needs, the points it
+/// must leave; the points a stand's own view needs to count.
+const WALK_FRAMES: u32 = 16;
+const WALK_MIN_HITS: u16 = 2;
+const WALK_MIN_POINTS: usize = 8;
+const FILTER_MIN_POINTS: usize = 8;
+
 /// `MAPLOC_STOP_VIEWS=1`: see `Mapper::stop_search`.
 fn stop_views() -> bool {
     std::env::var("MAPLOC_STOP_VIEWS").is_ok_and(|v| v == "1")
@@ -5194,17 +5332,24 @@ impl StopBuilder {
         }
     }
 
+    /// The cells at least `min_hits` frames (and that share of them) put a
+    /// return in, as points in the builder's frame.
+    fn points(&self, min_hits: u16, min_frac: f32) -> Vec<(f32, f32)> {
+        let mut pts: Vec<(f32, f32)> = self
+            .cells
+            .iter()
+            .filter(|(_, v)| v.0 >= min_hits && v.0 as f32 >= min_frac * self.frames as f32)
+            .map(|(k, _)| ((k.0 as f32 + 0.5) * STOP_CELL_M, (k.1 as f32 + 0.5) * STOP_CELL_M))
+            .collect();
+        pts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        pts
+    }
+
     fn finish(self) -> Option<StopView> {
         if self.frames < STOP_MIN_FRAMES {
             return None;
         }
-        let mut pts: Vec<(f32, f32)> = self
-            .cells
-            .iter()
-            .filter(|(_, v)| v.0 >= STOP_MIN_HITS && v.0 as f32 >= stop_env("MAPLOC_STOP_HIT_FRAC", 0.0) * self.frames as f32)
-            .map(|(k, _)| ((k.0 as f32 + 0.5) * STOP_CELL_M, (k.1 as f32 + 0.5) * STOP_CELL_M))
-            .collect();
-        pts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        let pts = self.points(STOP_MIN_HITS, stop_env("MAPLOC_STOP_HIT_FRAC", 0.0));
         (!pts.is_empty()).then_some(StopView { pose: self.pose, pts })
     }
 }
