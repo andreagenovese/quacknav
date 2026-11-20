@@ -2093,6 +2093,10 @@ impl Mapper {
             if self.untrusted && !self.engaged {
                 return;
             }
+            // The offline bench (`MAPLOC_LAB_FROM`): lost stays lost.
+            if lab_from().is_some_and(|f| t_s >= f) {
+                return;
+            }
             let Some(mut grid) = self.slam.render() else {
                 return;
             };
@@ -5109,6 +5113,13 @@ fn tri_min_judged() -> usize {
 /// stay under at the place.
 fn tri_max_residual_m() -> f32 {
     std::env::var("MAPLOC_TRI_MAX_RESID_M").ok().and_then(|v| v.parse().ok()).unwrap_or(0.05)
+}
+
+/// `MAPLOC_LAB_FROM=<t_s>`: from then on no relocalization is accepted and
+/// `bench::replay` dumps the map and the frames (`MAPLOC_LAB`), for offline
+/// prototypes that need the map as the kidnap found it.
+pub fn lab_from() -> Option<f32> {
+    std::env::var("MAPLOC_LAB_FROM").ok().and_then(|v| v.parse().ok())
 }
 
 /// `MAPLOC_STOP_VIEWS=1`: see `Mapper::stop_search`.

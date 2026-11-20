@@ -156,6 +156,39 @@ pub fn replay_loading(
                     }
                 }
             }
+            // `MAPLOC_LAB=<prefix>` with `MAPLOC_LAB_FROM=<t_s>`: the bench for
+            // offline relocalization prototypes — the map as it stood at
+            // that time (`<prefix>.map.json`, once) and every frame of the
+            // run (`<prefix>.frames.jsonl`: time, tracked
+            // pose, raw odometry, still, tracking, hits x y z in the levelled
+            // body frame). The mapper itself stops relocalizing from then on
+            // (see `Mapper::absorb_window`), so the map stays the cut's.
+            if let (Some(prefix), Some(from)) = (std::env::var("MAPLOC_LAB").ok(), crate::mapper::lab_from()) {
+                use std::io::Write as _;
+                thread_local! { static MAP_DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+                if t >= from && !MAP_DONE.get() {
+                    MAP_DONE.set(true);
+                    if let Some(g) = mapper.slam().render() {
+                        let c = *g.cfg();
+                        let log: Vec<String> = g.log_raw().iter().map(|v| v.to_string()).collect();
+                        let _ = std::fs::write(
+                            format!("{prefix}.map.json"),
+                            format!("{{\"t\":{t:.2},\"cell\":{},\"x0\":{},\"y0\":{},\"w\":{},\"h\":{},\"log\":[{}]}}", c.cell, c.x_range.0, c.y_range.0, g.width(), g.height(), log.join(",")),
+                        );
+                    }
+                }
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(format!("{prefix}.frames.jsonl"))
+                {
+                    let p = mapper.slam().tracked();
+                    let o = mapper.last_odom().unwrap_or((0.0, 0.0, 0.0));
+                    let hits: Vec<String> = flat.rays.iter().filter(|r| r.hit).map(|r| format!("[{:.3},{:.3},{:.3}]", r.to[0], r.to[1], r.to[2])).collect();
+                    let _ = writeln!(
+                        f,
+                        "{{\"t\":{t:.3},\"pose\":[{:.4},{:.4},{:.5}],\"odom\":[{:.4},{:.4},{:.5}],\"still\":{},\"tracking\":{},\"hits\":[{}]}}",
+                        p.0, p.1, p.2, o.0, o.1, o.2, mapper.still(), mapper.tracking(), hits.join(",")
+                    );
+                }
+            }
             mapper.frame(t, scan);
         }
     };
