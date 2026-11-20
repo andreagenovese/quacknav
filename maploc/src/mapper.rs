@@ -2214,7 +2214,10 @@ impl Mapper {
             }
             // The offline bench (`MAPLOC_LAB_FROM`): lost stays lost. And
             // `MAPLOC_GRID_FILTER_ONLY=1`: only the filter may find the duck.
-            if lab_from().is_some_and(|f| t_s >= f) || std::env::var("MAPLOC_GRID_FILTER_ONLY").is_ok_and(|v| v == "1") {
+            // `=carry`: only after a carry (the pose distrusted, the heading
+            // kept); after a sit or a fall the near searches go on beside it.
+            let only = std::env::var("MAPLOC_GRID_FILTER_ONLY").ok();
+            if lab_from().is_some_and(|f| t_s >= f) || (grid_filter() && only.as_deref().is_some_and(|v| v == "1" || (v == "carry" && self.carried_heading))) {
                 return;
             }
             let Some(mut grid) = self.slam.render() else {
@@ -5249,7 +5252,7 @@ pub fn lab_from() -> Option<f32> {
 /// `gridfilter`). `_S`, `_WALK`, `_MASS`, `_FIT` override its scale, the
 /// walking seconds' weight (0: none), the belief asked around the peak and
 /// the fit asked of the stand's view; `_ONLY=1` leaves the other searches
-/// out; `_DEBUG` prints every stand.
+/// out, `_ONLY=carry` after a carry only; `_DEBUG` prints every stand.
 fn grid_filter() -> bool {
     std::env::var("MAPLOC_GRID_FILTER").is_ok_and(|v| v == "1")
 }
