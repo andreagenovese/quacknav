@@ -240,7 +240,12 @@ for kind in kinds:
                 sp = home(); sim = Sim() if sp else None
         if sp is None:
             break
+        seen = len(navlog())
         r = trial(sim, k, kind, goals[k % len(goals)], goals[(k + 1) % len(goals)])
+        # This trial's own stretch of navd's log: a wrong answer is traced to
+        # the search that gave it without the session's later trials on top.
+        os.makedirs(f"{out}/trials", exist_ok=True)
+        open(f"{out}/trials/navd-{kind}-{k}.log", "w").write(navlog()[seen:])
         r["falls_log"] = navlog().count("maploc: robot fell")
         try:
             r["pickups_log"] = open(f"{state}/robotd.log", errors="ignore").read().count("picked up")
