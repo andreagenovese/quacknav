@@ -2078,6 +2078,9 @@ impl Mapper {
             cfg.walk_scale = stop_env("MAPLOC_GRID_FILTER_WALK", cfg.walk_scale);
             cfg.mass = stop_env("MAPLOC_GRID_FILTER_MASS", cfg.mass);
             cfg.fit_m = stop_env("MAPLOC_GRID_FILTER_FIT", cfg.fit_m);
+            // The heading window around the gyro's hint, in degrees each side.
+            let half = stop_env("MAPLOC_GRID_FILTER_YAW_DEG", cfg.yaw_steps as f32 * cfg.yaw_step_rad.to_degrees());
+            cfg.yaw_steps = (half / cfg.yaw_step_rad.to_degrees()).round().max(1.0) as i32;
             self.gf = crate::gridfilter::GridFilter::new(grid, cfg);
         }
         self.gf.is_some()
