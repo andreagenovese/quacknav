@@ -2219,8 +2219,13 @@ impl Mapper {
             // `MAPLOC_GRID_FILTER_ONLY=1`: only the filter may find the duck.
             // `=carry`: only after a carry (the pose distrusted, the heading
             // kept); after a sit or a fall the near searches go on beside it.
+            // `=heading`: whenever the filter itself can run, that is unless
+            // this is a boot nothing carried a heading across.
             let only = std::env::var("MAPLOC_GRID_FILTER_ONLY").ok();
-            if lab_from().is_some_and(|f| t_s >= f) || (grid_filter() && only.as_deref().is_some_and(|v| v == "1" || (v == "carry" && self.carried_heading))) {
+            let no_heading = self.booting && !self.carried_heading;
+            if lab_from().is_some_and(|f| t_s >= f)
+                || (grid_filter() && only.as_deref().is_some_and(|v| v == "1" || (v == "carry" && self.carried_heading) || (v == "heading" && !no_heading)))
+            {
                 return;
             }
             let Some(mut grid) = self.slam.render() else {
