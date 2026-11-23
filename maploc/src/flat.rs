@@ -46,18 +46,22 @@ pub fn flatten(
     let mut angles = Vec::with_capacity(N_ZONES);
     let mut ranges = Vec::with_capacity(N_ZONES);
     let mut rays = Vec::with_capacity(N_ZONES);
+    let number = |v: Result<String, std::env::VarError>| v.ok().and_then(|v| v.parse::<f64>().ok());
+    // Experiment knobs (2026-11-19, Pollen's maploc drops returns above
+    // 0.40 m and past 2.0 m), unset = nothing dropped.
+    let ceiling = number(std::env::var("MAPLOC_TOF_CEILING"));
+    let max_range = number(std::env::var("MAPLOC_TOF_MAX_RANGE"));
+    // `MAPLOC_TOF_FLOOR_SLOPE` (with `MAPLOC_TOF_FLOOR_MARGIN`, 0.03): a
+    // return lower than margin + slope × range is the floor, as in Pollen's
+    // projection — pitch error grows into height with range, and the
+    // floor's returns draw streaks along the beams.
+    let floor_slope = number(std::env::var("MAPLOC_TOF_FLOOR_SLOPE"));
+    let floor_margin = number(std::env::var("MAPLOC_TOF_FLOOR_MARGIN")).unwrap_or(0.03);
     for zone in zones {
         let (point, hit) = match zone {
-            // Experiment knobs (2026-11-19, Pollen's maploc drops returns
-            // above 0.40 m and past 2.0 m): `MAPLOC_TOF_CEILING`,
-            // `MAPLOC_TOF_MAX_RANGE`.
-            Zone::Hit { height, .. } if tof_env("MAPLOC_TOF_CEILING").is_some_and(|c| height > c) => continue,
-            Zone::Hit { range, .. } if tof_env("MAPLOC_TOF_MAX_RANGE").is_some_and(|m| range > m) => continue,
-            // `MAPLOC_TOF_FLOOR_SLOPE` (with `MAPLOC_TOF_FLOOR_MARGIN`, 0.03):
-            // a return lower than margin + slope × range is the floor, as in
-            // Pollen's projection — pitch error grows into height with range,
-            // and the floor's returns draw streaks along the beams.
-            Zone::Hit { height, range, .. } if tof_env("MAPLOC_TOF_FLOOR_SLOPE").is_some_and(|k| height < tof_env("MAPLOC_TOF_FLOOR_MARGIN").unwrap_or(0.03) + k * range) => continue,
+            Zone::Hit { height, .. } if ceiling.is_some_and(|c| height > c) => continue,
+            Zone::Hit { range, .. } if max_range.is_some_and(|m| range > m) => continue,
+            Zone::Hit { height, range, .. } if floor_slope.is_some_and(|k| height < floor_margin + k * range) => continue,
             Zone::Hit { point, .. } => (point, true),
             Zone::Floor { point } => (point, false),
             _ => continue,
@@ -81,10 +85,6 @@ pub fn flatten(
         sensor_xy: (sensor[0] as f32, sensor[1] as f32),
         rays,
     }
-}
-
-fn tof_env(k: &str) -> Option<f64> {
-    std::env::var(k).ok().and_then(|v| v.parse().ok())
 }
 
 /// The rotation taking the trunk-frame gravity to straight down. Identity for

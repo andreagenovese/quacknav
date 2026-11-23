@@ -2060,7 +2060,7 @@ impl Mapper {
         }
         let agrees = self.stop_cands.iter().any(|&(place, then)| {
             let carried = compose(place, between(then, at));
-            (carried.0 - best.0).hypot(carried.1 - best.1) <= stop_env("MAPLOC_STOP_AGREE_M", STOP_AGREE_M)
+            (carried.0 - best.0).hypot(carried.1 - best.1) <= envf32("MAPLOC_STOP_AGREE_M", STOP_AGREE_M)
                 && wrap_pi(carried.2 - best.2).abs() <= STOP_AGREE_RAD
                 && (then.0 - at.0).hypot(then.1 - at.1) >= stop_apart_m()
         });
@@ -2086,22 +2086,14 @@ impl Mapper {
             return false;
         }
         if self.gf.as_ref().is_none_or(|f| !f.fits(grid)) {
-            let mut cfg = crate::gridfilter::GridFilterConfig::default();
-            cfg.scale_m = stop_env("MAPLOC_GRID_FILTER_S", cfg.scale_m);
-            cfg.walk_scale = stop_env("MAPLOC_GRID_FILTER_WALK", cfg.walk_scale);
-            cfg.mass = stop_env("MAPLOC_GRID_FILTER_MASS", cfg.mass);
-            cfg.fit_m = stop_env("MAPLOC_GRID_FILTER_FIT", cfg.fit_m);
-            // The heading window around the gyro's hint, in degrees each side.
-            let half = stop_env("MAPLOC_GRID_FILTER_YAW_DEG", cfg.yaw_steps as f32 * cfg.yaw_step_rad.to_degrees());
-            cfg.yaw_steps = (half / cfg.yaw_step_rad.to_degrees()).round().max(1.0) as i32;
-            self.gf = crate::gridfilter::GridFilter::new(grid, cfg);
+            self.gf = crate::gridfilter::GridFilter::new(grid, filter_cfg());
         }
         self.gf.is_some()
     }
 
     /// A walking second for the filter: the cells two of its frames agree on.
     fn filter_walk(&mut self, b: StopBuilder) {
-        if b.frames < WALK_FRAMES / 2 || stop_env("MAPLOC_GRID_FILTER_WALK", 3.0) <= 0.0 {
+        if b.frames < WALK_FRAMES / 2 || filter_cfg().walk_scale <= 0.0 {
             return;
         }
         let at = b.pose;
@@ -2115,7 +2107,7 @@ impl Mapper {
         {
             let began = std::time::Instant::now();
             f.observe(at, &pts, true);
-            if std::env::var("MAPLOC_GRID_FILTER_DEBUG").is_ok() {
+            if filter_debug() {
                 eprintln!("    filter walk: {} points, {} ms", pts.len(), began.elapsed().as_millis());
             }
         }
@@ -2130,7 +2122,7 @@ impl Mapper {
             return;
         }
         let Some(f) = self.gf.as_mut() else { return };
-        let dbg = std::env::var("MAPLOC_GRID_FILTER_DEBUG").is_ok();
+        let dbg = filter_debug();
         let seen = single.len() >= FILTER_MIN_POINTS;
         let began = std::time::Instant::now();
         f.observe(at, if seen { single } else { &[] }, false);
@@ -4617,6 +4609,13 @@ mod tests {
     /// at a cold boot and when the filter's heading is wrong: these tests
     /// carry and drop the duck with a turn the odometry never saw, which the
     /// filter (it trusts the gyro's heading) refuses to answer.
+    /// The knobs' defaults are the filter's own.
+    #[test]
+    fn the_filter_knobs_default_to_the_filter_config() {
+        let (k, d) = (filter_cfg(), crate::gridfilter::GridFilterConfig::default());
+        assert_eq!((k.scale_m, k.walk_scale, k.mass, k.fit_m, k.yaw_steps), (d.scale_m, d.walk_scale, d.mass, d.fit_m, d.yaw_steps));
+    }
+
     fn older_searches(mapper: &mut Mapper) {
         mapper.cfg.grid_filter = false;
     }
@@ -5336,13 +5335,39 @@ pub fn lab_from() -> Option<f32> {
 fn grid_filter_env() -> bool {
     std::env::var("MAPLOC_GRID_FILTER").map_or(true, |v| v != "0")
 }
-/// Which searches may find a lost duck beside the filter
-/// (`MAPLOC_GRID_FILTER_ONLY`). `auto`, the default: the filter alone after
-/// a carry or a fall, where the older searches gave every wrong place
-/// measured; beside it after a sit in place, which they confirm in one
-/// window, and on a resumed session, where no heading was carried.
-/// `heading`: the filter alone wherever a heading was carried, a sit too.
-/// `carry`: alone after a carry only. `1`: alone, always. `0`: never alone.
+/// The grid filter's numbers, each as `GridFilterConfig::default()` unless
+/// the environment says otherwise.
+fn filter_cfg() -> crate::gridfilter::GridFilterConfig {
+    let mut cfg = crate::gridfilter::GridFilterConfig::default();
+    // The grid filter: how much worse than the best place a view must fit
+    // somewhere, in metres, to divide the belief there by e.
+    cfg.scale_m = envf32("MAPLOC_GRID_FILTER_S", 0.01);
+    // The grid filter: a walking second counts this many times weaker than
+    // a stand's view; 0 leaves the walking seconds out.
+    cfg.walk_scale = envf32("MAPLOC_GRID_FILTER_WALK", 3.0);
+    // The grid filter: the share of the belief asked within 15 cm of its
+    // peak before a verdict.
+    cfg.mass = envf32("MAPLOC_GRID_FILTER_MASS", 0.9);
+    // The grid filter: the mean distance to the walls, in metres, the last
+    // stands' joined view may have at the place of the verdict.
+    cfg.fit_m = envf32("MAPLOC_GRID_FILTER_FIT", 0.04);
+    // The grid filter: the heading window each side of the gyro's hint, in
+    // degrees, searched in steps of 2.
+    let half = envf32("MAPLOC_GRID_FILTER_YAW_DEG", 14.0);
+    cfg.yaw_steps = (half / cfg.yaw_step_rad.to_degrees()).round().max(1.0) as i32;
+    cfg
+}
+/// `MAPLOC_GRID_FILTER_DEBUG`: the grid filter prints every stand, every
+/// walking second and every verdict to stderr, with the time each took.
+fn filter_debug() -> bool {
+    std::env::var("MAPLOC_GRID_FILTER_DEBUG").is_ok()
+}
+/// `MAPLOC_GRID_FILTER_ONLY`: when the grid filter searches alone — `auto` (default) after a carry or a fall, `heading` after a sit too, `carry` after a carry only, `1` always, `0` never.
+///
+/// After a carry or a fall the older searches gave every wrong place
+/// measured. They stay beside the filter after a sit in place, which they
+/// confirm in one window, and on a resumed session, where no heading was
+/// carried; and they rejoin it past `FILTER_ALONE_STANDS` stands.
 fn grid_filter_only() -> String {
     std::env::var("MAPLOC_GRID_FILTER_ONLY").unwrap_or_else(|_| "auto".into())
 }
@@ -5359,24 +5384,24 @@ const FILTER_ALONE_STANDS: u32 = 20;
 fn stop_views() -> bool {
     std::env::var("MAPLOC_STOP_VIEWS").is_ok_and(|v| v == "1")
 }
-fn stop_env(name: &str, default: f32) -> f32 {
+fn envf32(name: &str, default: f32) -> f32 {
     std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
 }
 /// Stops joined into one view (`MAPLOC_STOP_COMPOSITE`).
 fn stop_composite() -> usize {
-    stop_env("MAPLOC_STOP_COMPOSITE", 3.0) as usize
+    envf32("MAPLOC_STOP_COMPOSITE", 3.0) as usize
 }
 fn stop_max_resid_m() -> f32 {
-    stop_env("MAPLOC_STOP_MAX_RESID", 0.03)
+    envf32("MAPLOC_STOP_MAX_RESID", 0.03)
 }
 fn stop_margin_m() -> f32 {
-    stop_env("MAPLOC_STOP_MARGIN", 0.01)
+    envf32("MAPLOC_STOP_MARGIN", 0.01)
 }
 fn stop_min_span_deg() -> f32 {
-    stop_env("MAPLOC_STOP_MIN_SPAN_DEG", 60.0)
+    envf32("MAPLOC_STOP_MIN_SPAN_DEG", 60.0)
 }
 fn stop_apart_m() -> f32 {
-    stop_env("MAPLOC_STOP_APART_M", 0.15)
+    envf32("MAPLOC_STOP_APART_M", 0.15)
 }
 /// A stop's cells are 2.5 cm; a cell is an obstacle once this many frames
 /// put a return in it; a stop shorter than `STOP_MIN_FRAMES` is a pause in
@@ -5444,7 +5469,7 @@ impl StopBuilder {
         if self.frames < STOP_MIN_FRAMES {
             return None;
         }
-        let pts = self.points(STOP_MIN_HITS, stop_env("MAPLOC_STOP_HIT_FRAC", 0.0));
+        let pts = self.points(STOP_MIN_HITS, envf32("MAPLOC_STOP_HIT_FRAC", 0.0));
         (!pts.is_empty()).then_some(StopView { pose: self.pose, pts })
     }
 }
