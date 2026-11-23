@@ -4970,3 +4970,20 @@ usa ([control-contract.it.md](control-contract.it.md); studio, "Decisione
   Dall'ADR 0007 `maploc` è incluso come crate del workspace (il
   `maploc-quacknav` del fork, con il `NOTICE` che riconosce la PR 127 di
   Pollen).
+- **Cose basse sul pavimento e un tronco che inciampa** (issue #1, il port
+  di Yuda Aminadav su DuckSpace, 2026-11-10; risposto il 2026-11-23 dal
+  codice, niente ancora riprodotto). Da fare, in ordine: (1) una casa del
+  gemello con una ciabatta da 22 mm e un cavo, per riprodurre sul codice
+  Rust il falso dirupo a un inciampo e il blocco dei piedi; (2) la guardia
+  del dirupo declassa invece di ignorare: un fotogramma preso mentre
+  l'assetto cambia in fretta non registra nulla e non scarta nulla, il
+  punto si rimisura a tronco fermo, e un dislivello si registra solo dopo
+  un tempo di assestamento (oggi lo stato del corpo arriva a 20 Hz, non
+  sincrono con il fotogramma di profondità: 3–4° di beccheggio non
+  riportato leggono 1,5× la distanza attesa sui raggi più radenti);
+  (3) le cose basse e morbide come terza categoria accanto a muro e
+  dislivello: sotto circa 3–3,5 cm tutto è pavimento per la riproiezione
+  (85 % dell'altezza del sensore), tra 3,5 e 5 cm la guardia vede e la
+  mappa non conserva, e sotto resta solo lo stallo — provare i piccoli
+  rialzi (15–30 mm) nelle righe basse da ferma; (4) riferire sulla issue.
+  Promesso lì.

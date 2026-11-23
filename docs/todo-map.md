@@ -4629,3 +4629,19 @@ The rest is deferred, unchanged as the plan:
   repo is Apache-2.0. ~~We consume it over IPC, we do not vendor it.~~
   Since ADR 0007 `maploc` is vendored as a workspace crate (the fork's
   `maploc-quacknav`, with `NOTICE` crediting Pollen's PR 127).
+- **Low things on the floor and a stumbling trunk** (issue #1, Yuda
+  Aminadav's port to DuckSpace, 2026-11-10; answered 2026-11-23 from the
+  code, nothing reproduced yet). To do, in order: (1) a twin house with a
+  22 mm slipper and a cable, to reproduce on the Rust code the false drop
+  on a stumble and the toe stall; (2) the cliff guard downgrades instead
+  of ignoring: a frame taken while the attitude changes fast books
+  nothing and discards nothing, the spot is measured again once the trunk
+  is still, and a drop is booked only after a settle time (today the body
+  state comes at 20 Hz, not synchronous with the depth frame: 3–4° of
+  unreported pitch read 1.5× the expected range on the shallowest beams);
+  (3) low and soft things as a third category beside wall and drop:
+  anything under about 3–3.5 cm is floor to the reprojection (85 % of the
+  sensor's height), 3.5–5 cm is seen by the guard and not kept by the map,
+  and below that the stall is the only sensor — try small positive steps
+  (15–30 mm) in the bottom rows while standing; (4) report on the issue.
+  Promised there.
