@@ -1611,6 +1611,70 @@ line, set v8's walk.
   casa_ingombra: 3 vs 9 falls, then 5 vs 3 with the twins swapped (8 vs 12 in
   48, every fall recovered and the goal reached); 118 vs 118 s, then 125 vs 112 s.
 
+### Finding itself with a filter over the map (2026-11-20/23)
+
+What changed: lost on a map it has, the duck keeps a belief over every free
+cell and 15 headings (±14° around the gyro's, which a carry does not break),
+moved by the odometry and weighed by every stand's view and every second of
+walking; the verdict needs 90 % of the belief within 15 cm of the peak, two
+stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
+(`maploc/src/gridfilter.rs`).
+
+- **Pollen's real recordings** (salone_jj s2 and s3 with their ground
+  truth). 72 kidnaps cut out of the two sessions: the map as it stands at
+  one time, the duck dropped into the recording at a later one, half of
+  them told to the mapper as a carry and half as a sit. Right = within
+  15 cm of the camera's truth. Our rows are replays with the map knobs
+  the real room needs and the twin does not, none of them a default
+  (`MAPLOC_CELL=0.025`, `MAPLOC_TOF_CEILING=0.40`,
+  `MAPLOC_TOF_FLOOR_SLOPE=0.03`, `MAPLOC_TRACK_MAX_AFTER=0.08`,
+  `MAPLOC_TRACK_MIN_GAIN=0.9`, `MIN_WINDOW_BEAMS=25`,
+  `MAPLOC_CARRY_YAW_DEG=8`): on the plain defaults the real room's map is
+  the limit (Known limits), and that is not remeasured here.
+
+  | | right | 15–17 cm | wrong | never |
+  |---|---|---|---|---|
+  | the searches before (`MAPLOC_GRID_FILTER=0`) | 2 | 0 | 3 (22, 91, 91 cm) | 67 |
+  | the default | 53 | 4 | 3 (22, 91, 91 cm) | 12 |
+  | the filter alone after a sit too (`MAPLOC_GRID_FILTER_ONLY=heading`) | 55 | 4 | 0 | 13 |
+  | Pollen's maploc 0.21.1 | 50 | 0 | 3 (35, 35, 61 cm) | 19 |
+
+  The three wrong ones are kidnaps told as a sit, answered by the search
+  that holds a sit near; the default keeps that search because a real sit
+  in place is confirmed by it in one window, where the filter would ask for
+  a walk. The heading window: ±8° 46 right, ±10° 52, ±14° 55, ±18° 55 (the
+  gyro's heading is 9–13° off late in s3). Both sets were looked at to
+  choose it, and they are cuts of two recordings: a claim on these 72, not
+  beyond.
+- **A/B on the twin**, one binary, 2 houses, 4 rounds, a side 48 carries,
+  48 falls and 48 carries from a fall; the filter arm ran
+  `MAPLOC_GRID_FILTER_ONLY=heading`, which after a carry or a fall is what
+  the default does:
+
+  | | the searches before | the filter |
+  |---|---|---|
+  | right / wrong / unnoticed | 104 / 4 (0.36–0.99 m) / 3 | 115 / 0 / 0 |
+  | after a carry: right, median and worst time | 44/48, 164 s, 468 s | 48/48, 86 s, 130 s |
+  | after a fall: right, never, lying fallen | 33/48, 5, 5 | 37/48, 8, 3 |
+  | carried from a fall: right, never, lying fallen | 27/48, 6, 14 | 30/48, 2, 16 |
+
+  Every verdict of the filter came within 15 stands (114 verdicts, median
+  7); past 20 the older searches rejoin it. An earlier A/B with the older
+  searches always beside it (window ±8°): 120 right of 144 and one wrong,
+  1.09 m after a fall, given by the near search.
+- **Cost** of one update in navd on the Mac that runs the twin: 16–18 ms
+  median, 87 ms at worst, about one a second while lost and none while
+  tracking. Not measured on the duck.
+- **Walking in a chosen direction while lost** was tried on the 72 cases'
+  own maps with simulated views (`scripts/reloc-lab/sim.py`): straight on,
+  at random, towards a fixed compass direction, or where the live
+  hypotheses predict the most different views. No difference: all decide
+  in about two legs of 45 cm, and a fixed direction is the worst once it
+  runs along a wall. What the real misses share is a duck standing where
+  the map does not reach yet (maps a minute old).
+- Bench (560) and 600-seed shields (12,600): identical (`rl_eval` does not
+  run the mapper). Tests: 286 pass.
+
 ## Known limits
 
 - **On Pollen's real recordings we do not find ourselves after a carry**
@@ -1622,6 +1686,10 @@ line, set v8's walk.
   than the odometry alone (Pollen 5.5 cm). The twin does not show it. Not
   yet understood: changing the head's timing (5–220 ms) moves s3 without a
   trend, and two sessions are too few to tune on.
+  Since 2026-11-23, with map knobs set for the real room (not defaults) and
+  the grid filter, 53 of 72 kidnaps cut out of the same two sessions are
+  found against Pollen's 50 (above); their 10 real carries are not
+  remeasured, and the plain defaults still draw that map.
 
 - **The sensor cannot see the floor nearer than 0.4–0.6 m** (2026-10-27):
   its nearest row lands 0.60 m out at −3°, 0.52 at −6°, 0.42 at the

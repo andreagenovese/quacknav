@@ -21,10 +21,40 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   [the knobs page](docs/knobs.md). Several search ideas tried on them
   stay in the code, off by default (`MAPLOC_ISLAND_WINDOWS`,
   `MAPLOC_SHADOW_ANY`, `MAPLOC_DOUBT_AS_SIT`, …): none found more carries.
+- **An offline bench for finding itself**, on Pollen's real recordings:
+  `MAPLOC_LAB` dumps the map as a kidnap finds it and every frame after,
+  and `scripts/reloc-lab` holds the prototypes tried on them (the filter,
+  two stops agreeing, late hypotheses, place signatures, height layers)
+  and walks simulated on the cases' own maps.
+- **findme_bench** keeps each trial's own stretch of navd's log
+  (`trials/navd-<kind>-<k>.log`).
 - **findme_bench**: `FINDME_K` repeats chosen trials; a duck robotd still
   calls fallen at a trial's end is `down`, not `never`.
 
 ### Changed
+
+- **Lost on its map, the duck finds itself with a filter over the whole
+  map.** The searches so far asked one view at a time where it fits and
+  gated the answer; through the sensor's wedge a view fits in several
+  places, and after a carry the duck walked 2–3 minutes before one answer
+  passed, or believed a wrong one. Now a belief over every free cell of
+  the map and a few headings around the gyro's is carried by the odometry
+  and weighed by every stand's view and, more weakly, by every second of
+  walking (`maploc/src/gridfilter.rs`); the duck is found when 90 % of the
+  belief sits within 15 cm of its peak and the last stands' view fits
+  there to 4 cm. After a carry or a fall the filter decides alone; after a
+  sit in place and on a resumed session the older searches stay beside it,
+  and they rejoin it past 20 stands without a verdict
+  (`MAPLOC_GRID_FILTER=0`, as before; `MAPLOC_GRID_FILTER_ONLY` and the
+  other knobs on [the knobs page](docs/knobs.md)).
+  Twin A/B against the searches before it, casa_arredata and
+  casa_ingombra, 48 carries, 48 falls and 48 carries from a fall a side:
+  right 104 → 115 of 144, wrong 4 (0.36–0.99 m) → 0, unnoticed 3 → 0;
+  after a carry 44 → 48 of 48 and the median time 164 → 86 s (worst 468 →
+  130 s). Pollen's real recordings, 72 kidnaps cut out of two sessions,
+  replayed with the map knobs the real room needs (not defaults): right
+  2 → 53, where Pollen's own maploc 0.21.1 finds 50
+  ([results](docs/results.md)). Bench and 600-seed shields identical.
 
 - **Lost, the duck believes a place only once spots apart agree on it.**
   After a carry or a fall the search believed a place once a few scans

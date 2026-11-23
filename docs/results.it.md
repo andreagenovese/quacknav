@@ -1726,6 +1726,74 @@ ogni daemon dalla 0.16.2 alla linea 0.17, la camminata del set v8.
   scambiati (8 contro 12 su 48, ogni caduta recuperata e la meta raggiunta); 118
   contro 118 s, poi 125 contro 112 s.
 
+### Ritrovarsi con un filtro su tutta la mappa (2026-11-20/23)
+
+Cosa è cambiato: persa su una mappa che ha, la papera tiene una credenza su
+ogni cella libera e su 15 direzioni (±14° attorno a quella del giroscopio,
+che un trasporto non rompe), spostata dall'odometria e pesata da ogni vista
+da ferma e da ogni secondo di cammino; il verdetto chiede il 90 % della
+credenza entro 15 cm dal picco, due soste a 15 cm l'una dall'altra, e la
+vista unita delle ultime soste che combacia lì entro 4 cm
+(`maploc/src/gridfilter.rs`).
+
+- **Registrazioni reali di Pollen** (salone_jj s2 e s3 con la loro verità
+  a terra). 72 sequestri tagliati dalle due sessioni: la mappa com'è a un
+  certo istante, la papera rimessa nella registrazione a uno successivo,
+  metà dichiarati al mapper come trasporto e metà come seduta. Giusta =
+  entro 15 cm dalla verità della telecamera. Le nostre righe sono ripassi
+  con le manopole di mappa che servono alla stanza vera e non al gemello,
+  nessuna di default (`MAPLOC_CELL=0.025`, `MAPLOC_TOF_CEILING=0.40`,
+  `MAPLOC_TOF_FLOOR_SLOPE=0.03`, `MAPLOC_TRACK_MAX_AFTER=0.08`,
+  `MAPLOC_TRACK_MIN_GAIN=0.9`, `MIN_WINDOW_BEAMS=25`,
+  `MAPLOC_CARRY_YAW_DEG=8`): con i soli default il limite è la mappa della
+  stanza vera (Limiti noti), e qui non è rimisurato.
+
+  | | giuste | 15–17 cm | sbagliate | mai |
+  |---|---|---|---|---|
+  | le ricerche di prima (`MAPLOC_GRID_FILTER=0`) | 2 | 0 | 3 (22, 91, 91 cm) | 67 |
+  | il default | 53 | 4 | 3 (22, 91, 91 cm) | 12 |
+  | il filtro da solo anche dopo una seduta (`MAPLOC_GRID_FILTER_ONLY=heading`) | 55 | 4 | 0 | 13 |
+  | il maploc 0.21.1 di Pollen | 50 | 0 | 3 (35, 35, 61 cm) | 19 |
+
+  Le tre sbagliate sono sequestri dichiarati come seduta, a cui risponde
+  la ricerca che dopo una seduta resta vicina; il default tiene quella
+  ricerca perché una vera seduta sul posto la conferma in una finestra,
+  dove il filtro chiederebbe una camminata. La finestra di direzione: ±8°
+  46 giuste, ±10° 52, ±14° 55, ±18° 55 (la direzione del giroscopio sbaglia
+  di 9–13° verso la fine di s3). Per sceglierla si sono guardati entrambi
+  i gruppi di casi, e sono tagli di due sole registrazioni: vale per
+  questi 72, non oltre.
+- **A/B sul gemello**, un solo binario, 2 case, 4 tornate, per lato 48
+  trasporti, 48 cadute e 48 trasporti da caduta; il braccio col filtro
+  girava con `MAPLOC_GRID_FILTER_ONLY=heading`, che dopo un trasporto o
+  una caduta è quello che fa il default:
+
+  | | le ricerche di prima | il filtro |
+  |---|---|---|
+  | giuste / sbagliate / non accorta | 104 / 4 (0,36–0,99 m) / 3 | 115 / 0 / 0 |
+  | dopo un trasporto: giuste, tempo mediano e peggiore | 44/48, 164 s, 468 s | 48/48, 86 s, 130 s |
+  | dopo una caduta: giuste, mai, rimasta a terra | 33/48, 5, 5 | 37/48, 8, 3 |
+  | trasportata da caduta: giuste, mai, rimasta a terra | 27/48, 6, 14 | 30/48, 2, 16 |
+
+  Ogni verdetto del filtro è arrivato entro 15 soste (114 verdetti,
+  mediana 7); dopo 20 le ricerche di prima lo raggiungono di nuovo. Un A/B
+  precedente con le ricerche di prima sempre al suo fianco (finestra ±8°):
+  120 giuste su 144 e una sbagliata, 1,09 m dopo una caduta, data dalla
+  ricerca vicina.
+- **Costo** di un aggiornamento in navd sul Mac che fa girare il gemello:
+  16–18 ms mediani, 87 ms al peggio, circa uno al secondo mentre è persa e
+  nessuno mentre segue la posizione. Non misurato sulla papera.
+- **Camminare in una direzione scelta mentre è persa** è stato provato
+  sulle mappe dei 72 casi con viste simulate (`scripts/reloc-lab/sim.py`):
+  sempre dritto, a caso, verso una direzione fissa di bussola, o dove le
+  ipotesi ancora vive prevedono le viste più diverse. Nessuna differenza:
+  tutte decidono in circa due tratti da 45 cm, e la direzione fissa è la
+  peggiore appena costeggia un muro. Quello che i mancati reali hanno in
+  comune è una papera ferma dove la mappa non arriva ancora (mappe di un
+  minuto).
+- Benchmark (560) e scudi a 600 semi (12.600): identici (`rl_eval` non fa
+  girare il mapper). Test: 286 passano.
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen non ci ritroviamo dopo un
@@ -1738,6 +1806,11 @@ ogni daemon dalla 0.16.2 alla linea 0.17, la camminata del set v8.
   gemello non lo mostra. Non ancora capito: cambiare i tempi della testa
   (5–220 ms) sposta s3 senza una tendenza, e due sessioni sono troppo poche
   per regolare.
+  Dal 2026-11-23, con le manopole di mappa regolate per la stanza vera (non
+  di default) e il filtro a griglia, si ritrovano 53 di 72 sequestri
+  tagliati dalle stesse due sessioni contro i 50 di Pollen (sopra); i loro
+  10 trasporti reali non sono rimisurati, e i soli default disegnano ancora
+  quella mappa.
 
 - **Il sensore non vede il pavimento più vicino di 0,4–0,6 m**
   (2026-10-27): la sua riga più bassa cade a 0,60 m a −3°, 0,52 a −6°,

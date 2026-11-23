@@ -24,10 +24,43 @@ carta, mai su una papera fisica; i dettagli sono in
   Alcune idee di ricerca provate lì restano nel codice, spente di default
   (`MAPLOC_ISLAND_WINDOWS`, `MAPLOC_SHADOW_ANY`, `MAPLOC_DOUBT_AS_SIT`, …):
   nessuna ha ritrovato più trasporti.
+- **Un banco offline per il ritrovarsi**, sulle registrazioni reali di
+  Pollen: `MAPLOC_LAB` salva la mappa come la trova un sequestro e ogni
+  fotogramma successivo, e `scripts/reloc-lab` contiene i prototipi
+  provati lì (il filtro, due soste d'accordo, ipotesi tardive, firme dei
+  posti, strati in altezza) e camminate simulate sulle mappe dei casi.
+- **findme_bench** conserva il tratto di log di navd di ogni prova
+  (`trials/navd-<tipo>-<k>.log`).
 - **findme_bench**: `FINDME_K` ripete prove scelte; una papera che robotd
   dice ancora caduta alla fine di una prova è `down`, non `never`.
 
 ### Modificato
+
+- **Persa sulla sua mappa, la papera si ritrova con un filtro su tutta la
+  mappa.** Le ricerche di prima chiedevano a una vista alla volta dove
+  combacia e ne filtravano la risposta; attraverso il cuneo del sensore
+  una vista combacia in più posti, e dopo un trasporto la papera camminava
+  2–3 minuti prima che una risposta passasse, o ne credeva una sbagliata.
+  Ora una credenza su ogni cella libera della mappa e su alcune direzioni
+  attorno a quella del giroscopio è portata dall'odometria e pesata da
+  ogni vista da ferma e, più debolmente, da ogni secondo di cammino
+  (`maploc/src/gridfilter.rs`); la papera è ritrovata quando il 90 % della
+  credenza sta entro 15 cm dal suo picco e la vista delle ultime soste
+  combacia lì entro 4 cm. Dopo un trasporto o una caduta decide solo il
+  filtro; dopo una seduta sul posto e a una sessione ripresa le ricerche
+  di prima restano al suo fianco, e lo raggiungono di nuovo dopo 20 soste
+  senza verdetto (`MAPLOC_GRID_FILTER=0`, come prima;
+  `MAPLOC_GRID_FILTER_ONLY` e le altre manopole nella
+  [pagina delle manopole](docs/knobs.it.md)).
+  A/B sul gemello contro le ricerche di prima, casa_arredata e
+  casa_ingombra, 48 trasporti, 48 cadute e 48 trasporti da caduta per
+  lato: giuste 104 → 115 su 144, sbagliate 4 (0,36–0,99 m) → 0, non
+  accorta 3 → 0; dopo un trasporto 44 → 48 su 48 e il tempo mediano 164 →
+  86 s (il peggiore 468 → 130 s). Registrazioni reali di Pollen, 72
+  sequestri tagliati da due sessioni, ripassati con le manopole di mappa
+  che servono alla stanza vera (non di default): giuste 2 → 53, dove il
+  maploc 0.21.1 di Pollen ne trova 50 ([risultati](docs/results.it.md)). Benchmark e
+  scudi a 600 semi identici.
 
 - **Persa, la papera crede a un posto solo quando punti distanti sono
   d'accordo.** Dopo un trasporto o una caduta la ricerca credeva a un

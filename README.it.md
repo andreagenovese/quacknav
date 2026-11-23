@@ -219,7 +219,11 @@ breve:
   `go_to` non viene più rifiutato. Un posto è creduto solo quando punti
   distanti sono d'accordo, e una papera caduta sollevata a mano conta come
   trasportata (2026-11-18, A/B sul gemello su 36 prove per parte: pose
-  sbagliate 2 → 0).
+  sbagliate 2 → 0). Dal 2026-11-23 la risposta dopo un trasporto o una
+  caduta viene da un filtro su tutta la mappa, alimentato da ogni sosta e
+  da ogni secondo di cammino (A/B sul gemello, 144 prove per parte: giuste
+  104 → 115, sbagliate 4 → 0, ritrovata dopo un trasporto in 86 s contro
+  164; [risultati](docs/results.it.md)).
 - **Cose per terra**: un cubetto di 7 cm accanto a una gamba cieca
   viene visto e aggirato; sotto i ~9 cm la soglia del pavimento del
   sensore lo perde mentre cammina.
