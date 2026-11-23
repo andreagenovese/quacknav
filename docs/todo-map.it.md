@@ -4987,3 +4987,16 @@ usa ([control-contract.it.md](control-contract.it.md); studio, "Decisione
   mappa non conserva, e sotto resta solo lo stallo — provare i piccoli
   rialzi (15–30 mm) nelle righe basse da ferma; (4) riferire sulla issue.
   Promesso lì.
+- **N6 — i limiti del padrone** ([roadmap](roadmap.it.md), richiesto di
+  nuovo il 2026-11-23; nessuno dei tre è ancora nel codice):
+  - [ ] zone vietate: disegnate sulla mappa, uno strato di costo che il
+        pianificatore e l'esploratore rispettano entrambi, salvato con la
+        mappa (la voce del 2026-10-01 del §5, studio §7 fase 4);
+  - [ ] un'esplorazione limitata a un rettangolo: "esplora 2×3" dà i lati
+        in metri, frontiere e viaggi restano dentro, intorno a dove la
+        papera è partita (dell'utente, 2026-10-27);
+  - [ ] uno spot di ricarica come luogo nominato, a cui la papera si può
+        mandare come a ogni altro e a cui, più avanti, torna da sola prima
+        di doverlo fare.
+  Fatto quando sul gemello la papera non entra mai in una zona vietata nei
+  giri soliti e chiude le sessioni allo spot di ricarica.

@@ -4645,3 +4645,15 @@ The rest is deferred, unchanged as the plan:
   and below that the stall is the only sensor — try small positive steps
   (15–30 mm) in the bottom rows while standing; (4) report on the issue.
   Promised there.
+- **N6 — limits set by the owner** ([roadmap](roadmap.md), asked again
+  2026-11-23; none of the three is in the code yet):
+  - [ ] no-go zones: drawn on the map, a cost layer the planner and the
+        explorer both obey, saved with the map (the 2026-10-01 item of §5,
+        study §7 phase 4);
+  - [ ] an exploration bounded to a rectangle: "explore 2×3" names the
+        sides in metres, frontiers and journeys stay inside it round where
+        the duck started (the user's, 2026-10-27);
+  - [ ] a charging spot as a named place, one the duck can be sent to like
+        any other and, later, returns to on its own before it must.
+  Done when the duck never enters a no-go zone on the twin over the usual
+  tours and ends its sessions at the charging spot.
