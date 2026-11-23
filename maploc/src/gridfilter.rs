@@ -18,9 +18,12 @@
 //! within a step of its peak, and the last stand's view fitting there in
 //! absolute terms.
 //!
-//! Measured offline on Pollen's ground-truth sessions (2026-11-20, 72
-//! kidnaps cut out of two recordings): 46 right, 2 wrong at 16 cm, 24
-//! never answered; the two-stops rule on the same views 28, 4, 40.
+//! Measured on Pollen's ground-truth sessions (2026-11-21, 72 kidnaps cut
+//! out of two recordings), the filter alone with a window of ±14°: 55 within
+//! 15 cm, 4 between 15 and 17 cm, 13 never answered (±8°: 46, 2, 24; the
+//! gyro's hint is 9 to 13° off late in one recording). On the twin (144
+//! carries, falls and falls with a carry): 115 right and none wrong, against
+//! 104 and 4 for the searches it replaces.
 
 use crate::grid::OccupancyGrid;
 use crate::pose_graph::{between, wrap_pi};
@@ -58,7 +61,7 @@ pub struct GridFilterConfig {
 impl Default for GridFilterConfig {
     fn default() -> Self {
         Self {
-            yaw_steps: 4,
+            yaw_steps: 7,
             yaw_step_rad: 2.0_f32.to_radians(),
             scale_m: 0.01,
             walk_scale: 3.0,

@@ -338,6 +338,9 @@ const PUSH_RAD: f32 = 0.15;
 
 #[derive(Debug, Clone)]
 pub struct MapperConfig {
+    /// The grid filter while lost on a map (see `gridfilter`); the
+    /// environment's `MAPLOC_GRID_FILTER=0` turns it off too.
+    pub grid_filter: bool,
     /// `false` = stop-and-scan (windows, votes, gates); `true` = ink every
     /// frame directly (more coverage, blurrier walls, no watchdog).
     pub continuous: bool,
@@ -507,6 +510,7 @@ impl Default for SettleConfig {
 impl Default for MapperConfig {
     fn default() -> Self {
         Self {
+            grid_filter: true,
             continuous: false,
             continuous_correct_s: 0.0,
             accumulator: AccumulatorConfig::default(),
@@ -785,7 +789,7 @@ pub struct Mapper {
     /// The stop being looked at while lost, the last stops' views, and the
     /// places their searches proposed (`MAPLOC_STOP_VIEWS`, see `StopView`).
     stop: Option<StopBuilder>,
-    /// The grid filter (`MAPLOC_GRID_FILTER=1`, see `gridfilter`): the belief
+    /// The grid filter (see `gridfilter`, `MAPLOC_GRID_FILTER=0` turns it off): the belief
     /// while lost, the walking second being gathered for it, and when a hand
     /// took the duck (a hold of a second or more restarts the belief).
     gf: Option<crate::gridfilter::GridFilter>,
@@ -804,6 +808,10 @@ pub struct Mapper {
     /// the gyro's heading still holds in the map's frame, though `booting`
     /// is set as at a boot (see `search_cfg`).
     carried_heading: bool,
+    /// The gyro's heading means something in the map's frame: this mapper
+    /// has tracked on the map since it started. Not so on a resumed session
+    /// until a pose is confirmed — the duck may have been turned while off.
+    heading_live: bool,
     /// Windows spent hard-lost (the watchdog's verdict, not a sit/fall).
     lost_windows: u32,
     /// Lost windows in a row that refuted the carried pose (see
@@ -1225,6 +1233,10 @@ impl Mapper {
     /// configuration says of the live map — frozen in localize, where it
     /// inked nothing and never asked (not once in the twin's localize boots
     /// of 2026-10-01) — and never rests.
+    fn grid_filter(&self) -> bool {
+        self.cfg.grid_filter && grid_filter_env()
+    }
+
     fn search_afresh(&mut self) {
         self.held_while_down = false;
         let mut shadow_cfg = self.cfg.clone();
@@ -1355,6 +1367,7 @@ impl Mapper {
             resumed_from_session: false,
             booting: false,
             carried_heading: false,
+            heading_live: true,
             lost_windows: 0,
             refuted_windows: 0,
             held: false,
@@ -1385,6 +1398,7 @@ impl Mapper {
         // confirms in one. (A fresh mapper has nothing to confirm against
         // and starts trusting, as it must.)
         if mapper.slam.n_submaps() > 0 {
+            mapper.heading_live = false;
             mapper.arm_suspicion();
         }
         mapper
@@ -1455,7 +1469,7 @@ impl Mapper {
         // A carry breaks odometry's chain: the island starts after it.
         if held != self.held {
             self.island.clear();
-            if !grid_filter() {
+            if !self.grid_filter() {
                 self.clear_stops();
             } else if held {
                 // The filter's belief survives the detector's blips: only a
@@ -1926,14 +1940,14 @@ impl Mapper {
         {
             shadow.fresh.frame(t_s, scan.clone());
         }
-        if self.lost && (stop_views() || grid_filter()) {
+        if self.lost && (stop_views() || self.grid_filter()) {
             let here = self.slam.tracked();
             if self.was_still {
                 if let Some(b) = self.walk.take() {
                     self.filter_walk(b);
                 }
                 self.stop.get_or_insert_with(|| StopBuilder::new(here)).add(here, &scan);
-            } else if grid_filter() {
+            } else if self.grid_filter() {
                 // What the duck sees while it walks, a second at a time.
                 let b = self.walk.get_or_insert_with(|| StopBuilder::new(here));
                 b.add(here, &scan);
@@ -2006,7 +2020,7 @@ impl Mapper {
         while self.stops.len() > stop_composite().max(1) {
             self.stops.pop_front();
         }
-        if grid_filter() {
+        if self.grid_filter() {
             self.filter_stop(at, &single, &pts, t_s, notes);
             return;
         }
@@ -2066,10 +2080,9 @@ impl Mapper {
     /// The filter on the map as it stands, built at the first view while lost.
     fn filter_ready(&mut self, grid: &mut OccupancyGrid) -> bool {
         // The heading: the pose's own, carried by the gyro since the mapper
-        // last tracked — across a carry, a sit or a fall alike. Not at a boot
-        // on a saved map, where nothing carried it (a carry searches as a
-        // boot does, but says its heading holds: `carried_heading`).
-        if (self.booting && !self.carried_heading) || !self.mapped() || self.pending_reloc.is_some() {
+        // last tracked — across a carry, a sit or a fall alike. Not on a
+        // saved map nothing was tracked on yet, where nothing carried it.
+        if !self.heading_live || !self.mapped() || self.pending_reloc.is_some() {
             return false;
         }
         if self.gf.as_ref().is_none_or(|f| !f.fits(grid)) {
@@ -2108,7 +2121,7 @@ impl Mapper {
         }
     }
 
-    /// A finished stand for the filter (`MAPLOC_GRID_FILTER=1`): the stand's
+    /// A finished stand for the filter: the stand's
     /// own view updates the belief; if the belief has gathered and the view
     /// joined to the last stands' fits at its peak, the duck is there.
     fn filter_stop(&mut self, at: Pose2, single: &[(f32, f32)], composite: &[(f32, f32)], t_s: f32, notes: &mut Vec<Note>) {
@@ -2131,7 +2144,13 @@ impl Mapper {
         if !seen || composite.len() < STOP_MIN_POINTS {
             return;
         }
-        let Some((place, peak, resid)) = f.verdict(at, composite) else { return };
+        let Some((place, peak, resid)) = f.verdict(at, composite) else {
+            if dbg {
+                let p = f.peak(at.2);
+                eprintln!("    filter t {t_s:.1}: no verdict, the joined view fits {:?} at the peak", f.fit(composite, p.pose, at.2).map(|r| r.0));
+            }
+            return;
+        };
         if dbg {
             eprintln!("    filter t {t_s:.1}: verdict ({:.2},{:.2},{:.0}°) mass {:.2} fit {resid:.3}", place.0, place.1, place.2.to_degrees(), peak.mass);
         }
@@ -2144,8 +2163,10 @@ impl Mapper {
     }
 
     fn run_probes(&mut self, t_s: f32) {
+        /// When to ask, its name, the scan, and whether it was asked.
+        type Probe = (f32, String, Scan, bool);
         thread_local! {
-            static PROBES: std::cell::RefCell<Option<Vec<(f32, String, Scan, bool)>>> = const { std::cell::RefCell::new(None) };
+            static PROBES: std::cell::RefCell<Option<Vec<Probe>>> = const { std::cell::RefCell::new(None) };
         }
         PROBES.with(|p| {
             let mut p = p.borrow_mut();
@@ -2216,16 +2237,24 @@ impl Mapper {
                 return;
             }
             // The offline bench (`MAPLOC_LAB_FROM`): lost stays lost. And
-            // `MAPLOC_GRID_FILTER_ONLY=1`: only the filter may find the duck.
-            // `=carry`: only after a carry (the pose distrusted, the heading
-            // kept); after a sit or a fall the near searches go on beside it.
-            // `=heading`: whenever the filter itself can run, that is unless
-            // this is a boot nothing carried a heading across.
-            let only = std::env::var("MAPLOC_GRID_FILTER_ONLY").ok();
-            let no_heading = self.booting && !self.carried_heading;
-            if lab_from().is_some_and(|f| t_s >= f)
-                || (grid_filter() && only.as_deref().is_some_and(|v| v == "1" || (v == "carry" && self.carried_heading) || (v == "heading" && !no_heading)))
-            {
+            // where the filter runs the older searches stand aside (see
+            // `grid_filter_only`): every wrong place measured with both on
+            // came from them, on the real sessions and on the twin.
+            let only = grid_filter_only();
+            let filter_alone = self.grid_filter()
+                && match only.as_str() {
+                    "1" => true,
+                    "carry" => self.carried_heading,
+                    "heading" => self.heading_live,
+                    "auto" => self.heading_live && (self.carried_heading || self.after_fall),
+                    _ => false,
+                }
+                // Not for ever: every verdict measured came within 15 stands
+                // (twin, 114 of them). Past that the heading it trusts may be
+                // wrong (a turn the gyro missed), and the older searches,
+                // which need none, come back beside it.
+                && self.gf.as_ref().is_none_or(|f| f.stands() < FILTER_ALONE_STANDS);
+            if lab_from().is_some_and(|f| t_s >= f) || filter_alone {
                 return;
             }
             let Some(mut grid) = self.slam.render() else {
@@ -3387,6 +3416,7 @@ impl Mapper {
         }
         self.booting = false;
         self.carried_heading = false;
+        self.heading_live = true;
     }
 
     /// Does the valley test refuse `pose` on this window? A refusal is
@@ -4301,6 +4331,7 @@ mod tests {
     #[test]
     fn a_carry_at_rest_is_untrusted_until_a_job_finds_it() {
         let (mut mapper, mut t, mut notes) = mapped_room();
+        older_searches(&mut mapper);
         let here = |_: f32| (0.0, 0.0, 0.0);
         assert!(stand_until(&mut mapper, &mut t, 75.0, here, here, &mut notes, |m, _| m.resting()));
         stand_until(&mut mapper, &mut t, 25.0, here, here, &mut notes, |_, _| false);
@@ -4490,6 +4521,7 @@ mod tests {
     #[test]
     fn a_fall_makes_the_pose_suspect_and_recovers() {
         let mut mapper = Mapper::new(MapperConfig::default(), Slam::new(SlamConfig::default()));
+        older_searches(&mut mapper);
         let mut notes = Vec::new();
         let mut t = drive(&mut mapper, 0.0, (0.0, 0.0, 0.0), 8.0, &mut notes);
         for _ in 0..50 {
@@ -4518,6 +4550,7 @@ mod tests {
     #[test]
     fn a_fall_believes_a_search_near_where_it_fell() {
         let (mut mapper, mut notes, t) = fallen_in_lumpy_room();
+        older_searches(&mut mapper);
         let here = (-0.45, 0.65, 2.0);
         stand_after_fall(&mut mapper, t, here, (-0.9, 0.4, 2.0), 84.0, &mut notes);
         let pose = notes.iter().find_map(|n| match n {
@@ -4548,6 +4581,7 @@ mod tests {
     #[test]
     fn a_sit_after_a_fall_searches_everywhere_again() {
         let (mut mapper, mut notes, mut t) = fallen_in_lumpy_room();
+        older_searches(&mut mapper);
         let odom = (-0.9, 0.4, 2.0);
         for _ in 0..50 {
             mapper.observe(t, MapperSample { odom, moving: false, sitting: true, fallen: false }, &mut notes);
@@ -4579,6 +4613,39 @@ mod tests {
     /// Mapped from three stands in the room `scan` sees, frozen, standing
     /// at the last: the navigation's boot, before anything happens to the
     /// duck.
+    /// The searches from before the grid filter, which still find the duck
+    /// at a cold boot and when the filter's heading is wrong: these tests
+    /// carry and drop the duck with a turn the odometry never saw, which the
+    /// filter (it trusts the gyro's heading) refuses to answer.
+    fn older_searches(mapper: &mut Mapper) {
+        mapper.cfg.grid_filter = false;
+    }
+
+    /// A carry the gyro followed, as a real one: the odometry keeps its
+    /// place and turns with the body. The grid filter alone finds the duck
+    /// as it walks, and the older searches are not asked.
+    #[test]
+    fn a_carried_duck_whose_heading_held_finds_itself_by_the_filter() {
+        let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
+        let before = (-0.9, 0.4, 2.0);
+        for _ in 0..150 {
+            mapper.set_held(true, false, t, &mut notes);
+            mapper.observe(t, MapperSample { odom: before, moving: false, sitting: false, fallen: false }, &mut notes);
+            t += 0.02;
+        }
+        mapper.set_held(false, false, t, &mut notes);
+        assert!(!mapper.tracking());
+        mapper.set_engaged(true);
+        notes.clear();
+        let odom = (before.0, before.1, CARRIED_TO.2);
+        let found = carried_then_walks(furnished_room_scan, &mut mapper, t, CARRIED_TO, odom, &CARRIED_LEGS, 10.0, &mut notes);
+        assert!(found.is_some() && mapper.tracking(), "walking, the filter must find the carried duck");
+        assert!(mapper.gf.is_none(), "the filter is dropped once the duck is found");
+        let end = CARRIED_LEGS[CARRIED_LEGS.len() - 1];
+        let at = mapper.slam().tracked();
+        assert!((at.0 - end.0).hypot(at.1 - end.1) < 0.15, "tracked at {at:?}, truth {end:?}");
+    }
+
     fn localized_in(scan: fn(Pose2) -> Scan) -> (Mapper, Vec<Note>, f32) {
         let mut mapper = Mapper::new(MapperConfig::default(), Slam::new(SlamConfig::default()));
         let mut notes = Vec::new();
@@ -4679,6 +4746,7 @@ mod tests {
     #[test]
     fn a_carried_duck_finds_itself_walking() {
         let (mut mapper, mut notes, t) = localized_in(furnished_room_scan);
+        older_searches(&mut mapper);
         // A job is out (the explorer's search walks it).
         mapper.set_engaged(true);
         // Triangulation counts a place's agreements from spots apart, and
@@ -4698,6 +4766,7 @@ mod tests {
     #[test]
     fn a_picked_up_duck_finds_itself_walking() {
         let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
+        older_searches(&mut mapper);
         let odom = (-0.9, 0.4, 2.0);
         for _ in 0..150 {
             mapper.set_held(true, false, t, &mut notes);
@@ -4740,6 +4809,7 @@ mod tests {
     #[test]
     fn a_duck_carried_after_a_fall_finds_itself_walking() {
         let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
+        older_searches(&mut mapper);
         for _ in 0..50 {
             mapper.observe(t, MapperSample { odom: (-0.9, 0.4, 2.0), moving: false, sitting: false, fallen: true }, &mut notes);
             t += 0.02;
@@ -4762,6 +4832,7 @@ mod tests {
     #[test]
     fn a_pick_up_while_down_from_a_fall_does_not_drop_the_pose() {
         let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
+        older_searches(&mut mapper);
         let here = (-0.9, 0.4, 2.0);
         for _ in 0..50 {
             mapper.observe(t, MapperSample { odom: here, moving: false, sitting: false, fallen: true }, &mut notes);
@@ -4788,6 +4859,7 @@ mod tests {
     #[test]
     fn a_duck_picked_up_while_down_finds_itself_walking() {
         let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
+        older_searches(&mut mapper);
         let odom = (-0.9, 0.4, 2.0);
         for _ in 0..50 {
             mapper.observe(t, MapperSample { odom, moving: false, sitting: false, fallen: true }, &mut notes);
@@ -5255,14 +5327,24 @@ pub fn lab_from() -> Option<f32> {
     std::env::var("MAPLOC_LAB_FROM").ok().and_then(|v| v.parse().ok())
 }
 
-/// `MAPLOC_GRID_FILTER=1`: while lost on a map, a Bayes filter on the map's
-/// cells gathers every stand's view and every walking second (see
-/// `gridfilter`). `_S`, `_WALK`, `_MASS`, `_FIT` override its scale, the
-/// walking seconds' weight (0: none), the belief asked around the peak and
-/// the fit asked of the stand's view; `_ONLY=1` leaves the other searches
-/// out, `_ONLY=carry` after a carry only; `_DEBUG` prints every stand.
-fn grid_filter() -> bool {
-    std::env::var("MAPLOC_GRID_FILTER").is_ok_and(|v| v == "1")
+/// While lost on a map, a Bayes filter on the map's cells gathers every
+/// stand's view and every walking second (see `gridfilter`). On unless
+/// `MAPLOC_GRID_FILTER=0`. `_S`, `_WALK`, `_MASS`, `_FIT`, `_YAW_DEG`
+/// override its scale, the walking seconds' weight (0: none), the belief
+/// asked around the peak, the fit asked of the stand's view and the heading
+/// window each side of the gyro's hint; `_DEBUG` prints every stand.
+fn grid_filter_env() -> bool {
+    std::env::var("MAPLOC_GRID_FILTER").map_or(true, |v| v != "0")
+}
+/// Which searches may find a lost duck beside the filter
+/// (`MAPLOC_GRID_FILTER_ONLY`). `auto`, the default: the filter alone after
+/// a carry or a fall, where the older searches gave every wrong place
+/// measured; beside it after a sit in place, which they confirm in one
+/// window, and on a resumed session, where no heading was carried.
+/// `heading`: the filter alone wherever a heading was carried, a sit too.
+/// `carry`: alone after a carry only. `1`: alone, always. `0`: never alone.
+fn grid_filter_only() -> String {
+    std::env::var("MAPLOC_GRID_FILTER_ONLY").unwrap_or_else(|_| "auto".into())
 }
 /// Frames in a walking second, the frames of it a cell needs, the points it
 /// must leave; the points a stand's own view needs to count.
@@ -5270,6 +5352,8 @@ const WALK_FRAMES: u32 = 16;
 const WALK_MIN_HITS: u16 = 2;
 const WALK_MIN_POINTS: usize = 8;
 const FILTER_MIN_POINTS: usize = 8;
+/// Stands the filter may take alone before the older searches rejoin it.
+const FILTER_ALONE_STANDS: u32 = 20;
 
 /// `MAPLOC_STOP_VIEWS=1`: see `Mapper::stop_search`.
 fn stop_views() -> bool {
