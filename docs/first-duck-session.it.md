@@ -31,6 +31,19 @@ può cadere e rompersi.
       verso un piano più basso a portata di cinque minuti di cammino; anche
       il bordo di un divano o di un tavolo da cui potrebbe scendere è un
       dislivello. Chiudere le porte verso tutto il resto.
+- [ ] **La guardia del dirupo guarda in avanti, e solo in avanti.** Ferma
+      un `robot.move` in avanti e le camminate della papera prima di un
+      dislivello che il sensore di profondità vede. **Non** copre una mossa
+      all'indietro (`"cliff_guard": "not covered: backing up"`), un passo
+      di lato, né una rotazione sul posto (`"not judged"`: la rotazione non
+      avanza, ma può portare i piedi oltre un bordo accanto a cui la papera
+      sta, e sulla linea 0.16 una rotazione cammina un arco). robotd non ha
+      una guardia sua. I lavori di quack-nav arretrano solo su pavimento
+      che la mappa conosce e guardano in basso prima del primo passo dopo
+      una rotazione; un `robot.move` scritto a mano, o mandato da un
+      agente, non fa né l'una né l'altra cosa. Mai arretrare, fare un passo
+      di lato o ruotare entro un metro da un bordo: prima porta la papera
+      lontano.
 - [ ] **Una barriera morbida** su ogni apertura della stanza (cuscini, un
       tappeto piegato, cartone di taglio): una papera in fuga incontra
       qualcosa di morbido.
