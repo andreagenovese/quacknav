@@ -24,6 +24,9 @@ error, the go_to's end. `FINDME="carry,fall,fallcarry"` picks the kinds
 the goals' indices to try in order (repeats allowed: "0,1,0,1"),
 `FINDME_SHOVE` the push (JSON: vx, vy m/s, wx, wy rad/s). A duck still
 lost at a trial's end is booted home again for the next.
+`FINDME_GIVE_UP=1`: a trial ends when the go_to's job fails (nothing
+searches after that), and `gave_up_s` says when: for a duck carried where
+the map has nothing (`MAPLOC_DEBUG_ERASE`), which should say so soon.
 """
 import json, math, os, re, shutil, socket, subprocess, sys, time
 
@@ -40,6 +43,7 @@ RIGHT_M, RIGHT_RAD = 0.30, math.radians(20)
 HOME_KEYS = ("the map frozen, navigating", "the map is frozen; navigating", "the pose is confirmed on the saved map")
 SHOVE = json.loads(os.environ.get("FINDME_SHOVE", '{"vy": 1.2, "wx": 8.0}'))
 CARRY = os.environ.get("FINDME_CARRY", "hand")
+GIVE_UP = os.environ.get("FINDME_GIVE_UP") == "1"
 DOWN_Z = 0.08
 goals = list(truth["goals"].values())
 
@@ -186,7 +190,11 @@ def trial(sim, k, kind, spot, nxt):
     asked = call("robot.go_to", {"x": nxt[0], "y": nxt[1], "max_s": limit_s})
     say(f"  go_to answered: {json.dumps(asked)[:300]}")
     verdict, found_s, err, yaw_err, end = "never", None, float("nan"), float("nan"), None
+    gave_up_s = None
     while time.time() - t0 < limit_s + 30:
+        if GIVE_UP and (call("robot.map_status").get("explore") or {}).get("state") == "failed":
+            gave_up_s = time.time() - t0
+            break
         lost = lost_at(t0 + 1)
         if lost is not None:
             again = rows_since(lost)
@@ -220,8 +228,11 @@ def trial(sim, k, kind, spot, nxt):
     r = {"k": k, "kind": kind, "spot": [round(sx, 2), round(sy, 2)], "verdict": verdict,
          "found_s": None if found_s is None else round(found_s), "err_m": round(err, 3),
          "yaw_err_deg": round(math.degrees(yaw_err), 1), "fell": fell, "go_to": end}
+    if gave_up_s is not None:
+        r["gave_up_s"] = round(gave_up_s)
     say(f"{name} {kind} {k} at ({sx:+.2f},{sy:+.2f}): {verdict}"
         + (f" in {found_s:.0f} s, error {err:.2f} m {math.degrees(yaw_err):.0f}°" if found_s is not None else "")
+        + (f"; gave up after {gave_up_s:.0f} s" if gave_up_s is not None else "")
         + f"; fell {fell}; go_to {end}")
     return r
 
