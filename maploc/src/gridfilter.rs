@@ -120,6 +120,9 @@ pub struct GridFilter {
     prev: Option<Pose2>,
     stands: u32,
     first: Option<Pose2>,
+    /// How far the heading has turned from stand to stand, summed (rad).
+    turned: f32,
+    last_stand: Option<Pose2>,
     /// The last stands that gave no verdict: where odometry had the duck
     /// and the joined view it had there (see `GridFilterConfig::back_stands`).
     past: std::collections::VecDeque<(Pose2, Vec<(f32, f32)>)>,
@@ -168,7 +171,7 @@ impl GridFilter {
             return None;
         }
         let nd = (2 * cfg.yaw_steps + 1) as usize;
-        let mut f = Self { cfg, w, h, cell: g.cell, x0: g.x_range.0, y0: g.y_range.0, dist, free, n_free, belief: Vec::new(), nd, prev: None, stands: 0, first: None, past: std::collections::VecDeque::new() };
+        let mut f = Self { cfg, w, h, cell: g.cell, x0: g.x_range.0, y0: g.y_range.0, dist, free, n_free, belief: Vec::new(), nd, prev: None, stands: 0, first: None, turned: 0.0, last_stand: None, past: std::collections::VecDeque::new() };
         f.restart();
         Some(f)
     }
@@ -186,6 +189,8 @@ impl GridFilter {
         self.prev = None;
         self.stands = 0;
         self.first = None;
+        self.turned = 0.0;
+        self.last_stand = None;
         self.past.clear();
     }
 
@@ -203,6 +208,59 @@ impl GridFilter {
 
     pub fn cfg(&self) -> &GridFilterConfig {
         &self.cfg
+    }
+
+    /// What a stand's judgement can read, one JSON object: for the lab
+    /// that asks whether a learned judge could decide sooner than the fixed
+    /// bars (`scripts/reloc-lab/judge`). `travel` from the first stand,
+    /// `mass` at the peak and `rival` the most of the belief standing
+    /// anywhere two radii or more from it, `fit` of the joined view at the
+    /// peak, `back` of the stand before carried back there, `anywhere` the
+    /// best fit on the whole map.
+    pub fn features(&self, at: Pose2, composite: &[(f32, f32)]) -> String {
+        let peak = self.peak(at.2);
+        let fit = self.fit(composite, peak.pose, at.2);
+        let back = fit.and_then(|(_, pose)| {
+            let (then, view) = self.past.back()?;
+            let r = ((0.10 / self.cell).ceil() as i32).max(2);
+            self.fit_within(view, compose(pose, between(at, *then)), then.2, r).map(|v| v.0)
+        });
+        // The rival: the heaviest disc whose centre is two radii or more away.
+        let (w, h, n) = (self.w, self.h, self.w * self.h);
+        let r = (self.cfg.radius_m / self.cell).round() as i32;
+        let (pi, pj) = (((peak.pose.1 - self.y0) / self.cell).floor() as i32, ((peak.pose.0 - self.x0) / self.cell).floor() as i32);
+        let mut m = vec![0.0f32; n];
+        for k in 0..self.nd {
+            for c in 0..n {
+                m[c] += self.belief[k * n + c];
+            }
+        }
+        let mut rival = 0.0f32;
+        let step = r.max(1);
+        let mut i = 0;
+        while i < h as i32 {
+            let mut j = 0;
+            while j < w as i32 {
+                if (i - pi).abs().max((j - pj).abs()) >= 2 * r {
+                    let mut s = 0.0;
+                    for a in (i - r).max(0)..=(i + r).min(h as i32 - 1) {
+                        for b in (j - r).max(0)..=(j + r).min(w as i32 - 1) {
+                            s += m[a as usize * w + b as usize];
+                        }
+                    }
+                    rival = rival.max(s);
+                }
+                j += step;
+            }
+            i += step;
+        }
+        let travel = self.first.map_or(0.0, |f| (at.0 - f.0).hypot(at.1 - f.1));
+        let num = |v: Option<f32>| v.map_or("null".to_string(), |v| format!("{v:.4}"));
+        format!(
+            "{{\"n\":{},\"travel\":{travel:.3},\"turned\":{:.3},\"points\":{},\"mass\":{:.4},\"rival\":{rival:.4},\"fit\":{},\"back\":{},\"anywhere\":{},\"peak\":[{:.3},{:.3},{:.4}],\"at\":[{:.3},{:.3},{:.4}]}}",
+            self.stands, self.turned, composite.len(), peak.mass, num(fit.map(|f| f.0)), num(back), num(self.fit_anywhere(composite, at.2)),
+            peak.pose.0, peak.pose.1, peak.pose.2, at.0, at.1, at.2
+        )
     }
 
     fn delta(&self, k: usize) -> f32 {
@@ -361,6 +419,9 @@ impl GridFilter {
         if !walk {
             self.stands += 1;
             self.first.get_or_insert(at);
+            if let Some(l) = self.last_stand.replace(at) {
+                self.turned += wrap_pi(at.2 - l.2).abs();
+            }
         }
     }
 

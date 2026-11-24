@@ -2168,6 +2168,9 @@ impl Mapper {
         if !seen || composite.len() < STOP_MIN_POINTS {
             return;
         }
+        if dbg && !self.is_shadow {
+            eprintln!("    filter t {t_s:.1}: features {}", f.features(at, composite));
+        }
         // Does the map hold this view anywhere at all?
         let off = *f.cfg();
         if off.off_stands > 0
