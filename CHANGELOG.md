@@ -55,6 +55,18 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   replayed with the map knobs the real room needs (not defaults): right
   2 → 53, where Pollen's own maploc 0.21.1 finds 50
   ([results](docs/results.md)). Bench and 600-seed shields identical.
+  The A/B run again on the plain defaults: right 108 → 112 of 144, wrong
+  5 (0.55–4.91 m) → 0, unnoticed 1 → 0; after a carry 45 → 47 of 48 and
+  the median time 162 → 81 s.
+- **The place the filter names must explain the stand before too.** With
+  the map erased around the duck (a room the map never saw, made out of
+  the real recordings) the filter named a place 1.2–1.7 m off in 10 of 72
+  cases, on one stand's view that happened to fit. Now the joined view of
+  the stand before, carried back by odometry, must fit there to 5 cm as
+  well (`MAPLOC_GRID_FILTER_BACK`, 1 by default, 0 as before, 2 for two
+  stands): 2 of 72 left in the Python lab copy of the filter, none on two
+  stands. On the whole map, through the real mapper, the 72 kidnaps give
+  the same counts and 3 are found 74 s later. Not yet run on the twin.
 
 - **Lost, the duck believes a place only once spots apart agree on it.**
   After a carry or a fall the search believed a place once a few scans

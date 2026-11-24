@@ -1662,8 +1662,38 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   7); past 20 the older searches rejoin it. An earlier A/B with the older
   searches always beside it (window ±8°): 120 right of 144 and one wrong,
   1.09 m after a fall, given by the near search.
+- **The same A/B again on the plain defaults** (2026-11-23/24, the filter
+  arm with no knob set, the other with `MAPLOC_GRID_FILTER=0`; a crash of
+  the Mac cut round 2, whose unfinished pair was run again):
+
+  | | the searches before | the default |
+  |---|---|---|
+  | right / wrong / unnoticed | 108 / 5 (0.55–4.91 m) / 1 | 112 / 0 / 0 |
+  | after a carry: right, median and worst time | 45/48, 162 s, 429 s | 47/48, 81 s, 114 s |
+  | after a fall: right, never, lying fallen | 34/48, 6, 6 | 38/48, 6, 4 |
+  | carried from a fall: right, never, lying fallen | 29/48, 2, 15 | 27/48, 2, 19 |
+
+  After a fall alone the filter is slower where it is right (median 92 s
+  against 57 s): it asks for a walk, the near search does not. 109
+  verdicts, median 7 stands, 14 at most.
+- **Where the map has nothing** (2026-11-23, `scripts/reloc-lab/offmap.py`
+  and `offmap2.py`, a Python copy of the filter that agrees with the Rust
+  one on most cases, not all). No recording ends in an unmapped room, so
+  the 72 cases were replayed with the map erased within 0.5 m of where the
+  duck walks: the filter gave a verdict, false by construction, in 10 of
+  72 (1.2–1.7 m off). They are a lookalike place that two stands fit, or a
+  belief gathered while nothing fitted that passes on the one stand that
+  does. Asking the place to explain the stand before too (its joined view,
+  carried back by odometry, fits there to 5 cm) leaves 2; asking it of the
+  two stands before leaves none. With the map erased within 0.8 m, none
+  either way. The check on one stand is now the default
+  (`MAPLOC_GRID_FILTER_BACK=1`). On the whole map, replayed through the
+  real mapper: the same 53 right, 4 at 15–17 cm, 3 wrong and 12 never as
+  without it, and 3 of the 72 found 74 s later; on two stands the same
+  counts and 21 found later (9–74 s). The off-map gain is measured in the
+  Python copy only, and the twin A/B above ran without the check.
 - **Cost** of one update in navd on the Mac that runs the twin: 16–18 ms
-  median, 87 ms at worst, about one a second while lost and none while
+  median, 87 ms at worst (126 ms in the second A/B), about one a second while lost and none while
   tracking. Not measured on the duck.
 - **Walking in a chosen direction while lost** was tried on the 72 cases'
   own maps with simulated views (`scripts/reloc-lab/sim.py`): straight on,
@@ -1673,7 +1703,7 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   runs along a wall. What the real misses share is a duck standing where
   the map does not reach yet (maps a minute old).
 - Bench (560) and 600-seed shields (12,600): identical (`rl_eval` does not
-  run the mapper). Tests: 286 pass.
+  run the mapper). Tests: 287 pass.
 
 ## Known limits
 

@@ -26,7 +26,7 @@
 //! 104 and 4 for the searches it replaces.
 
 use crate::grid::OccupancyGrid;
-use crate::pose_graph::{between, wrap_pi};
+use crate::pose_graph::{between, compose, wrap_pi};
 use crate::submap::Pose2;
 
 #[derive(Debug, Clone, Copy)]
@@ -52,6 +52,16 @@ pub struct GridFilterConfig {
     pub min_travel_m: f32,
     /// ...and the stand's view no farther than this from the walls there.
     pub fit_m: f32,
+    /// ...and the place explains the stands before it: carried back by
+    /// odometry, the joined views of the last `back_stands` stands fit
+    /// there within `back_fit_m`. Without it the belief, which only ranks
+    /// places, gathers on one while no view fits anywhere — a duck set down
+    /// where the map has nothing — and the first view that does fit there
+    /// passes for a verdict (10 false ones in 72 real carries with the map
+    /// erased around the duck, 2 with one stand asked, none with two; lab,
+    /// 2026-11-23). 0 asks nothing.
+    pub back_stands: u32,
+    pub back_fit_m: f32,
     /// A point's distance to the walls counts up to this.
     pub clamp_m: f32,
     pub wall_fp: i16,
@@ -73,6 +83,8 @@ impl Default for GridFilterConfig {
             min_stands: 2,
             min_travel_m: 0.15,
             fit_m: 0.04,
+            back_stands: 1,
+            back_fit_m: 0.05,
             clamp_m: 0.10,
             wall_fp: 150,
             free_fp: -50,
@@ -98,6 +110,9 @@ pub struct GridFilter {
     prev: Option<Pose2>,
     stands: u32,
     first: Option<Pose2>,
+    /// The last stands that gave no verdict: where odometry had the duck
+    /// and the joined view it had there (see `GridFilterConfig::back_stands`).
+    past: std::collections::VecDeque<(Pose2, Vec<(f32, f32)>)>,
 }
 
 /// The peak of the belief and how much of it stands around the peak.
@@ -143,7 +158,7 @@ impl GridFilter {
             return None;
         }
         let nd = (2 * cfg.yaw_steps + 1) as usize;
-        let mut f = Self { cfg, w, h, cell: g.cell, x0: g.x_range.0, y0: g.y_range.0, dist, free, n_free, belief: Vec::new(), nd, prev: None, stands: 0, first: None };
+        let mut f = Self { cfg, w, h, cell: g.cell, x0: g.x_range.0, y0: g.y_range.0, dist, free, n_free, belief: Vec::new(), nd, prev: None, stands: 0, first: None, past: std::collections::VecDeque::new() };
         f.restart();
         Some(f)
     }
@@ -161,6 +176,15 @@ impl GridFilter {
         self.prev = None;
         self.stands = 0;
         self.first = None;
+        self.past.clear();
+    }
+
+    /// A stand that gave no verdict, kept for the next ones to answer to.
+    pub fn remember(&mut self, at: Pose2, composite: &[(f32, f32)]) {
+        self.past.push_back((at, composite.to_vec()));
+        while self.past.len() > self.cfg.back_stands.max(1) as usize {
+            self.past.pop_front();
+        }
     }
 
     pub fn stands(&self) -> u32 {
@@ -369,6 +393,11 @@ impl GridFilter {
     /// The best a view fits within two cells and one heading step of a pose:
     /// (mean distance to the walls, the pose it is reached at).
     pub fn fit(&self, pts: &[(f32, f32)], pose: Pose2, hint: f32) -> Option<(f32, Pose2)> {
+        self.fit_within(pts, pose, hint, 2)
+    }
+
+    /// [`Self::fit`] within `r` cells.
+    fn fit_within(&self, pts: &[(f32, f32)], pose: Pose2, hint: f32, r: i32) -> Option<(f32, Pose2)> {
         if pts.is_empty() {
             return None;
         }
@@ -378,8 +407,8 @@ impl GridFilter {
         for dk in (k - 1).max(-self.cfg.yaw_steps)..=(k + 1).min(self.cfg.yaw_steps) {
             let yaw = hint + dk as f32 * self.cfg.yaw_step_rad;
             let off = self.offsets(pts, yaw);
-            for a in (i - 2).max(0)..=(i + 2).min(self.h as i32 - 1) {
-                for b in (j - 2).max(0)..=(j + 2).min(self.w as i32 - 1) {
+            for a in (i - r).max(0)..=(i + r).min(self.h as i32 - 1) {
+                for b in (j - r).max(0)..=(j + r).min(self.w as i32 - 1) {
                     let v = self.cost_at(&off, a, b);
                     if best.is_none_or(|(e, _)| v < e) {
                         best = Some((v, (self.x0 + (b as f32 + 0.5) * self.cell, self.y0 + (a as f32 + 0.5) * self.cell, yaw)));
@@ -402,7 +431,22 @@ impl GridFilter {
             return None;
         }
         let (resid, pose) = self.fit(composite, peak.pose, at.2)?;
-        (resid <= self.cfg.fit_m).then_some((pose, peak, resid))
+        if resid > self.cfg.fit_m {
+            return None;
+        }
+        let back = self.cfg.back_stands as usize;
+        if self.past.len() < back {
+            return None;
+        }
+        // Odometry's own error over a stand or two: 10 cm of slack.
+        let r = ((0.10 / self.cell).ceil() as i32).max(2);
+        for (then, view) in self.past.iter().rev().take(back) {
+            let there = compose(pose, between(at, *then));
+            if self.fit_within(view, there, then.2, r).is_none_or(|(e, _)| e > self.cfg.back_fit_m) {
+                return None;
+            }
+        }
+        Some((pose, peak, resid))
     }
 }
 
@@ -463,9 +507,33 @@ mod tests {
                 verdict = Some((pose, p));
                 break;
             }
+            f.remember(at, &v);
         }
         let (pose, p) = verdict.expect("a verdict before the walk ends");
         assert!((pose.0 - p.0).hypot(pose.1 - p.1) < 0.12, "verdict {pose:?} for truth {p:?}");
+    }
+
+    /// The same walk, but what the duck saw at the stands before fits
+    /// nowhere: the belief gathers all the same (it only ranks places), the
+    /// last view fits, and the place still does not explain the walk.
+    #[test]
+    fn a_place_that_does_not_explain_the_stand_before_gives_no_verdict() {
+        let truth: Vec<Pose2> = vec![(0.5, 0.3, 0.0), (0.8, 0.3, 0.6), (1.0, 0.5, 1.5), (0.9, 0.9, 2.4), (0.6, 1.2, 1.6), (0.6, 1.5, 0.4)];
+        let ghost: Vec<(f32, f32)> = (0..40).map(|k| (0.37 + 0.011 * k as f32, -0.5 + 0.031 * k as f32 + if k % 3 == 0 { 0.2 } else { 0.0 })).collect();
+        let walk = |back_stands: u32| {
+            let mut g = room();
+            let mut f = GridFilter::new(&mut g, GridFilterConfig { back_stands, ..GridFilterConfig::default() }).expect("free floor");
+            truth.iter().any(|&p| {
+                let at = (p.0 + 1.7, p.1 - 0.4, p.2);
+                let v = view(p);
+                f.observe(at, &v, false);
+                let found = f.verdict(at, &v).is_some();
+                f.remember(at, &ghost);
+                found
+            })
+        };
+        assert!(walk(0), "asked of the last stand only, the walk gives a verdict");
+        assert!(!walk(1), "the stand before must fit there too");
     }
 
     #[test]

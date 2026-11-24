@@ -88,6 +88,8 @@ del processo.
 | `MAPLOC_FROZEN_RESIDUAL_BAR` | numero (default 0.06) | `maploc/src/mapper.rs` | `MAPLOC_FROZEN_RESIDUAL_BAR=<metres>`: a frozen map's bar on the tracking's correction (0.06; 0.02 is the bar of a map still inked, as before 2026-11-06). |
 | `MAPLOC_GRAPH_DEBUG` | presente = accesa (qualsiasi valore) | `maploc/src/pipeline.rs` |  |
 | `MAPLOC_GRID_FILTER` | accesa salvo 0 | `maploc/src/mapper.rs` | While lost on a map, a Bayes filter on the map's cells gathers every stand's view and every walking second (see `gridfilter`). |
+| `MAPLOC_GRID_FILTER_BACK` | numero (default 1.0) | `maploc/src/mapper.rs` | The grid filter: how many stands before the verdict's the place must explain too (their joined views, carried back by odometry, fit there); 0 asks only the last stand. |
+| `MAPLOC_GRID_FILTER_BACK_FIT` | numero (default 0.05) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, the earlier stands' views may have at the place of the verdict. |
 | `MAPLOC_GRID_FILTER_DEBUG` | presente = accesa (qualsiasi valore) | `maploc/src/mapper.rs` | `MAPLOC_GRID_FILTER_DEBUG`: the grid filter prints every stand, every walking second and every verdict to stderr, with the time each took. |
 | `MAPLOC_GRID_FILTER_FIT` | numero (default 0.04) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, the last stands' joined view may have at the place of the verdict. |
 | `MAPLOC_GRID_FILTER_MASS` | numero (default 0.9) | `maploc/src/mapper.rs` | The grid filter: the share of the belief asked within 15 cm of its peak before a verdict. |
@@ -190,7 +192,7 @@ del processo.
 | `FOV` | un valore (script) | `scripts/reloc-lab/sim.py` |  |
 | `FROZEN` | accesa solo con 1 | `maploc/examples/trajectory.rs` | `FROZEN=1`: the map frozen, as quack-navd's rounds run on a house already mapped — nothing inks while the pose tracks. |
 | `HUBER` | numero (default slam_cfg.optimizer.huber_delta) | `maploc/examples/evaluate.rs` |  |
-| `LABK` | un valore (script) | `scripts/reloc-lab/core.py`, `scripts/reloc-lab/run4.py`, `scripts/reloc-lab/sim.py` … |  |
+| `LABK` | un valore (script) | `scripts/reloc-lab/core.py`, `scripts/reloc-lab/offmap.py`, `scripts/reloc-lab/offmap2.py` … |  |
 | `LOOP_CAP` | numero (default slam_cfg.loops.max_correction_cap_m) | `maploc/examples/evaluate.rs`, `maploc/examples/trajectory.rs` |  |
 | `LOOP_CAP_YAW` | numero (default slam_cfg.loops.max_correction_cap_rad) | `maploc/examples/evaluate.rs`, `maploc/examples/trajectory.rs` |  |
 | `LOOP_GAP` | numero (default slam_cfg.loops.min_index_gap as f32) | `maploc/examples/evaluate.rs` |  |

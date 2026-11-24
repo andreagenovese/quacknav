@@ -61,6 +61,20 @@ carta, mai su una papera fisica; i dettagli sono in
   che servono alla stanza vera (non di default): giuste 2 → 53, dove il
   maploc 0.21.1 di Pollen ne trova 50 ([risultati](docs/results.it.md)). Benchmark e
   scudi a 600 semi identici.
+  L'A/B rifatto sui default puri: giuste 108 → 112 su 144, sbagliate
+  5 (0,55–4,91 m) → 0, non accorta 1 → 0; dopo un trasporto 45 → 47 su 48
+  e il tempo mediano 162 → 81 s.
+- **Il posto che il filtro indica deve spiegare anche la sosta
+  precedente.** Con la mappa cancellata attorno alla papera (una stanza
+  che la mappa non ha mai visto, ricavata dalle registrazioni reali) il
+  filtro indicava un posto a 1,2–1,7 m in 10 casi su 72, sulla vista di
+  una sola sosta che per caso combaciava. Ora anche la vista unita della
+  sosta precedente, riportata indietro con l'odometria, deve combaciare lì
+  entro 5 cm (`MAPLOC_GRID_FILTER_BACK`, 1 di default, 0 come prima, 2 per
+  due soste): ne restano 2 su 72 nella copia di laboratorio in Python del
+  filtro, nessuno con due soste. Sulla mappa intera, col mapper vero, i 72
+  sequestri danno gli stessi conteggi e 3 sono trovati 74 s più tardi. Non
+  ancora provato sul gemello.
 
 - **Persa, la papera crede a un posto solo quando punti distanti sono
   d'accordo.** Dopo un trasporto o una caduta la ricerca credeva a un

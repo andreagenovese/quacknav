@@ -2141,6 +2141,7 @@ impl Mapper {
                 let p = f.peak(at.2);
                 eprintln!("    filter t {t_s:.1}: no verdict, the joined view fits {:?} at the peak", f.fit(composite, p.pose, at.2).map(|r| r.0));
             }
+            f.remember(at, composite);
             return;
         };
         if dbg {
@@ -4614,6 +4615,7 @@ mod tests {
     fn the_filter_knobs_default_to_the_filter_config() {
         let (k, d) = (filter_cfg(), crate::gridfilter::GridFilterConfig::default());
         assert_eq!((k.scale_m, k.walk_scale, k.mass, k.fit_m, k.yaw_steps), (d.scale_m, d.walk_scale, d.mass, d.fit_m, d.yaw_steps));
+        assert_eq!((k.back_stands, k.back_fit_m), (d.back_stands, d.back_fit_m));
     }
 
     fn older_searches(mapper: &mut Mapper) {
@@ -5351,6 +5353,13 @@ fn filter_cfg() -> crate::gridfilter::GridFilterConfig {
     // The grid filter: the mean distance to the walls, in metres, the last
     // stands' joined view may have at the place of the verdict.
     cfg.fit_m = envf32("MAPLOC_GRID_FILTER_FIT", 0.04);
+    // The grid filter: how many stands before the verdict's the place must
+    // explain too (their joined views, carried back by odometry, fit there);
+    // 0 asks only the last stand.
+    cfg.back_stands = envf32("MAPLOC_GRID_FILTER_BACK", 1.0).max(0.0) as u32;
+    // The grid filter: the mean distance to the walls, in metres, the
+    // earlier stands' views may have at the place of the verdict.
+    cfg.back_fit_m = envf32("MAPLOC_GRID_FILTER_BACK_FIT", 0.05);
     // The grid filter: the heading window each side of the gyro's hint, in
     // degrees, searched in steps of 2.
     let half = envf32("MAPLOC_GRID_FILTER_YAW_DEG", 14.0);

@@ -1780,8 +1780,42 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   precedente con le ricerche di prima sempre al suo fianco (finestra ±8°):
   120 giuste su 144 e una sbagliata, 1,09 m dopo una caduta, data dalla
   ricerca vicina.
+- **Lo stesso A/B rifatto sui default puri** (2026-11-23/24, il braccio
+  col filtro senza nessuna manopola, l'altro con `MAPLOC_GRID_FILTER=0`;
+  un crash del Mac ha interrotto la tornata 2, la cui coppia incompiuta è
+  stata rifatta):
+
+  | | le ricerche di prima | il default |
+  |---|---|---|
+  | giuste / sbagliate / non accorta | 108 / 5 (0,55–4,91 m) / 1 | 112 / 0 / 0 |
+  | dopo un trasporto: giuste, tempo mediano e peggiore | 45/48, 162 s, 429 s | 47/48, 81 s, 114 s |
+  | dopo una caduta: giuste, mai, rimasta a terra | 34/48, 6, 6 | 38/48, 6, 4 |
+  | trasportata da caduta: giuste, mai, rimasta a terra | 29/48, 2, 15 | 27/48, 2, 19 |
+
+  Dopo la sola caduta il filtro è più lento dove ha ragione (mediana 92 s
+  contro 57 s): chiede una camminata, la ricerca vicina no. 109 verdetti,
+  mediana 7 soste, 14 al massimo.
+- **Dove la mappa non ha niente** (2026-11-23,
+  `scripts/reloc-lab/offmap.py` e `offmap2.py`, una copia in Python del
+  filtro che concorda con quello in Rust sulla maggior parte dei casi, non
+  su tutti). Nessuna registrazione finisce in una stanza non mappata,
+  quindi i 72 casi sono stati rigiocati con la mappa cancellata entro
+  0,5 m da dove la papera cammina: il filtro ha dato un verdetto, falso
+  per costruzione, in 10 su 72 (a 1,2–1,7 m). Sono un posto sosia che due
+  soste confermano, oppure una credenza raccolta mentre niente combaciava
+  e che passa sull'unica sosta che combacia. Chiedere al posto di spiegare
+  anche la sosta precedente (la sua vista unita, riportata indietro con
+  l'odometria, combacia lì entro 5 cm) ne lascia 2; chiederlo delle due
+  soste precedenti, nessuno. Con la mappa cancellata entro 0,8 m, nessuno
+  in ogni caso. Il controllo su una sosta è ora il default
+  (`MAPLOC_GRID_FILTER_BACK=1`). Sulla mappa intera, rigiocata col mapper
+  vero: le stesse 53 giuste, 4 a 15–17 cm, 3 sbagliate e 12 mai di prima,
+  e 3 dei 72 trovati 74 s più tardi; su due soste gli stessi conteggi e 21
+  trovati più tardi (9–74 s). Il guadagno fuori mappa è misurato solo
+  nella copia in Python, e l'A/B sul gemello qui sopra girava senza il
+  controllo.
 - **Costo** di un aggiornamento in navd sul Mac che fa girare il gemello:
-  16–18 ms mediani, 87 ms al peggio, circa uno al secondo mentre è persa e
+  16–18 ms mediani, 87 ms al peggio (126 ms nel secondo A/B), circa uno al secondo mentre è persa e
   nessuno mentre segue la posizione. Non misurato sulla papera.
 - **Camminare in una direzione scelta mentre è persa** è stato provato
   sulle mappe dei 72 casi con viste simulate (`scripts/reloc-lab/sim.py`):
@@ -1792,7 +1826,7 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   comune è una papera ferma dove la mappa non arriva ancora (mappe di un
   minuto).
 - Benchmark (560) e scudi a 600 semi (12.600): identici (`rl_eval` non fa
-  girare il mapper). Test: 286 passano.
+  girare il mapper). Test: 287 passano.
 
 ## Limiti noti
 

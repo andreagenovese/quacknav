@@ -168,6 +168,28 @@
    "doc": "While lost on a map, a Bayes filter on the map's cells gathers every stand's view and every walking second (see `gridfilter`)."
   },
   {
+   "name": "MAPLOC_GRID_FILTER_BACK",
+   "group": "MAPLOC",
+   "read_as": "number (default 1.0)",
+   "type": "number",
+   "default": "1.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: how many stands before the verdict's the place must explain too (their joined views, carried back by odometry, fit there); 0 asks only the last stand."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_BACK_FIT",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.05)",
+   "type": "number",
+   "default": "0.05",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the mean distance to the walls, in metres, the earlier stands' views may have at the place of the verdict."
+  },
+  {
    "name": "MAPLOC_GRID_FILTER_DEBUG",
    "group": "MAPLOC",
    "read_as": "set = on (any value)",
