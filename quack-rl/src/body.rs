@@ -637,6 +637,7 @@ impl Sim {
             pose_sigma: None,
             resting: false,
             untrusted: false,
+            off_map: false,
             rest_watch: None,
             band: None,
         }

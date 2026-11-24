@@ -140,6 +140,12 @@ pub struct MapFrame {
     /// of the wire when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub untrusted: bool,
+    /// Lost, and stand after stand the duck saw nothing this map holds
+    /// anywhere: it stands where the map has nothing — another room, or a
+    /// part never mapped (maploc's `Mapper::off_map`). The search for a
+    /// pose stops on it. Left out of the wire when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub off_map: bool,
     /// The last watch of a rest, since this mapper began.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest_watch: Option<RestWatchSeen>,
@@ -803,6 +809,7 @@ mod tests {
             pose_sigma: None,
             resting: false,
             untrusted: false,
+            off_map: false,
             rest_watch: None,
             band: None,
         }

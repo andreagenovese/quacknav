@@ -118,6 +118,12 @@ pub(super) fn confirmed_within_or(robot: &Arc<Mutex<Robot>>, seconds: f64, stop:
             tracing::info!(steps, refusals, "homecoming: confirmed");
             return true;
         }
+        // Stand after stand, nothing the duck saw is anywhere on the map:
+        // more walking and looking will not find a pose on it.
+        if off_map(robot) {
+            tracing::warn!(steps, "homecoming: the duck stands where the map has nothing; the search ends");
+            return false;
+        }
         // Look: the freest bearing within the sweep, the trail counted as
         // an obstacle.
         let (cliff, now) = {
@@ -536,6 +542,13 @@ fn confirmed_since(robot: &Arc<Mutex<Robot>>, frames0: u64) -> bool {
         let snap = map.snapshot();
         snap.frames > frames0 + 1 && snap.trusted_pose().is_some()
     })
+}
+
+/// Whether maploc says the duck stands where the map has nothing (see
+/// `maploc::mapper::Mapper::off_map`).
+pub(super) fn off_map(robot: &Arc<Mutex<Robot>>) -> bool {
+    let robot = robot.lock().expect("robot poisoned");
+    robot.places.map.as_ref().is_some_and(|map| map.snapshot().latest.as_ref().is_some_and(|f| f.off_map))
 }
 
 /// The scan of the whole horizon; `None` when maploc confirms the pose on

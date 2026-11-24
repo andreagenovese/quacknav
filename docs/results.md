@@ -1690,8 +1690,29 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   (`MAPLOC_GRID_FILTER_BACK=1`). On the whole map, replayed through the
   real mapper: the same 53 right, 4 at 15–17 cm, 3 wrong and 12 never as
   without it, and 3 of the 72 found 74 s later; on two stands the same
-  counts and 21 found later (9–74 s). The off-map gain is measured in the
-  Python copy only, and the twin A/B above ran without the check.
+  counts and 21 found later (9–74 s). The twin A/B above ran without the
+  check.
+- **"This is not on my map"** (2026-11-24). Lost, the mapper now counts
+  the stands in a row whose joined view fits nowhere on the map within
+  5 cm; at six it says so (`off_map` in `robot.map_status`), the search
+  for a pose ends and the job it served fails with that reason, where
+  before it walked and looked for its whole budget (240 s at least). The
+  search inside the mapper goes on, and a pose found later takes it back.
+  Measured through the real mapper (`scripts/reloc-lab/offmap_rs.py`, the
+  36 carries of the 72 cases, the filter alone, the map erased around the
+  duck's path with `MAPLOC_DEBUG_ERASE`):
+
+  | map | false pose, check off | false pose, check on (default) | "not on my map" said |
+  |---|---|---|---|
+  | whole (72 cases) | — | — | 0 of 72 |
+  | erased within 0.5 m | 4 of 36 | 1 of 36 | 12 of 36 |
+  | erased within 0.8 m | 0 of 36 | 0 of 36 | 17 of 36 |
+
+  It is said 75–85 s after the carry (median), always before any false
+  pose. Most carries where it is not said are followed in the recording
+  by another carry within three stands, which starts the count again; in
+  the others the far walls still on the map fit to 4 cm now and then. Not
+  yet run on the twin, and nothing yet starts a map of the new room.
 - **Cost** of one update in navd on the Mac that runs the twin: 16–18 ms
   median, 87 ms at worst (126 ms in the second A/B), about one a second while lost and none while
   tracking. Not measured on the duck.

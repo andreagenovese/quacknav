@@ -66,7 +66,18 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   well (`MAPLOC_GRID_FILTER_BACK`, 1 by default, 0 as before, 2 for two
   stands): 2 of 72 left in the Python lab copy of the filter, none on two
   stands. On the whole map, through the real mapper, the 72 kidnaps give
-  the same counts and 3 are found 74 s later. Not yet run on the twin.
+  the same counts and 3 are found 74 s later; with the map erased, through
+  the real mapper, false poses 4 → 1 of 36 carries. Not yet run on the
+  twin.
+- **"This is not on my map."** Set down where the map has nothing, the
+  duck walked and looked for its whole budget (240 s at least) and the
+  job failed with "could not find where it is". Now six stands in a row
+  whose view fits nowhere on the map end the search: `off_map` in
+  `robot.map_status`, and the job fails saying the place is not on the
+  map (`MAPLOC_GRID_FILTER_OFF`, 0 as before). On the real recordings
+  with the map erased around the duck it is said in 12–17 of 36 carries,
+  75–85 s after the carry, and never on the whole map (0 of 72). Not yet
+  run on the twin; nothing yet starts a map of the new room.
 
 - **Lost, the duck believes a place only once spots apart agree on it.**
   After a carry or a fall the search believed a place once a few scans

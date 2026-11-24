@@ -664,6 +664,14 @@ pub enum Note {
         pose: Pose2,
         mean_residual_m: f32,
     },
+    /// Lost on a map, `stands` stands in a row saw nothing the map holds
+    /// anywhere (the last one's best fit `best_fit_m`): the duck stands
+    /// where the map has nothing (see [`Mapper::off_map`]). The search
+    /// goes on; a pose found later takes it back.
+    OffMap {
+        stands: u32,
+        best_fit_m: f32,
+    },
     RelocalizeRejected {
         best_pose: Pose2,
         mean_residual_m: f32,
@@ -793,6 +801,12 @@ pub struct Mapper {
     /// while lost, the walking second being gathered for it, and when a hand
     /// took the duck (a hold of a second or more restarts the belief).
     gf: Option<crate::gridfilter::GridFilter>,
+    /// Stands in a row, while lost, whose joined view fits nowhere on the
+    /// map, and whether they are enough to say so (see [`Mapper::off_map`]).
+    off_run: u32,
+    off_map: bool,
+    /// This mapper is another's shadow map (see [`Shadow`]).
+    is_shadow: bool,
     walk: Option<StopBuilder>,
     gf_held_since: Option<f32>,
     stops: std::collections::VecDeque<StopView>,
@@ -1268,8 +1282,10 @@ impl Mapper {
     /// against the map as it stands now.
     fn begin_shadow(&mut self, shadow_cfg: MapperConfig) {
         if let Some(saved) = self.slam.render() {
+            let mut fresh = Mapper::new(shadow_cfg, Slam::new(crate::pipeline::SlamConfig::default()));
+            fresh.is_shadow = true;
             self.shadow = Some(Box::new(Shadow {
-                fresh: Mapper::new(shadow_cfg, Slam::new(crate::pipeline::SlamConfig::default())),
+                fresh,
                 saved,
                 origin: None,
                 chord: 0.0,
@@ -1359,6 +1375,9 @@ impl Mapper {
             island: std::collections::VecDeque::new(),
             stop: None,
             gf: None,
+            off_run: 0,
+            off_map: false,
+            is_shadow: false,
             walk: None,
             gf_held_since: None,
             stops: std::collections::VecDeque::new(),
@@ -1482,6 +1501,7 @@ impl Mapper {
                 if let Some(f) = self.gf.as_mut() {
                     f.restart();
                 }
+                (self.off_run, self.off_map) = (0, false);
             }
             self.looks.clear();
         }
@@ -1576,6 +1596,15 @@ impl Mapper {
     /// searches only while a job asks for it (see [`Mapper::distrust`]).
     pub fn untrusted(&self) -> bool {
         self.untrusted
+    }
+    /// Lost, and what the duck has seen stand after stand is nowhere on the
+    /// map: it was set down, or woke, where the map has nothing — another
+    /// room, or a part of this one never mapped. Said by the grid filter's
+    /// count (`GridFilterConfig::off_stands`); false again once a pose is
+    /// found or a hand carries the duck on. The search itself goes on:
+    /// what to do about it is the host's to decide.
+    pub fn off_map(&self) -> bool {
+        self.off_map
     }
     /// Is the pose being searched for right now? Lost, and not merely
     /// untrusted with nothing asking (the host sweeps the head for it).
@@ -2086,6 +2115,9 @@ impl Mapper {
             return false;
         }
         if self.gf.as_ref().is_none_or(|f| !f.fits(grid)) {
+            if !self.is_shadow {
+                erase_for_the_lab(grid);
+            }
             self.gf = crate::gridfilter::GridFilter::new(grid, filter_cfg());
         }
         self.gf.is_some()
@@ -2129,12 +2161,28 @@ impl Mapper {
         if dbg {
             let p = f.peak(at.2);
             eprintln!(
-                "    filter t {t_s:.1}: stand {} ({} points, joined {}), peak ({:.2},{:.2},{:.0}°) mass {:.2}, {} ms",
-                f.stands(), single.len(), composite.len(), p.pose.0, p.pose.1, p.pose.2.to_degrees(), p.mass, began.elapsed().as_millis()
+                "    filter{} t {t_s:.1}: stand {} ({} points, joined {}), peak ({:.2},{:.2},{:.0}°) mass {:.2}, {} ms",
+                if self.is_shadow { " (the shadow's)" } else { "" }, f.stands(), single.len(), composite.len(), p.pose.0, p.pose.1, p.pose.2.to_degrees(), p.mass, began.elapsed().as_millis()
             );
         }
         if !seen || composite.len() < STOP_MIN_POINTS {
             return;
+        }
+        // Does the map hold this view anywhere at all?
+        let off = *f.cfg();
+        if off.off_stands > 0
+            && let Some(g) = f.fit_anywhere(composite, at.2)
+        {
+            self.off_run = if g > off.off_fit_m { self.off_run + 1 } else { 0 };
+            if dbg {
+                eprintln!("    filter t {t_s:.1}: the joined view fits {g:.3} at best anywhere, {} stands in a row past {:.2}", self.off_run, off.off_fit_m);
+            }
+            if self.off_run >= off.off_stands && !self.off_map {
+                self.off_map = true;
+                notes.push(Note::OffMap { stands: self.off_run, best_fit_m: g });
+            } else if self.off_run == 0 {
+                self.off_map = false;
+            }
         }
         let Some((place, peak, resid)) = f.verdict(at, composite) else {
             if dbg {
@@ -3345,6 +3393,7 @@ impl Mapper {
     fn resume_at(&mut self, grid: &mut OccupancyGrid, pose: Pose2, composite: &Scan, t_s: f32) {
         self.looks.clear();
         self.gf = None;
+        (self.off_run, self.off_map) = (0, false);
         self.walk = None;
         // What the confirming window alone says of the pose: the search's
         // odometry since boot vouches for nothing. What it cannot see is
@@ -4616,6 +4665,7 @@ mod tests {
         let (k, d) = (filter_cfg(), crate::gridfilter::GridFilterConfig::default());
         assert_eq!((k.scale_m, k.walk_scale, k.mass, k.fit_m, k.yaw_steps), (d.scale_m, d.walk_scale, d.mass, d.fit_m, d.yaw_steps));
         assert_eq!((k.back_stands, k.back_fit_m), (d.back_stands, d.back_fit_m));
+        assert_eq!((k.off_stands, k.off_fit_m), (d.off_stands, d.off_fit_m));
     }
 
     fn older_searches(mapper: &mut Mapper) {
@@ -5360,11 +5410,41 @@ fn filter_cfg() -> crate::gridfilter::GridFilterConfig {
     // The grid filter: the mean distance to the walls, in metres, the
     // earlier stands' views may have at the place of the verdict.
     cfg.back_fit_m = envf32("MAPLOC_GRID_FILTER_BACK_FIT", 0.05);
+    // The grid filter: how many stands in a row must see nothing the map
+    // holds anywhere before the mapper says the duck is off its map; 0
+    // never says it.
+    cfg.off_stands = envf32("MAPLOC_GRID_FILTER_OFF", 6.0).max(0.0) as u32;
+    // The grid filter: the mean distance to the walls, in metres, past
+    // which a stand's joined view fits nowhere on the map.
+    cfg.off_fit_m = envf32("MAPLOC_GRID_FILTER_OFF_FIT", 0.05);
     // The grid filter: the heading window each side of the gyro's hint, in
     // degrees, searched in steps of 2.
     let half = envf32("MAPLOC_GRID_FILTER_YAW_DEG", 14.0);
     cfg.yaw_steps = (half / cfg.yaw_step_rad.to_degrees()).round().max(1.0) as i32;
     cfg
+}
+/// `MAPLOC_DEBUG_ERASE=<file>`: replays only. The grid filter is built on
+/// the map with everything within a distance of some points back to
+/// unknown: a room the map never saw, made out of a recording (see
+/// `scripts/reloc-lab/offmap_rs.py`). The file: the distance in metres,
+/// then one `x y` a line, in the map's frame.
+fn erase_for_the_lab(grid: &mut OccupancyGrid) {
+    let Some(text) = std::env::var("MAPLOC_DEBUG_ERASE").ok().and_then(|f| std::fs::read_to_string(f).ok()) else { return };
+    let mut nums = text.split_whitespace().filter_map(|v| v.parse::<f32>().ok());
+    let Some(d) = nums.next() else { return };
+    let pts: Vec<f32> = nums.collect();
+    let r = (d / grid.cell()).ceil() as i32;
+    for p in pts.chunks_exact(2) {
+        let (ci, cj) = grid.world_to_cell(p[0], p[1]);
+        for i in ci - r..=ci + r {
+            for j in cj - r..=cj + r {
+                if grid.in_bounds(i, j) && ((i - ci).pow(2) + (j - cj).pow(2)) as f32 <= (d / grid.cell()).powi(2) {
+                    let l = grid.log_at(i as usize, j as usize);
+                    grid.add_log_odds_at(i as usize, j as usize, -l);
+                }
+            }
+        }
+    }
 }
 /// `MAPLOC_GRID_FILTER_DEBUG`: the grid filter prints every stand, every
 /// walking second and every verdict to stderr, with the time each took.

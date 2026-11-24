@@ -68,6 +68,13 @@ pub fn find_pose(robot: &Arc<Mutex<Robot>>, seconds: f64, stop: &dyn Fn() -> boo
     search::confirmed_within_or(robot, seconds, stop)
 }
 
+/// Whether the search ended because the duck stands where its map has
+/// nothing (maploc's `Mapper::off_map`): a room, or a part of one, the map
+/// never saw. No budget finds a pose there.
+pub fn off_map(robot: &Arc<Mutex<Robot>>) -> bool {
+    search::off_map(robot)
+}
+
 /// Why the duck moves on its own, as `explore.reason` says it while it does.
 pub const WHY_BOOT: &str = "the duck woke up on a saved map and does not know where it is yet: walking and looking to find itself";
 pub const WHY_FRESH: &str = "the duck did not recognise the house: exploring to find itself";
@@ -192,6 +199,10 @@ fn run(robot: &Arc<Mutex<Robot>>, cfg: &HomecomingConfig) {
                 // it would replace the map it could not find itself on.
                 if frozen || cfg.resume_explore {
                     if held(robot) {
+                        return;
+                    }
+                    if off_map(robot) {
+                        tracing::warn!(map = newest, "homecoming: the duck woke where the saved map has nothing; standing down — it is not on this map");
                         return;
                     }
                     tracing::info!(map = newest, waited_s = cfg.boot_search_s, "homecoming: no confirmation yet; the map is frozen, so the search goes on");

@@ -73,8 +73,19 @@ carta, mai su una papera fisica; i dettagli sono in
   entro 5 cm (`MAPLOC_GRID_FILTER_BACK`, 1 di default, 0 come prima, 2 per
   due soste): ne restano 2 su 72 nella copia di laboratorio in Python del
   filtro, nessuno con due soste. Sulla mappa intera, col mapper vero, i 72
-  sequestri danno gli stessi conteggi e 3 sono trovati 74 s più tardi. Non
-  ancora provato sul gemello.
+  sequestri danno gli stessi conteggi e 3 sono trovati 74 s più tardi; con
+  la mappa cancellata, col mapper vero, le pose false passano da 4 a 1 su
+  36 trasporti. Non ancora provato sul gemello.
+- **"Questo non è sulla mia mappa."** Posata dove la mappa non ha niente,
+  la papera camminava e guardava per tutto il suo tempo (almeno 240 s) e
+  il lavoro falliva con "could not find where it is". Ora sei soste di
+  fila la cui vista non combacia da nessuna parte della mappa chiudono la
+  ricerca: `off_map` in `robot.map_status`, e il lavoro fallisce dicendo
+  che il posto non è sulla mappa (`MAPLOC_GRID_FILTER_OFF`, 0 come prima).
+  Sulle registrazioni reali con la mappa cancellata attorno alla papera
+  viene detto in 12–17 trasporti su 36, 75–85 s dopo il trasporto, e mai
+  sulla mappa intera (0 su 72). Non ancora provato sul gemello; niente
+  avvia ancora una mappa della stanza nuova.
 
 - **Persa, la papera crede a un posto solo quando punti distanti sono
   d'accordo.** Dopo un trasporto o una caduta la ricerca credeva a un

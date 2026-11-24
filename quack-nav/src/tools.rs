@@ -436,6 +436,8 @@ fn map_status(places: &mut Places) -> Result<Value, String> {
         "the duck is seated or fallen: stand it up before mapping (nothing is mapped from the floor)"
     } else if let Some(own) = own.as_deref() {
         own
+    } else if frame.off_map {
+        "the duck is lost and sees nothing its map holds: it stands in a room, or a part of one, that is not on this map"
     } else if frame.untrusted {
         "the duck may have been moved while it rested: the next go_to (or exploration) first walks and looks until it finds where it is, then sets out"
     } else if !frame.tracking {
@@ -460,6 +462,8 @@ fn map_status(places: &mut Places) -> Result<Value, String> {
         "rest_watch": frame.rest_watch,
         // Maybe moved while it rested: the next job finds the pose first.
         "untrusted": frame.untrusted,
+        // Lost where the map has nothing: no search will find a pose here.
+        "off_map": frame.off_map,
         "seated": frame.seated,
         "windows": frame.windows,
         "submaps": frame.n_submaps,
@@ -717,6 +721,7 @@ mod tests {
             pose_sigma: None,
             resting: false,
             untrusted: false,
+            off_map: false,
             rest_watch: None,
             band: None,
         }
@@ -2770,7 +2775,7 @@ mod move_guard_tests {
             x_min: -1.0, y_min: -1.0, cell_m: 0.05, rows: rows as u32, cols: cols as u32,
             cells: crate::mapd::wire::b64_encode(&cells),
             n_submaps: 1, n_loops: 0, windows: 5, still: true, seated: false, frozen: false,
-            pose_sigma: None, resting: false, untrusted, rest_watch: None, band: None,
+            pose_sigma: None, resting: false, untrusted, off_map: false, rest_watch: None, band: None,
         }
     }
 

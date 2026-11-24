@@ -1811,9 +1811,31 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   (`MAPLOC_GRID_FILTER_BACK=1`). Sulla mappa intera, rigiocata col mapper
   vero: le stesse 53 giuste, 4 a 15–17 cm, 3 sbagliate e 12 mai di prima,
   e 3 dei 72 trovati 74 s più tardi; su due soste gli stessi conteggi e 21
-  trovati più tardi (9–74 s). Il guadagno fuori mappa è misurato solo
-  nella copia in Python, e l'A/B sul gemello qui sopra girava senza il
+  trovati più tardi (9–74 s). L'A/B sul gemello qui sopra girava senza il
   controllo.
+- **"Questo non è sulla mia mappa"** (2026-11-24). Persa, il mapper ora
+  conta le soste di fila la cui vista unita non combacia da nessuna parte
+  della mappa entro 5 cm; a sei lo dice (`off_map` in `robot.map_status`),
+  la ricerca della posa finisce e il lavoro che la chiedeva fallisce con
+  quel motivo, dove prima camminava e guardava per tutto il suo tempo
+  (almeno 240 s). La ricerca dentro il mapper continua, e una posa trovata
+  dopo lo ritira. Misurato col mapper vero
+  (`scripts/reloc-lab/offmap_rs.py`, i 36 trasporti dei 72 casi, il filtro
+  da solo, la mappa cancellata attorno al percorso della papera con
+  `MAPLOC_DEBUG_ERASE`):
+
+  | mappa | posa falsa, controllo spento | posa falsa, controllo acceso (default) | "non è sulla mia mappa" detto |
+  |---|---|---|---|
+  | intera (72 casi) | — | — | 0 su 72 |
+  | cancellata entro 0,5 m | 4 su 36 | 1 su 36 | 12 su 36 |
+  | cancellata entro 0,8 m | 0 su 36 | 0 su 36 | 17 su 36 |
+
+  Viene detto 75–85 s dopo il trasporto (mediana), sempre prima di
+  qualunque posa falsa. La maggior parte dei trasporti in cui non viene
+  detto è seguita nella registrazione da un altro trasporto entro tre
+  soste, che fa ripartire il conto; negli altri i muri lontani ancora in
+  mappa combaciano ogni tanto entro 4 cm. Non ancora provato sul gemello,
+  e niente avvia ancora una mappa della stanza nuova.
 - **Costo** di un aggiornamento in navd sul Mac che fa girare il gemello:
   16–18 ms mediani, 87 ms al peggio (126 ms nel secondo A/B), circa uno al secondo mentre è persa e
   nessuno mentre segue la posizione. Non misurato sulla papera.

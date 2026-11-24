@@ -95,6 +95,7 @@ fn main() {
                 }
                 Note::LostTracking { .. } | Note::SuspectAfterSit | Note::SuspectAfterFall | Note::Untrusted => ("lost", format!("{note:?}")),
                 Note::Relocalized { .. } => ("relocalized", format!("{note:?}")),
+                Note::OffMap { .. } => ("offmap", format!("{note:?}")),
                 _ => continue,
             };
             let _ = write!(events, "{}{{\"t_ns\":{t_ns},\"kind\":\"{kind}\",\"text\":{}}}", if events.is_empty() { "" } else { "," }, serde_json::to_string(&text).unwrap());

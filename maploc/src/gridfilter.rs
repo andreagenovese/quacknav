@@ -62,6 +62,14 @@ pub struct GridFilterConfig {
     /// 2026-11-23). 0 asks nothing.
     pub back_stands: u32,
     pub back_fit_m: f32,
+    /// "This is not on my map": this many stands in a row whose joined view
+    /// fits nowhere on the map within `off_fit_m`. On 72 real carries (lab,
+    /// 2026-11-23), 6 stands and 5 cm: never called before a right verdict
+    /// (0 of 46), called in 6 of the 26 never found, and in 50 of 72 with
+    /// the map erased within 0.5 m of the duck's path, after about a
+    /// minute. 0 never calls it.
+    pub off_stands: u32,
+    pub off_fit_m: f32,
     /// A point's distance to the walls counts up to this.
     pub clamp_m: f32,
     pub wall_fp: i16,
@@ -85,6 +93,8 @@ impl Default for GridFilterConfig {
             fit_m: 0.04,
             back_stands: 1,
             back_fit_m: 0.05,
+            off_stands: 6,
+            off_fit_m: 0.05,
             clamp_m: 0.10,
             wall_fp: 150,
             free_fp: -50,
@@ -189,6 +199,10 @@ impl GridFilter {
 
     pub fn stands(&self) -> u32 {
         self.stands
+    }
+
+    pub fn cfg(&self) -> &GridFilterConfig {
+        &self.cfg
     }
 
     fn delta(&self, k: usize) -> f32 {
@@ -396,6 +410,28 @@ impl GridFilter {
         self.fit_within(pts, pose, hint, 2)
     }
 
+    /// The best a view fits anywhere on the floor the map knows, at any
+    /// heading of the window around `hint`: its mean distance to the walls
+    /// there. Large, stand after stand, where the map has nothing of what
+    /// the duck sees (see `GridFilterConfig::off_stands`).
+    pub fn fit_anywhere(&self, pts: &[(f32, f32)], hint: f32) -> Option<f32> {
+        if pts.is_empty() {
+            return None;
+        }
+        let mut best = f32::INFINITY;
+        for k in 0..self.nd {
+            let off = self.offsets(pts, hint + self.delta(k));
+            for i in 0..self.h {
+                for j in 0..self.w {
+                    if self.free[i * self.w + j] {
+                        best = best.min(self.cost_at(&off, i as i32, j as i32));
+                    }
+                }
+            }
+        }
+        best.is_finite().then_some(best)
+    }
+
     /// [`Self::fit`] within `r` cells.
     fn fit_within(&self, pts: &[(f32, f32)], pose: Pose2, hint: f32, r: i32) -> Option<(f32, Pose2)> {
         if pts.is_empty() {
@@ -545,5 +581,12 @@ mod tests {
         f.observe((0.5, 0.5, 0.3), &ghost, false);
         f.observe((0.9, 0.7, 0.3), &ghost, false);
         assert!(f.verdict((0.9, 0.7, 0.3), &ghost).is_none());
+        // A clutter no wall of the room explains fits nowhere on the map,
+        // where the room's own view does.
+        let d = GridFilterConfig::default();
+        let clutter: Vec<(f32, f32)> = (0..36).map(|k| (0.3 + 0.25 * (k % 6) as f32, -0.6 + 0.25 * (k / 6) as f32)).collect();
+        assert!(f.fit_anywhere(&clutter, 0.3).expect("points") > d.off_fit_m);
+        let at = (1.0, 1.0, 0.3);
+        assert!(f.fit_anywhere(&view(at), at.2).expect("points") < d.fit_m);
     }
 }

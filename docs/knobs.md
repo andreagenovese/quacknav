@@ -77,6 +77,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_CELL` | number (unset: none) | `maploc/src/pipeline.rs` | `MAPLOC_CELL` (experiment, 2026-11-19): the submaps' and the render's cell size, metres (default 0.05; Pollen's maploc draws at 0.025). |
 | `MAPLOC_CONFIRM_TRAVEL` | number (default 0.5) | `maploc/src/mapper.rs` | `MAPLOC_CONFIRM_TRAVEL` overrides it. |
 | `MAPLOC_CONTINUOUS` | set = on (any value) | `maploc/examples/replay.rs` |  |
+| `MAPLOC_DEBUG_ERASE` | a value | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_ERASE=<file>`: replays only. |
 | `MAPLOC_DEBUG_TRUTH` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_TRUTH=<file>`: lines "<session s> <x> <y> <yaw rad>", the true pose in the map's frame; |
 | `MAPLOC_DOUBT_AS_SIT` | on only if 1 | `maploc/src/mapper.rs` | A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near. |
 | `MAPLOC_DOWN_PULSES` | number (default 3) | `maploc/src/mapper.rs` | `MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. |
@@ -91,6 +92,8 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_GRID_FILTER_DEBUG` | set = on (any value) | `maploc/src/mapper.rs` | `MAPLOC_GRID_FILTER_DEBUG`: the grid filter prints every stand, every walking second and every verdict to stderr, with the time each took. |
 | `MAPLOC_GRID_FILTER_FIT` | number (default 0.04) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, the last stands' joined view may have at the place of the verdict. |
 | `MAPLOC_GRID_FILTER_MASS` | number (default 0.9) | `maploc/src/mapper.rs` | The grid filter: the share of the belief asked within 15 cm of its peak before a verdict. |
+| `MAPLOC_GRID_FILTER_OFF` | number (default 6.0) | `maploc/src/mapper.rs` | The grid filter: how many stands in a row must see nothing the map holds anywhere before the mapper says the duck is off its map; 0 never says it. |
+| `MAPLOC_GRID_FILTER_OFF_FIT` | number (default 0.05) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, past which a stand's joined view fits nowhere on the map. |
 | `MAPLOC_GRID_FILTER_ONLY` | a value | `maploc/src/mapper.rs` | `MAPLOC_GRID_FILTER_ONLY`: when the grid filter searches alone — `auto` (default) after a carry or a fall, `heading` after a sit too, `carry` after a carry only, `1` always, `0` never. |
 | `MAPLOC_GRID_FILTER_S` | number (default 0.01) | `maploc/src/mapper.rs` | The grid filter: how much worse than the best place a view must fit somewhere, in metres, to divide the belief there by e. |
 | `MAPLOC_GRID_FILTER_WALK` | number (default 3.0) | `maploc/src/mapper.rs` | The grid filter: a walking second counts this many times weaker than a stand's view; 0 leaves the walking seconds out. |
