@@ -1478,6 +1478,28 @@
    "doc": "The scan of the whole horizon; `None` when maploc confirms the pose on the way — asked at every quarter turn: confirmed at the first of four, the rest of the scan, the turn back and a leg ran 43 s on a pose already home …"
   },
   {
+   "name": "QK_SEARCH_SCAN_ENOUGH_M",
+   "group": "QK",
+   "read_as": "number (default 1.5)",
+   "type": "number",
+   "default": "1.5",
+   "where": [
+    "quack-nav/src/homecoming/search.rs"
+   ],
+   "doc": "`QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan must show to end the scan there (default 1.5)."
+  },
+  {
+   "name": "QK_SEARCH_WALK_FIRST",
+   "group": "QK",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "quack-nav/src/homecoming/search.rs"
+   ],
+   "doc": "`QK_SEARCH_WALK_FIRST=1`: the search's first look turns the horizon only when its cone shows no leg's worth of floor (0.45 m); by default it does whenever there is no metre straight ahead."
+  },
+  {
    "name": "QK_SEEN_AHEAD_M",
    "group": "QK",
    "read_as": "number (default 0.35)",

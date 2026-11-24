@@ -139,7 +139,7 @@ pub(super) fn confirmed_within_or(robot: &Arc<Mutex<Robot>>, seconds: f64, stop:
         // backing turn pinned it there for nine minutes.
         if !scanned
             && let Some(look) = seen.as_ref()
-            && (look.ahead < STRAIGHT_ENOUGH_M || full_scan())
+            && (if walk_first() { look.free < LEG_MIN_FREE_M } else { look.ahead < STRAIGHT_ENOUGH_M } || full_scan())
         {
             scanned = true;
             match scan_around(robot, look.clone(), &trail, frames0) {
@@ -563,6 +563,21 @@ fn full_scan() -> bool {
     std::env::var("QK_SEARCH_FULL_SCAN").is_ok_and(|v| v == "1")
 }
 
+/// `QK_SEARCH_WALK_FIRST=1`: the search's first look turns the horizon
+/// only when its cone shows no leg's worth of floor (0.45 m); by default
+/// it does whenever there is no metre straight ahead. Lost on its map the
+/// duck is believed only once it has walked 15 cm (the grid filter's
+/// rule), and the four stands of the scan are stands on one spot.
+fn walk_first() -> bool {
+    std::env::var("QK_SEARCH_WALK_FIRST").is_ok_and(|v| v == "1")
+}
+
+/// `QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan
+/// must show to end the scan there (default 1.5).
+fn scan_enough_m() -> f64 {
+    std::env::var("QK_SEARCH_SCAN_ENOUGH_M").ok().and_then(|v| v.parse().ok()).unwrap_or(SCAN_ENOUGH_M)
+}
+
 fn scan_around(robot: &Arc<Mutex<Robot>>, first: Look, trail: &[(f64, f64)], frames0: u64) -> Option<Look> {
     let mut looks: Vec<(f64, Look)> = vec![(0.0, first)];
     let mut heading = 0.0_f64;
@@ -593,7 +608,7 @@ fn scan_around(robot: &Arc<Mutex<Robot>>, first: Look, trail: &[(f64, f64)], fra
                 ahead_m = format!("{:.2}", look.ahead),
                 "homecoming: scan"
             );
-            let enough = look.free >= SCAN_ENOUGH_M;
+            let enough = look.free >= scan_enough_m();
             looks.push((heading, look));
             // A way this clear is worth more than the rest of the horizon
             // (the corridor: the first quarter turn shows it, the other

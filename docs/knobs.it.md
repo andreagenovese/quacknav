@@ -63,6 +63,8 @@ del processo.
 | `QK_RL_POLICY` | un valore | `quack-nav/src/rlnav/mod.rs` | `QK_RL_POLICY`: the pilot (docs/rl-pilot.md) that flies the stick's legs; |
 | `QK_RL_TRACE` | un valore | `quack-nav/src/rlnav/trace.rs` | `QK_RL_TRACE`: what the duck did and saw, leg by leg, for the calibration (`quack-rl`'s `rl_calib`, docs/rl-pilot.md). |
 | `QK_SEARCH_FULL_SCAN` | accesa solo con 1 | `quack-nav/src/homecoming/search.rs` | The scan of the whole horizon; `None` when maploc confirms the pose on the way — asked at every quarter turn: confirmed at the first of four, the rest of the scan, the turn back and a leg ran 43 s on a pose already home … |
+| `QK_SEARCH_SCAN_ENOUGH_M` | numero (default 1.5) | `quack-nav/src/homecoming/search.rs` | `QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan must show to end the scan there (default 1.5). |
+| `QK_SEARCH_WALK_FIRST` | accesa solo con 1 | `quack-nav/src/homecoming/search.rs` | `QK_SEARCH_WALK_FIRST=1`: the search's first look turns the horizon only when its cone shows no leg's worth of floor (0.45 m); by default it does whenever there is no metre straight ahead. |
 | `QK_SEEN_AHEAD_M` | numero (default 0.35) | `quack-nav/src/explore/stick.rs` | `QK_SEEN_AHEAD_M`: [`SEEN_AHEAD_M`] for an experiment. |
 | `QK_SPIN_WATCH` | accesa salvo 0 | `quack-nav/src/explore/gait.rs` | `QK_SPIN_WATCH=0`: turn in place without watching the sensor, as before. |
 | `QK_STICK_CAREFUL` | 1 accesa, 0 spenta, altrimenti il default del chiamante | `quack-nav/src/explore/navigate.rs` |  |
