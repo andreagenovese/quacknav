@@ -5000,3 +5000,19 @@ usa ([control-contract.it.md](control-contract.it.md); studio, "Decisione
         di doverlo fare.
   Fatto quando sul gemello la papera non entra mai in una zona vietata nei
   giri soliti e chiude le sessioni allo spot di ricarica.
+- **Un avvio a freddo dove la mappa non ha niente** (2026-11-24, in coda
+  dopo le prove sul gemello del controllo sulla sosta precedente, del
+  verdetto "fuori mappa" e dell'inizio della ricerca). "Questo non è sulla
+  mia mappa" lo dice il filtro a griglia, e il filtro gira solo con una
+  direzione portata dal giroscopio: dopo un trasporto o una caduta dentro
+  una sessione. Una papera spenta, spostata in una stanza che la mappa non
+  ha mai visto e riaccesa non ha direzione, quindi girano solo le ricerche
+  di prima, che camminano e guardano per tutto il tempo (240 s, altri 720
+  su una mappa congelata).
+  - [ ] Il filtro senza direzione: tutte le direzioni invece di ±14°,
+        circa 12 volte il lavoro per sosta — misurare il costo sul Mac e
+        sulla CPU della papera prima di tutto.
+  - [ ] Il conto "fuori mappa" su quello, misurato sulle registrazioni
+        reali con la mappa cancellata e la direzione buttata via.
+  - [ ] Poi cosa segue il verdetto: una mappa della stanza nuova (la mappa
+        ombra tenuta come propria), e una mappa per stanza nella libreria.

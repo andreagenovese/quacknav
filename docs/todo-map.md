@@ -4657,3 +4657,17 @@ The rest is deferred, unchanged as the plan:
         any other and, later, returns to on its own before it must.
   Done when the duck never enters a no-go zone on the twin over the usual
   tours and ends its sessions at the charging spot.
+- **A cold boot where the map has nothing** (2026-11-24, queued after the
+  twin tests of the back-check, the off-map verdict and the search's
+  start). "This is not on my map" is said by the grid filter, and the
+  filter runs only with a heading the gyro carried: after a carry or a
+  fall in a session. A duck switched off, moved to a room the map never
+  saw and switched on has no heading, so the older searches run alone and
+  walk and look for the whole budget (240 s, 720 more on a frozen map).
+  - [ ] The filter with no heading: every direction instead of ±14°,
+        about 12 times the work per stand — measure the cost on the Mac
+        and on the duck's CPU before anything else.
+  - [ ] The off-map count on it, measured on the real recordings with the
+        map erased and with the heading thrown away.
+  - [ ] Then what follows the verdict: a map of the new room (the shadow
+        map kept as its own), and a map per room in the library.
