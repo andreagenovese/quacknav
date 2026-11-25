@@ -1836,6 +1836,54 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   soste, che fa ripartire il conto; negli altri i muri lontani ancora in
   mappa combaciano ogni tanto entro 4 cm. Non ancora provato sul gemello,
   e niente avvia ancora una mappa della stanza nuova.
+- **I due controlli sul gemello** (GF4, 2026-11-24, un solo binario,
+  2 case, 4 giri; il braccio vecchio `MAPLOC_GRID_FILTER_BACK=0
+  MAPLOC_GRID_FILTER_OFF=0`, l'altro i default):
+
+  | | entrambi spenti | i default |
+  |---|---|---|
+  | dopo un trasporto: giuste, tempo mediano | 48/48, 83 s | 48/48, 84 s |
+  | dopo una caduta: giuste, mai, a terra | 34/48, 8, 4 | 38/48, 4, 4 |
+  | trasportata dopo una caduta: giuste, mai, a terra | 27/48, 2, 18 | 35/48, 2, 10 |
+  | sbagliate o non accorte | 3 (0,34, 0,62, 4,73 m) | 3 (0,30, 0,30, 0,77 m) |
+
+  Nessuna delle sei viene dal filtro: ognuna è una posa tenuta dopo una
+  caduta (due a 30 cm). "Non è sulla mia mappa" non è mai stato detto
+  sulla mappa intera.
+- **"Non è sulla mia mappa" sul gemello, primo tentativo** (GF5,
+  2026-11-24, 5 trasporti per casa, la mappa del filtro cancellata entro
+  1 m da tutti e cinque i punti di trasporto): col controllo acceso, una
+  posa in 8 su 10 (7 a 0,9–4,7 m, una nel punto vero) e "non è sulla mia
+  mappa" detto in 2 (95 e 105 s); spento, una posa in 9 (8 a 1,0–5,9 m).
+  La traccia, sosta per sosta, spiega perché: la papera sta dentro il
+  disco cancellato e vede i muri in mappa oltre il disco, che combaciano
+  da qualche parte entro 3–5 cm e fanno ripartire il conto, mentre il
+  pavimento sotto di lei non è più libero, così la credenza si raccoglie
+  su un posto simile che passa le soglie per un soffio (4 cm, 5 cm). Una
+  mappa così non esiste: i muri visti da lontano vengono col pavimento
+  davanti. Una prova coerente (il punto di ogni prova cancellato entro
+  2 m, muri e pavimento) è in corso. La debolezza che mostra resta vera:
+  quando per molte soste niente combacia bene, il filtro prende il primo
+  posto simile che passa di poco.
+- **Come comincia la ricerca, da persa** (GF5, 2026-11-24/25, un solo
+  binario, tre bracci appaiati a turno, 2 case, 4 corse per braccio per
+  casa, 48 trasporti e 48 cadute per braccio). Prima di camminare la
+  ricerca gira sul posto per guardarsi attorno; `QK_SEARCH_WALK_FIRST=1`
+  salta il giro quando davanti c'è spazio per camminare,
+  `QK_SEARCH_SCAN_ENOUGH_M=0.8` lo chiude al primo quarto con 0,8 m di
+  pavimento libero (1,5 m di default):
+
+  | | il default | prima cammina | giro più corto (0,8 m) |
+  |---|---|---|---|
+  | dopo un trasporto: giuste, tempo mediano | 48/48, 83 s | 45/48, 60 s | 48/48, 68 s |
+  | dopo una caduta: giuste, mai, a terra | 32/48, 9, 6 | 36/48, 8, 2 | 41/48, 4, 3 |
+  | sbagliate o non accorte | 1 (0,31 m) | 5 (2,7–4,0 m) | 0 |
+
+  Camminare subito è più veloce ma porta su posti simili prima che il
+  filtro abbia visto abbastanza: 5 sbagliate, tutte del filtro. Il giro
+  più corto è 15 s più veloce dopo un trasporto, ne trova 9 in più dopo
+  una caduta e non sbaglia niente, in entrambe le case (trasporti
+  84 → 68 s e 82 → 70 s; cadute 15 → 21 e 17 → 20 su 24).
 - **Costo** di un aggiornamento in navd sul Mac che fa girare il gemello:
   16–18 ms mediani, 87 ms al peggio (126 ms nel secondo A/B), circa uno al secondo mentre è persa e
   nessuno mentre segue la posizione. Non misurato sulla papera.

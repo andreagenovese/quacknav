@@ -1713,6 +1713,51 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   by another carry within three stands, which starts the count again; in
   the others the far walls still on the map fit to 4 cm now and then. Not
   yet run on the twin, and nothing yet starts a map of the new room.
+- **Both checks on the twin** (GF4, 2026-11-24, one binary, 2 houses,
+  4 rounds; the old arm `MAPLOC_GRID_FILTER_BACK=0 MAPLOC_GRID_FILTER_OFF=0`,
+  the other the defaults):
+
+  | | both off | the defaults |
+  |---|---|---|
+  | after a carry: right, median time | 48/48, 83 s | 48/48, 84 s |
+  | after a fall: right, never, lying fallen | 34/48, 8, 4 | 38/48, 4, 4 |
+  | carried from a fall: right, never, lying fallen | 27/48, 2, 18 | 35/48, 2, 10 |
+  | wrong or unnoticed | 3 (0.34, 0.62, 4.73 m) | 3 (0.30, 0.30, 0.77 m) |
+
+  None of the six came from the filter: each is a pose kept after a fall
+  (two of them at 30 cm). "Not on my
+  map" was never said on the whole map.
+- **"Not on my map" on the twin, first try** (GF5, 2026-11-24, 5 carries a
+  house, the filter's map erased within 1 m of all five carry spots):
+  with the check on, a pose in 8 of 10 (7 of them 0.9–4.7 m off, one at the
+  true spot) and "not on my map" said in 2 (95 and 105 s); with it off, a
+  pose in 9 (8 of them 1.0–5.9 m off). The trace, stand by stand, shows why:
+  the duck stands inside the erased disc and sees the mapped walls beyond
+  it, which fit somewhere to 3–5 cm and restart the count, while the floor
+  under it is no longer free, so the belief gathers on a lookalike that
+  passes the bars by a hair (4 cm, 5 cm). A map like that does not happen:
+  walls seen from afar come with the floor before them. A coherent test
+  (each trial's own spot erased within 2 m, walls and floor) is running.
+  The weakness it shows is still real: when nothing fits well for many
+  stands, the filter takes the first lookalike that just passes.
+- **How the search starts, lost** (GF5, 2026-11-24/25, one binary, three
+  arms paired in turn, 2 houses, 4 runs an arm a house, 48 carries and 48
+  falls an arm). Before walking, the search turns in place to look all
+  round; `QK_SEARCH_WALK_FIRST=1` skips the turn when there is room to walk
+  ahead, `QK_SEARCH_SCAN_ENOUGH_M=0.8` ends it at the first quarter with
+  0.8 m of free floor (1.5 m by default):
+
+  | | the default | walk first | shorter turn (0.8 m) |
+  |---|---|---|---|
+  | after a carry: right, median time | 48/48, 83 s | 45/48, 60 s | 48/48, 68 s |
+  | after a fall: right, never, lying fallen | 32/48, 9, 6 | 36/48, 8, 2 | 41/48, 4, 3 |
+  | wrong or unnoticed | 1 (0.31 m) | 5 (2.7–4.0 m) | 0 |
+
+  Walking first is faster but walks into lookalikes before the filter has
+  seen enough: 5 wrong, all the filter's. The shorter turn is 15 s faster
+  after a carry, finds 9 more after a fall and gives nothing wrong, in
+  both houses (carries 84 → 68 s and 82 → 70 s; falls 15 → 21 and 17 → 20
+  of 24).
 - **Cost** of one update in navd on the Mac that runs the twin: 16–18 ms
   median, 87 ms at worst (126 ms in the second A/B), about one a second while lost and none while
   tracking. Not measured on the duck.

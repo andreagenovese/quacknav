@@ -67,8 +67,10 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   stands): 2 of 72 left in the Python lab copy of the filter, none on two
   stands. On the whole map, through the real mapper, the 72 kidnaps give
   the same counts and 3 are found 74 s later; with the map erased, through
-  the real mapper, false poses 4 → 1 of 36 carries. Not yet run on the
-  twin.
+  the real mapper, false poses 4 → 1 of 36 carries. Twin A/B of this
+  check and the next together against both off, 2 houses, 4 rounds: after
+  a fall right 34 → 38 of 48, carried from a fall 27 → 35, after a carry
+  48 = 48 (83 → 84 s); wrong or unnoticed 3 = 3, none from the filter.
 - **"This is not on my map."** Set down where the map has nothing, the
   duck walked and looked for its whole budget (240 s at least) and the
   job failed with "could not find where it is". Now six stands in a row
@@ -76,8 +78,22 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   `robot.map_status`, and the job fails saying the place is not on the
   map (`MAPLOC_GRID_FILTER_OFF`, 0 as before). On the real recordings
   with the map erased around the duck it is said in 12–17 of 36 carries,
-  75–85 s after the carry, and never on the whole map (0 of 72). Not yet
-  run on the twin; nothing yet starts a map of the new room.
+  75–85 s after the carry, and never on the whole map (0 of 72). On the
+  twin, with the filter's map erased within 1 m of the carry spots, it was
+  said in only 2 of 10 and the filter named a place 0.9–4.7 m off in 7:
+  the erased map kept the far walls the duck sees and lost the floor under
+  it, a map no room gives; a coherent test is running. Nothing yet starts
+  a map of the new room.
+- **Two ways to start the search, tried and off by default.**
+  `QK_SEARCH_WALK_FIRST=1` walks before turning round when there is room;
+  `QK_SEARCH_SCAN_ENOUGH_M` ends the turn at the first quarter with that
+  much free floor (1.5 m). Twin A/B, 2 houses, 48 carries and 48 falls an
+  arm: walking first finds carries in 60 s against 83 s but gives 5 wrong
+  (2.7–4.0 m); a turn ending at 0.8 m finds them in 68 s, 41 falls of 48
+  against 32, none wrong.
+- **findme_bench**: `FINDME_GIVE_UP=1` ends a trial when the job fails;
+  `FINDME_ERASE_M` erases the filter's map around each trial's own spot
+  (`MAPLOC_DEBUG_ERASE`, replays and the lab only).
 
 - **Lost, the duck believes a place only once spots apart agree on it.**
   After a carry or a fall the search believed a place once a few scans

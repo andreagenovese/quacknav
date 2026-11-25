@@ -75,7 +75,10 @@ carta, mai su una papera fisica; i dettagli sono in
   filtro, nessuno con due soste. Sulla mappa intera, col mapper vero, i 72
   sequestri danno gli stessi conteggi e 3 sono trovati 74 s più tardi; con
   la mappa cancellata, col mapper vero, le pose false passano da 4 a 1 su
-  36 trasporti. Non ancora provato sul gemello.
+  36 trasporti. A/B sul gemello di questo controllo e del prossimo
+  insieme contro entrambi spenti, 2 case, 4 giri: dopo una caduta giuste
+  34 → 38 su 48, trasportata dopo una caduta 27 → 35, dopo un trasporto
+  48 = 48 (83 → 84 s); sbagliate o non accorte 3 = 3, nessuna dal filtro.
 - **"Questo non è sulla mia mappa."** Posata dove la mappa non ha niente,
   la papera camminava e guardava per tutto il suo tempo (almeno 240 s) e
   il lavoro falliva con "could not find where it is". Ora sei soste di
@@ -84,8 +87,22 @@ carta, mai su una papera fisica; i dettagli sono in
   che il posto non è sulla mappa (`MAPLOC_GRID_FILTER_OFF`, 0 come prima).
   Sulle registrazioni reali con la mappa cancellata attorno alla papera
   viene detto in 12–17 trasporti su 36, 75–85 s dopo il trasporto, e mai
-  sulla mappa intera (0 su 72). Non ancora provato sul gemello; niente
-  avvia ancora una mappa della stanza nuova.
+  sulla mappa intera (0 su 72). Sul gemello, con la mappa del filtro
+  cancellata entro 1 m dai punti di trasporto, è stato detto solo in 2 su
+  10 e il filtro ha indicato un posto a 0,9–4,7 m in 7: la mappa
+  cancellata teneva i muri lontani che la papera vede e perdeva il
+  pavimento sotto di lei, una mappa che nessuna stanza dà; una prova
+  coerente è in corso. Niente avvia ancora una mappa della stanza nuova.
+- **Due modi di cominciare la ricerca, provati e spenti di default.**
+  `QK_SEARCH_WALK_FIRST=1` cammina prima di girarsi attorno quando c'è
+  spazio; `QK_SEARCH_SCAN_ENOUGH_M` chiude il giro al primo quarto con
+  tanto pavimento libero (1,5 m). A/B sul gemello, 2 case, 48 trasporti e
+  48 cadute per braccio: camminare prima trova i trasporti in 60 s contro
+  83 s ma dà 5 sbagliate (2,7–4,0 m); un giro che si chiude a 0,8 m li
+  trova in 68 s, 41 cadute su 48 contro 32, nessuna sbagliata.
+- **findme_bench**: `FINDME_GIVE_UP=1` chiude una prova quando il lavoro
+  fallisce; `FINDME_ERASE_M` cancella la mappa del filtro attorno al punto
+  di ogni prova (`MAPLOC_DEBUG_ERASE`, solo replay e laboratorio).
 
 - **Persa, la papera crede a un posto solo quando punti distanti sono
   d'accordo.** Dopo un trasporto o una caduta la ricerca credeva a un
