@@ -2180,12 +2180,18 @@ impl Mapper {
             if dbg {
                 eprintln!("    filter t {t_s:.1}: the joined view fits {g:.3} at best anywhere, {} stands in a row past {:.2}", self.off_run, off.off_fit_m);
             }
-            if self.off_run >= off.off_stands && !self.off_map {
-                self.off_map = true;
-                notes.push(Note::OffMap { stands: self.off_run, best_fit_m: g });
-            } else if self.off_run == 0 {
-                self.off_map = false;
-            }
+        }
+        // Or "none of these" holds the belief.
+        let by_run = off.off_stands > 0 && self.off_run >= off.off_stands;
+        let by_none = off.none && f.stands() > off.min_stands && f.none() >= off.none_mass;
+        if dbg && off.none {
+            eprintln!("    filter t {t_s:.1}: none of these {:.3}", f.none());
+        }
+        if (by_run || by_none) && !self.off_map {
+            self.off_map = true;
+            notes.push(Note::OffMap { stands: f.stands(), best_fit_m: f.fit_anywhere(composite, at.2).unwrap_or(f32::NAN) });
+        } else if !by_run && !by_none && (self.off_run == 0 || off.off_stands == 0) {
+            self.off_map = false;
         }
         let Some((place, peak, resid)) = f.verdict(at, composite) else {
             if dbg {
@@ -5420,6 +5426,18 @@ fn filter_cfg() -> crate::gridfilter::GridFilterConfig {
     // The grid filter: the mean distance to the walls, in metres, past
     // which a stand's joined view fits nowhere on the map.
     cfg.off_fit_m = envf32("MAPLOC_GRID_FILTER_OFF_FIT", 0.05);
+    // The grid filter: 1 adds "none of these", the duck where the map has
+    // nothing, beside the map's places; 0 leaves it out.
+    cfg.none = envf32("MAPLOC_GRID_FILTER_NONE", 0.0) > 0.0;
+    // The grid filter: "none of these" scores no cell's view better than
+    // this mean distance to the walls, in metres (0: as it is).
+    cfg.none_floor_m = envf32("MAPLOC_GRID_FILTER_NONE_FLOOR", 0.0);
+    // The grid filter: the share of the belief "none of these" starts with
+    // and gets back at every view.
+    cfg.none_prior = envf32("MAPLOC_GRID_FILTER_NONE_PRIOR", 0.2);
+    // The grid filter: the share of "none of these" past which the duck is
+    // off its map.
+    cfg.none_mass = envf32("MAPLOC_GRID_FILTER_NONE_MASS", 0.9);
     // The grid filter: the heading window each side of the gyro's hint, in
     // degrees, searched in steps of 2.
     let half = envf32("MAPLOC_GRID_FILTER_YAW_DEG", 14.0);

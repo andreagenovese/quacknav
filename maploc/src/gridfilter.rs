@@ -70,6 +70,22 @@ pub struct GridFilterConfig {
     /// minute. 0 never calls it.
     pub off_stands: u32,
     pub off_fit_m: f32,
+    /// "None of these": a hypothesis beside the map's cells that the duck
+    /// stands nowhere the odometry can follow on the map — where the map has
+    /// nothing. It scores each view as a belief spread anew over the whole
+    /// floor would (the mean of every cell's likelihood), with no memory of
+    /// the stands before: lookalikes that fit one view each, never the same
+    /// place along the walk. The map's cells keep that memory, so on the map
+    /// the place the duck walks through outscores it, and off the map it
+    /// gathers the belief. A cell's view is scored no better than at
+    /// `none_floor_m` here (0: as it is). It starts with `none_prior` of the
+    /// belief and gets that share of `uniform_mix` back at every view. A
+    /// verdict's 90 % is then asked of the map and this together; past
+    /// `none_mass` the duck is off its map. Off unless `none`.
+    pub none: bool,
+    pub none_floor_m: f32,
+    pub none_prior: f32,
+    pub none_mass: f32,
     /// A point's distance to the walls counts up to this.
     pub clamp_m: f32,
     pub wall_fp: i16,
@@ -95,6 +111,10 @@ impl Default for GridFilterConfig {
             back_fit_m: 0.05,
             off_stands: 6,
             off_fit_m: 0.05,
+            none: false,
+            none_floor_m: 0.0,
+            none_prior: 0.2,
+            none_mass: 0.9,
             clamp_m: 0.10,
             wall_fp: 150,
             free_fp: -50,
@@ -115,6 +135,8 @@ pub struct GridFilter {
     n_free: usize,
     /// `nd` planes of `h * w`.
     belief: Vec<f32>,
+    /// The share of the belief on "none of these" (`GridFilterConfig::none`).
+    none: f32,
     nd: usize,
     /// The odometry-carried pose at the last view.
     prev: Option<Pose2>,
@@ -171,7 +193,7 @@ impl GridFilter {
             return None;
         }
         let nd = (2 * cfg.yaw_steps + 1) as usize;
-        let mut f = Self { cfg, w, h, cell: g.cell, x0: g.x_range.0, y0: g.y_range.0, dist, free, n_free, belief: Vec::new(), nd, prev: None, stands: 0, first: None, turned: 0.0, last_stand: None, past: std::collections::VecDeque::new() };
+        let mut f = Self { cfg, w, h, cell: g.cell, x0: g.x_range.0, y0: g.y_range.0, dist, free, n_free, belief: Vec::new(), none: 0.0, nd, prev: None, stands: 0, first: None, turned: 0.0, last_stand: None, past: std::collections::VecDeque::new() };
         f.restart();
         Some(f)
     }
@@ -184,7 +206,8 @@ impl GridFilter {
 
     /// Back to knowing nothing of the position (a hand carried the duck).
     pub fn restart(&mut self) {
-        let u = 1.0 / (self.n_free * self.nd) as f32;
+        self.none = if self.cfg.none { self.cfg.none_prior } else { 0.0 };
+        let u = (1.0 - self.none) / (self.n_free * self.nd) as f32;
         self.belief = (0..self.nd).flat_map(|_| self.free.iter().map(move |&f| if f { u } else { 0.0 })).collect();
         self.prev = None;
         self.stands = 0;
@@ -204,6 +227,11 @@ impl GridFilter {
 
     pub fn stands(&self) -> u32 {
         self.stands
+    }
+
+    /// The share of the belief on "none of these".
+    pub fn none(&self) -> f32 {
+        self.none
     }
 
     pub fn cfg(&self) -> &GridFilterConfig {
@@ -257,8 +285,8 @@ impl GridFilter {
         let travel = self.first.map_or(0.0, |f| (at.0 - f.0).hypot(at.1 - f.1));
         let num = |v: Option<f32>| v.map_or("null".to_string(), |v| format!("{v:.4}"));
         format!(
-            "{{\"n\":{},\"travel\":{travel:.3},\"turned\":{:.3},\"points\":{},\"mass\":{:.4},\"rival\":{rival:.4},\"fit\":{},\"back\":{},\"anywhere\":{},\"peak\":[{:.3},{:.3},{:.4}],\"at\":[{:.3},{:.3},{:.4}]}}",
-            self.stands, self.turned, composite.len(), peak.mass, num(fit.map(|f| f.0)), num(back), num(self.fit_anywhere(composite, at.2)),
+            "{{\"n\":{},\"none\":{:.4},\"travel\":{travel:.3},\"turned\":{:.3},\"points\":{},\"mass\":{:.4},\"rival\":{rival:.4},\"fit\":{},\"back\":{},\"anywhere\":{},\"peak\":[{:.3},{:.3},{:.4}],\"at\":[{:.3},{:.3},{:.4}]}}",
+            self.stands, self.none, self.turned, composite.len(), peak.mass, num(fit.map(|f| f.0)), num(back), num(self.fit_anywhere(composite, at.2)),
             peak.pose.0, peak.pose.1, peak.pose.2, at.0, at.1, at.2
         )
     }
@@ -267,16 +295,28 @@ impl GridFilter {
         (k as i32 - self.cfg.yaw_steps) as f32 * self.cfg.yaw_step_rad
     }
 
-    fn normalise(&mut self) {
+    /// The map's cells and "none of these" back to a sum of one; `keep_none`
+    /// leaves "none of these" as it is and scales the map's to the rest.
+    fn normalise_with(&mut self, keep_none: bool) {
         let s: f64 = self.belief.iter().map(|&v| f64::from(v)).sum();
         if s > 1e-30 {
-            let k = (1.0 / s) as f32;
+            let k = if keep_none {
+                (f64::from(1.0 - self.none) / s) as f32
+            } else {
+                let t = s + f64::from(self.none);
+                self.none = (f64::from(self.none) / t) as f32;
+                (1.0 / t) as f32
+            };
             self.belief.iter_mut().for_each(|v| *v *= k);
         } else {
             let (prev, stands, first) = (self.prev, self.stands, self.first);
             self.restart();
             (self.prev, self.stands, self.first) = (prev, stands, first);
         }
+    }
+
+    fn normalise(&mut self) {
+        self.normalise_with(false);
     }
 
     /// Odometry since the last view: every heading offset's plane slides by
@@ -351,7 +391,8 @@ impl GridFilter {
                 }
             }
         }
-        self.normalise();
+        // What odometry carries off the floor is the blur's, not evidence.
+        self.normalise_with(true);
     }
 
     /// The points' cell offsets at a heading, and how many fall off any map.
@@ -404,10 +445,25 @@ impl GridFilter {
                 }
             }
         }
+        let with_none = self.cfg.none;
+        if with_none {
+            let floor = self.cfg.none_floor_m;
+            let mut sum = 0.0f64;
+            for k in 0..self.nd {
+                for c in 0..n {
+                    if self.free[c] {
+                        sum += f64::from((-(cost[k * n + c].max(floor) - best).max(0.0) / scale).exp());
+                    }
+                }
+            }
+            self.none *= (sum / (self.n_free * self.nd) as f64) as f32;
+        }
         self.normalise();
         if self.cfg.uniform_mix > 0.0 {
-            let u = self.cfg.uniform_mix / (self.n_free * self.nd) as f32;
+            let share = if with_none { self.cfg.none_prior } else { 0.0 };
+            let u = self.cfg.uniform_mix * (1.0 - share) / (self.n_free * self.nd) as f32;
             let keep = 1.0 - self.cfg.uniform_mix;
+            self.none = keep * self.none + self.cfg.uniform_mix * share;
             for k in 0..self.nd {
                 for c in 0..n {
                     if self.free[c] {
@@ -631,6 +687,39 @@ mod tests {
         };
         assert!(walk(0), "asked of the last stand only, the walk gives a verdict");
         assert!(!walk(1), "the stand before must fit there too");
+    }
+
+    /// "None of these": on the walk through the room it stays small and the
+    /// verdict comes; where each stand's view fits some place but never the
+    /// one the odometry carried the last to (a room the map does not hold,
+    /// full of lookalikes), it gathers the belief and no verdict comes.
+    #[test]
+    fn none_of_these_gathers_only_off_the_map() {
+        let cfg = GridFilterConfig { none: true, ..GridFilterConfig::default() };
+        let truth: Vec<Pose2> = vec![(0.5, 0.3, 0.0), (0.8, 0.3, 0.6), (1.0, 0.5, 1.5), (0.9, 0.9, 2.4), (0.6, 1.2, 1.6), (0.6, 1.5, 0.4)];
+        let mut g = room();
+        let mut f = GridFilter::new(&mut g, cfg).expect("free floor");
+        let mut found = false;
+        for &p in &truth {
+            let at = (p.0 + 1.7, p.1 - 0.4, p.2);
+            let v = view(p);
+            f.observe(at, &v, false);
+            assert!(f.none() < 0.3, "none {} on the map", f.none());
+            found = found || f.verdict(at, &v).is_some();
+            f.remember(at, &v);
+        }
+        assert!(found, "a verdict on the map");
+        // Views of the room from places the walk never goes near.
+        let elsewhere: Vec<Pose2> = vec![(1.7, 0.5, 0.6), (0.3, 1.7, 2.4), (0.9, 0.2, 1.5), (0.2, 0.9, 0.0), (1.0, 1.5, 1.6), (1.6, 0.8, 0.4)];
+        let mut f = GridFilter::new(&mut g, cfg).expect("free floor");
+        for (&p, &q) in truth.iter().zip(&elsewhere) {
+            let at = (p.0 + 1.7, p.1 - 0.4, p.2);
+            let v = view((q.0, q.1, p.2));
+            f.observe(at, &v, false);
+            assert!(f.verdict(at, &v).is_none());
+            f.remember(at, &v);
+        }
+        assert!(f.none() > 0.5, "none {} off the map", f.none());
     }
 
     #[test]
