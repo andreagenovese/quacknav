@@ -94,6 +94,12 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   against 83 s, after a fall right 32 → 41 of 48, wrong 1 → 0. Walking
   before turning round when there is room (`QK_SEARCH_WALK_FIRST=1`, off)
   found carries in 60 s but gave 5 wrong (2.7–4.0 m).
+- **"None of these", tried and off by default**
+  (`MAPLOC_GRID_FILTER_NONE=1`): a hypothesis beside the map's places that
+  the duck stands where the map has nothing. On the real recordings it
+  costs nothing on the whole map and with the map erased says "not on my
+  map" sooner (28–46 s) with no false pose; on the twin, off the map, false
+  poses 3 → 7 of 10, the lookalike following the walk view after view.
 - **findme_bench**: `FINDME_GIVE_UP=1` ends a trial when the job fails;
   `FINDME_ERASE_M` erases the filter's map around each trial's own spot
   (`MAPLOC_DEBUG_ERASE`, replays and the lab only).

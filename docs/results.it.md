@@ -1876,6 +1876,24 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   funziona sulle registrazioni reali e non nelle stanze squadrate del
   gemello, e quello che manca in entrambi è lo stesso: il filtro non ha
   posto per "nessuno di questi".
+- **"Nessuno di questi", provato** (2026-11-25,
+  `MAPLOC_GRID_FILTER_NONE=1`, spento di default). Un'ipotesi accanto ai
+  posti della mappa che la papera non stia in nessun posto che l'odometria
+  possa seguire sulla mappa, che valuta ogni vista come farebbe una
+  credenza sparsa da capo su tutto il pavimento; anche lei conta nel 90 %
+  di un verdetto, e oltre `MAPLOC_GRID_FILTER_NONE_MASS` (qui 0,5) la
+  papera è fuori dalla sua mappa. Sui 72 casi reali: la mappa intera
+  identica (53 giuste; non è mai salita oltre 0,28), con la mappa
+  cancellata pose false da 1 a 0 su 36 e "non è sulla mia mappa" detto in
+  18–20 su 36, dopo 28–46 s mediani a 0,5 m. Sul gemello (GF7, bracci
+  appaiati, i default accanto): fuori mappa come in GF6, pose false
+  3 → 7 su 10; sulla mappa intera trasporti 24/24 entrambi (70 → 71 s),
+  cadute 17 → 19 su 24, una non accorta a 0,33 m. Sul gemello fallisce
+  perché lì il posto simile segue la camminata: "nessuno di questi" scende
+  sotto 0,01 in tre soste, e il posto su cui sta la credenza combacia con
+  ogni vista entro 1–4 cm mentre la papera cammina. Una vista dello
+  spicchio stretto del sensore, lunga un metro, nelle stanze squadrate del
+  gemello, non basta a distinguerli. Lasciato spento.
 - **Come comincia la ricerca, da persa** (GF5, 2026-11-24/25, un solo
   binario, tre bracci appaiati a turno, 2 case, 4 corse per braccio per
   casa, 48 trasporti e 48 cadute per braccio). Prima di camminare la

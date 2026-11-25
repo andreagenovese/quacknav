@@ -105,6 +105,13 @@ carta, mai su una papera fisica; i dettagli sono in
   giuste 32 → 41 su 48, sbagliate 1 → 0. Camminare prima di girarsi
   quando c'è spazio (`QK_SEARCH_WALK_FIRST=1`, spento) trovava i
   trasporti in 60 s ma dava 5 sbagliate (2,7–4,0 m).
+- **"Nessuno di questi", provato e spento di default**
+  (`MAPLOC_GRID_FILTER_NONE=1`): un'ipotesi accanto ai posti della mappa
+  che la papera stia dove la mappa non ha niente. Sulle registrazioni
+  reali non costa niente sulla mappa intera e con la mappa cancellata dice
+  "non è sulla mia mappa" prima (28–46 s) senza pose false; sul gemello,
+  fuori mappa, pose false da 3 a 7 su 10, col posto simile che segue la
+  camminata vista dopo vista.
 - **findme_bench**: `FINDME_GIVE_UP=1` chiude una prova quando il lavoro
   fallisce; `FINDME_ERASE_M` cancella la mappa del filtro attorno al punto
   di ogni prova (`MAPLOC_DEBUG_ERASE`, solo replay e laboratorio).

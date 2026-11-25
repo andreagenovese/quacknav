@@ -1751,6 +1751,22 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   check works on the real recordings and not on the twin's boxy rooms,
   and what fails in both is the same: the filter has no place for "none
   of these".
+- **"None of these", tried** (2026-11-25, `MAPLOC_GRID_FILTER_NONE=1`,
+  off by default). A hypothesis beside the map's places that the duck
+  stands nowhere the odometry can follow on the map, scored each view as a
+  belief spread anew over the floor would; a verdict's 90 % is asked of it
+  too, and past `MAPLOC_GRID_FILTER_NONE_MASS` (0.5 here) the duck is off
+  its map. On the 72 real cases: the whole map the same (53 right; it
+  never rose past 0.28), with the map erased false poses 1 → 0 of 36 and
+  "not on my map" said in 18–20 of 36, after a median 28–46 s at 0.5 m.
+  On the twin (GF7, the arms paired, the defaults beside it): off the map
+  as in GF6, false poses 3 → 7 of 10; on the whole map carries 24/24 both
+  (70 → 71 s), falls 17 → 19 of 24, one unnoticed at 0.33 m. It fails on
+  the twin because there the lookalike follows the walk: "none of these"
+  falls under 0.01 within three stands, the place the belief holds fitting
+  each view to 1–4 cm as the duck walks. A view from the sensor's narrow
+  wedge, a metre long, in the twin's square rooms, is not enough to tell
+  them apart. Left off.
 - **How the search starts, lost** (GF5, 2026-11-24/25, one binary, three
   arms paired in turn, 2 houses, 4 runs an arm a house, 48 carries and 48
   falls an arm). Before walking, the search turns in place to look all
