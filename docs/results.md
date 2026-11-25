@@ -1757,7 +1757,8 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   seen enough: 5 wrong, all the filter's. The shorter turn is 15 s faster
   after a carry, finds 9 more after a fall and gives nothing wrong, in
   both houses (carries 84 → 68 s and 82 → 70 s; falls 15 → 21 and 17 → 20
-  of 24).
+  of 24). It is the default since (`SCAN_ENOUGH_M` 0.8); the A/Bs above
+  ran at 1.5.
 - **Cost** of one update in navd on the Mac that runs the twin: 16–18 ms
   median, 87 ms at worst (126 ms in the second A/B), about one a second while lost and none while
   tracking. Not measured on the duck.

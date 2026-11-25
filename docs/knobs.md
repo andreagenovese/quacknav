@@ -61,7 +61,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `QK_RL_POLICY` | a value | `quack-nav/src/rlnav/mod.rs` | `QK_RL_POLICY`: the pilot (docs/rl-pilot.md) that flies the stick's legs; |
 | `QK_RL_TRACE` | a value | `quack-nav/src/rlnav/trace.rs` | `QK_RL_TRACE`: what the duck did and saw, leg by leg, for the calibration (`quack-rl`'s `rl_calib`, docs/rl-pilot.md). |
 | `QK_SEARCH_FULL_SCAN` | on only if 1 | `quack-nav/src/homecoming/search.rs` | The scan of the whole horizon; `None` when maploc confirms the pose on the way — asked at every quarter turn: confirmed at the first of four, the rest of the scan, the turn back and a leg ran 43 s on a pose already home … |
-| `QK_SEARCH_SCAN_ENOUGH_M` | number (default 1.5) | `quack-nav/src/homecoming/search.rs` | `QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan must show to end the scan there (default 1.5). |
+| `QK_SEARCH_SCAN_ENOUGH_M` | number (default 0.8) | `quack-nav/src/homecoming/search.rs` | `QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan must show to end the scan there (default 0.8; 1.5 as before). |
 | `QK_SEARCH_WALK_FIRST` | on only if 1 | `quack-nav/src/homecoming/search.rs` | `QK_SEARCH_WALK_FIRST=1`: the search's first look turns the horizon only when its cone shows no leg's worth of floor (0.45 m); by default it does whenever there is no metre straight ahead. |
 | `QK_SEEN_AHEAD_M` | number (default 0.35) | `quack-nav/src/explore/stick.rs` | `QK_SEEN_AHEAD_M`: [`SEEN_AHEAD_M`] for an experiment. |
 | `QK_SPIN_WATCH` | on unless 0 | `quack-nav/src/explore/gait.rs` | `QK_SPIN_WATCH=0`: turn in place without watching the sensor, as before. |
@@ -79,7 +79,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_CELL` | number (unset: none) | `maploc/src/pipeline.rs` | `MAPLOC_CELL` (experiment, 2026-11-19): the submaps' and the render's cell size, metres (default 0.05; Pollen's maploc draws at 0.025). |
 | `MAPLOC_CONFIRM_TRAVEL` | number (default 0.5) | `maploc/src/mapper.rs` | `MAPLOC_CONFIRM_TRAVEL` overrides it. |
 | `MAPLOC_CONTINUOUS` | set = on (any value) | `maploc/examples/replay.rs` |  |
-| `MAPLOC_DEBUG_ERASE` | a value | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_ERASE=<file>`: replays only. |
+| `MAPLOC_DEBUG_ERASE` | a value; a value (script) | `maploc/src/mapper.rs`, `scripts/twin/houses/findme_bench.py` | `MAPLOC_DEBUG_ERASE=<file>`: replays only. |
 | `MAPLOC_DEBUG_TRUTH` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_TRUTH=<file>`: lines "<session s> <x> <y> <yaw rad>", the true pose in the map's frame; |
 | `MAPLOC_DOUBT_AS_SIT` | on only if 1 | `maploc/src/mapper.rs` | A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near. |
 | `MAPLOC_DOWN_PULSES` | number (default 3) | `maploc/src/mapper.rs` | `MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. |
@@ -189,6 +189,8 @@ Every knob needs that restart: the environment is read at the process's start.
 | `DROP` | a value (script) | `scripts/reloc-lab/sim.py` |  |
 | `FINDME` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_CARRY` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
+| `FINDME_ERASE_M` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
+| `FINDME_GIVE_UP` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_K` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_N` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |
 | `FINDME_SHOVE` | a value (script) | `scripts/twin/houses/findme_bench.py` |  |

@@ -84,13 +84,13 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   the erased map kept the far walls the duck sees and lost the floor under
   it, a map no room gives; a coherent test is running. Nothing yet starts
   a map of the new room.
-- **Two ways to start the search, tried and off by default.**
-  `QK_SEARCH_WALK_FIRST=1` walks before turning round when there is room;
-  `QK_SEARCH_SCAN_ENOUGH_M` ends the turn at the first quarter with that
-  much free floor (1.5 m). Twin A/B, 2 houses, 48 carries and 48 falls an
-  arm: walking first finds carries in 60 s against 83 s but gives 5 wrong
-  (2.7–4.0 m); a turn ending at 0.8 m finds them in 68 s, 41 falls of 48
-  against 32, none wrong.
+- **Lost, the duck's first look round is shorter.** The search turned in
+  place until a quarter showed 1.5 m of free floor; it now stops at 0.8 m
+  (`QK_SEARCH_SCAN_ENOUGH_M`, 1.5 as before). Twin A/B, 2 houses, 48
+  carries and 48 falls an arm: after a carry 48/48 in a median 68 s
+  against 83 s, after a fall right 32 → 41 of 48, wrong 1 → 0. Walking
+  before turning round when there is room (`QK_SEARCH_WALK_FIRST=1`, off)
+  found carries in 60 s but gave 5 wrong (2.7–4.0 m).
 - **findme_bench**: `FINDME_GIVE_UP=1` ends a trial when the job fails;
   `FINDME_ERASE_M` erases the filter's map around each trial's own spot
   (`MAPLOC_DEBUG_ERASE`, replays and the lab only).

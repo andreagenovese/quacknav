@@ -93,13 +93,14 @@ carta, mai su una papera fisica; i dettagli sono in
   cancellata teneva i muri lontani che la papera vede e perdeva il
   pavimento sotto di lei, una mappa che nessuna stanza dà; una prova
   coerente è in corso. Niente avvia ancora una mappa della stanza nuova.
-- **Due modi di cominciare la ricerca, provati e spenti di default.**
-  `QK_SEARCH_WALK_FIRST=1` cammina prima di girarsi attorno quando c'è
-  spazio; `QK_SEARCH_SCAN_ENOUGH_M` chiude il giro al primo quarto con
-  tanto pavimento libero (1,5 m). A/B sul gemello, 2 case, 48 trasporti e
-  48 cadute per braccio: camminare prima trova i trasporti in 60 s contro
-  83 s ma dà 5 sbagliate (2,7–4,0 m); un giro che si chiude a 0,8 m li
-  trova in 68 s, 41 cadute su 48 contro 32, nessuna sbagliata.
+- **Da persa, il primo giro di sguardo della papera è più corto.** La
+  ricerca girava sul posto finché un quarto mostrava 1,5 m di pavimento
+  libero; ora si ferma a 0,8 m (`QK_SEARCH_SCAN_ENOUGH_M`, 1,5 come
+  prima). A/B sul gemello, 2 case, 48 trasporti e 48 cadute per braccio:
+  dopo un trasporto 48/48 in 68 s mediani contro 83 s, dopo una caduta
+  giuste 32 → 41 su 48, sbagliate 1 → 0. Camminare prima di girarsi
+  quando c'è spazio (`QK_SEARCH_WALK_FIRST=1`, spento) trovava i
+  trasporti in 60 s ma dava 5 sbagliate (2,7–4,0 m).
 - **findme_bench**: `FINDME_GIVE_UP=1` chiude una prova quando il lavoro
   fallisce; `FINDME_ERASE_M` cancella la mappa del filtro attorno al punto
   di ogni prova (`MAPLOC_DEBUG_ERASE`, solo replay e laboratorio).

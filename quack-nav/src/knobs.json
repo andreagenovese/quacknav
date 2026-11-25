@@ -70,7 +70,7 @@
   {
    "name": "MAPLOC_DEBUG_ERASE",
    "group": "MAPLOC",
-   "read_as": "a value",
+   "read_as": "a value; a value (script)",
    "type": "text",
    "default": null,
    "where": [
@@ -1480,13 +1480,13 @@
   {
    "name": "QK_SEARCH_SCAN_ENOUGH_M",
    "group": "QK",
-   "read_as": "number (default 1.5)",
+   "read_as": "number (default 0.8)",
    "type": "number",
-   "default": "1.5",
+   "default": "0.8",
    "where": [
     "quack-nav/src/homecoming/search.rs"
    ],
-   "doc": "`QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan must show to end the scan there (default 1.5)."
+   "doc": "`QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan must show to end the scan there (default 0.8; 1.5 as before)."
   },
   {
    "name": "QK_SEARCH_WALK_FIRST",

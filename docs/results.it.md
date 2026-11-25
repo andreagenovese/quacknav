@@ -1883,7 +1883,8 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   filtro abbia visto abbastanza: 5 sbagliate, tutte del filtro. Il giro
   più corto è 15 s più veloce dopo un trasporto, ne trova 9 in più dopo
   una caduta e non sbaglia niente, in entrambe le case (trasporti
-  84 → 68 s e 82 → 70 s; cadute 15 → 21 e 17 → 20 su 24).
+  84 → 68 s e 82 → 70 s; cadute 15 → 21 e 17 → 20 su 24). Da allora è il
+  default (`SCAN_ENOUGH_M` 0,8); gli A/B sopra giravano a 1,5.
 - **Costo** di un aggiornamento in navd sul Mac che fa girare il gemello:
   16–18 ms mediani, 87 ms al peggio (126 ms nel secondo A/B), circa uno al secondo mentre è persa e
   nessuno mentre segue la posizione. Non misurato sulla papera.

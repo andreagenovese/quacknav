@@ -344,8 +344,9 @@ const LOOK_CONE_RAD: f64 = 1.4;
 const TRAIL_AHEAD_M: f64 = 1.2;
 /// Room ahead beyond which a look does not turn the duck at all.
 const STRAIGHT_ENOUGH_M: f64 = 1.0;
-/// A way this clear ends the scan of the horizon early.
-const SCAN_ENOUGH_M: f64 = 1.5;
+/// A way this clear ends the scan of the horizon early. 0.8 m, not 1.5 m:
+/// on the twin it found carries 15 s sooner and 9 more falls of 48, none wrong.
+const SCAN_ENOUGH_M: f64 = 0.8;
 
 #[derive(Clone)]
 struct Look {
@@ -573,7 +574,7 @@ fn walk_first() -> bool {
 }
 
 /// `QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan
-/// must show to end the scan there (default 1.5).
+/// must show to end the scan there (default 0.8; 1.5 as before).
 fn scan_enough_m() -> f64 {
     std::env::var("QK_SEARCH_SCAN_ENOUGH_M").ok().and_then(|v| v.parse().ok()).unwrap_or(SCAN_ENOUGH_M)
 }
