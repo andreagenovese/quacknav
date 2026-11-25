@@ -82,8 +82,11 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   twin, with the filter's map erased within 1 m of the carry spots, it was
   said in only 2 of 10 and the filter named a place 0.9–4.7 m off in 7:
   the erased map kept the far walls the duck sees and lost the floor under
-  it, a map no room gives; a coherent test is running. Nothing yet starts
-  a map of the new room.
+  it, a map no room gives. Erased coherently (2 m around each trial's
+  spot, walls and floor) it was said in none of 10, and the filter named a
+  place 4.1–6.2 m off in 5 (9 of 10 with the check off): on the twin a
+  view fits somewhere to 3–5 cm wherever the duck stands. Nothing yet
+  starts a map of the new room.
 - **Lost, the duck's first look round is shorter.** The search turned in
   place until a quarter showed 1.5 m of free floor; it now stops at 0.8 m
   (`QK_SEARCH_SCAN_ENOUGH_M`, 1.5 as before). Twin A/B, 2 houses, 48

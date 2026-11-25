@@ -1861,10 +1861,21 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   pavimento sotto di lei non è più libero, così la credenza si raccoglie
   su un posto simile che passa le soglie per un soffio (4 cm, 5 cm). Una
   mappa così non esiste: i muri visti da lontano vengono col pavimento
-  davanti. Una prova coerente (il punto di ogni prova cancellato entro
-  2 m, muri e pavimento) è in corso. La debolezza che mostra resta vera:
-  quando per molte soste niente combacia bene, il filtro prende il primo
-  posto simile che passa di poco.
+  davanti. Anche la prova coerente (GF6, 2026-11-25: il punto di ogni
+  prova cancellato entro 2 m, muri e pavimento, 5 trasporti per casa)
+  fallisce: col controllo acceso, una posa falsa in 5 su 10 (a 4,1–6,2 m),
+  3 trovate una volta uscita dal disco cancellato (216–220 s), 2 mai, e
+  "non è sulla mia mappa" mai detto; spento, una posa falsa in 9 su 10
+  (2,5–6,1 m). Sul gemello una vista combacia da qualche parte entro
+  3–5 cm ovunque stia la papera: in queste soste il miglior combaciare
+  altrove ha mediana 4,4 cm fuori mappa e 3,5 cm sulla mappa intera, così
+  sei soste di fila oltre 5 cm quasi non capitano. E nessuna soglia sulle
+  misure del verdetto (il suo combaciare, la sosta prima, le soste che ha
+  preso, la massa della rivale) separa i 34 verdetti falsi di GF5 e GF6
+  dai 246 giusti; alcuni falsi combaciano sotto 1 cm. Il controllo
+  funziona sulle registrazioni reali e non nelle stanze squadrate del
+  gemello, e quello che manca in entrambi è lo stesso: il filtro non ha
+  posto per "nessuno di questi".
 - **Come comincia la ricerca, da persa** (GF5, 2026-11-24/25, un solo
   binario, tre bracci appaiati a turno, 2 case, 4 corse per braccio per
   casa, 48 trasporti e 48 cadute per braccio). Prima di camminare la

@@ -1736,10 +1736,21 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   it, which fit somewhere to 3–5 cm and restart the count, while the floor
   under it is no longer free, so the belief gathers on a lookalike that
   passes the bars by a hair (4 cm, 5 cm). A map like that does not happen:
-  walls seen from afar come with the floor before them. A coherent test
-  (each trial's own spot erased within 2 m, walls and floor) is running.
-  The weakness it shows is still real: when nothing fits well for many
-  stands, the filter takes the first lookalike that just passes.
+  walls seen from afar come with the floor before them. The coherent test
+  (GF6, 2026-11-25: each trial's own spot erased within 2 m, walls and
+  floor, 5 carries a house) fails as well: with the check on, a false pose
+  in 5 of 10 (4.1–6.2 m off), 3 found once the duck walked out of the
+  erased disc (216–220 s), 2 never, and "not on my map" said in none;
+  with it off, a false pose in 9 of 10 (2.5–6.1 m). On the twin a view
+  fits somewhere to 3–5 cm wherever the duck stands: across these stands
+  the best fit anywhere has a median of 4.4 cm off the map and 3.5 cm on
+  the whole map, so six stands in a row past 5 cm hardly happen. Nor does
+  any bar on the verdict's own measures (its fit, the stand before, the
+  stands it took, the rival's mass) part the 34 false verdicts of GF5 and
+  GF6 from the 246 right ones; some false ones fit to under 1 cm. The
+  check works on the real recordings and not on the twin's boxy rooms,
+  and what fails in both is the same: the filter has no place for "none
+  of these".
 - **How the search starts, lost** (GF5, 2026-11-24/25, one binary, three
   arms paired in turn, 2 houses, 4 runs an arm a house, 48 carries and 48
   falls an arm). Before walking, the search turns in place to look all

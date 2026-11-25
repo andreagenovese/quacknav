@@ -91,8 +91,12 @@ carta, mai su una papera fisica; i dettagli sono in
   cancellata entro 1 m dai punti di trasporto, è stato detto solo in 2 su
   10 e il filtro ha indicato un posto a 0,9–4,7 m in 7: la mappa
   cancellata teneva i muri lontani che la papera vede e perdeva il
-  pavimento sotto di lei, una mappa che nessuna stanza dà; una prova
-  coerente è in corso. Niente avvia ancora una mappa della stanza nuova.
+  pavimento sotto di lei, una mappa che nessuna stanza dà. Cancellata in
+  modo coerente (2 m attorno al punto di ogni prova, muri e pavimento) non
+  è stato detto in nessuna delle 10, e il filtro ha indicato un posto a
+  4,1–6,2 m in 5 (9 su 10 col controllo spento): sul gemello una vista
+  combacia da qualche parte entro 3–5 cm ovunque stia la papera. Niente
+  avvia ancora una mappa della stanza nuova.
 - **Da persa, il primo giro di sguardo della papera è più corto.** La
   ricerca girava sul posto finché un quarto mostrava 1,5 m di pavimento
   libero; ora si ferma a 0,8 m (`QK_SEARCH_SCAN_ENOUGH_M`, 1,5 come
