@@ -96,6 +96,10 @@ del processo.
 | `MAPLOC_GRID_FILTER_DEBUG` | presente = accesa (qualsiasi valore) | `maploc/src/mapper.rs` | `MAPLOC_GRID_FILTER_DEBUG`: the grid filter prints every stand, every walking second and every verdict to stderr, with the time each took. |
 | `MAPLOC_GRID_FILTER_FIT` | numero (default 0.04) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, the last stands' joined view may have at the place of the verdict. |
 | `MAPLOC_GRID_FILTER_MASS` | numero (default 0.9) | `maploc/src/mapper.rs` | The grid filter: the share of the belief asked within 15 cm of its peak before a verdict. |
+| `MAPLOC_GRID_FILTER_NONE` | numero (default 0.0) | `maploc/src/mapper.rs` | The grid filter: 1 adds "none of these", the duck where the map has nothing, beside the map's places; 0 leaves it out. |
+| `MAPLOC_GRID_FILTER_NONE_FLOOR` | numero (default 0.0) | `maploc/src/mapper.rs` | The grid filter: "none of these" scores no cell's view better than this mean distance to the walls, in metres (0: as it is). |
+| `MAPLOC_GRID_FILTER_NONE_MASS` | numero (default 0.9) | `maploc/src/mapper.rs` | The grid filter: the share of "none of these" past which the duck is off its map. |
+| `MAPLOC_GRID_FILTER_NONE_PRIOR` | numero (default 0.2) | `maploc/src/mapper.rs` | The grid filter: the share of the belief "none of these" starts with and gets back at every view. |
 | `MAPLOC_GRID_FILTER_OFF` | numero (default 6.0) | `maploc/src/mapper.rs` | The grid filter: how many stands in a row must see nothing the map holds anywhere before the mapper says the duck is off its map; 0 never says it. |
 | `MAPLOC_GRID_FILTER_OFF_FIT` | numero (default 0.05) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, past which a stand's joined view fits nowhere on the map. |
 | `MAPLOC_GRID_FILTER_ONLY` | un valore | `maploc/src/mapper.rs` | `MAPLOC_GRID_FILTER_ONLY`: when the grid filter searches alone — `auto` (default) after a carry or a fall, `heading` after a sit too, `carry` after a carry only, `1` always, `0` never. |

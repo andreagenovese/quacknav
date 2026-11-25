@@ -94,6 +94,10 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_GRID_FILTER_DEBUG` | set = on (any value) | `maploc/src/mapper.rs` | `MAPLOC_GRID_FILTER_DEBUG`: the grid filter prints every stand, every walking second and every verdict to stderr, with the time each took. |
 | `MAPLOC_GRID_FILTER_FIT` | number (default 0.04) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, the last stands' joined view may have at the place of the verdict. |
 | `MAPLOC_GRID_FILTER_MASS` | number (default 0.9) | `maploc/src/mapper.rs` | The grid filter: the share of the belief asked within 15 cm of its peak before a verdict. |
+| `MAPLOC_GRID_FILTER_NONE` | number (default 0.0) | `maploc/src/mapper.rs` | The grid filter: 1 adds "none of these", the duck where the map has nothing, beside the map's places; 0 leaves it out. |
+| `MAPLOC_GRID_FILTER_NONE_FLOOR` | number (default 0.0) | `maploc/src/mapper.rs` | The grid filter: "none of these" scores no cell's view better than this mean distance to the walls, in metres (0: as it is). |
+| `MAPLOC_GRID_FILTER_NONE_MASS` | number (default 0.9) | `maploc/src/mapper.rs` | The grid filter: the share of "none of these" past which the duck is off its map. |
+| `MAPLOC_GRID_FILTER_NONE_PRIOR` | number (default 0.2) | `maploc/src/mapper.rs` | The grid filter: the share of the belief "none of these" starts with and gets back at every view. |
 | `MAPLOC_GRID_FILTER_OFF` | number (default 6.0) | `maploc/src/mapper.rs` | The grid filter: how many stands in a row must see nothing the map holds anywhere before the mapper says the duck is off its map; 0 never says it. |
 | `MAPLOC_GRID_FILTER_OFF_FIT` | number (default 0.05) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, past which a stand's joined view fits nowhere on the map. |
 | `MAPLOC_GRID_FILTER_ONLY` | a value | `maploc/src/mapper.rs` | `MAPLOC_GRID_FILTER_ONLY`: when the grid filter searches alone — `auto` (default) after a carry or a fall, `heading` after a sit too, `carry` after a carry only, `1` always, `0` never. |
