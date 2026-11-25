@@ -27,6 +27,9 @@ lost at a trial's end is booted home again for the next.
 `FINDME_GIVE_UP=1`: a trial ends when the go_to's job fails (nothing
 searches after that), and `gave_up_s` says when: for a duck carried where
 the map has nothing (`MAPLOC_DEBUG_ERASE`), which should say so soon.
+`FINDME_ERASE_M=<m>`: before each trial, the file `MAPLOC_DEBUG_ERASE`
+names is rewritten to erase this far around that trial's spot only (walls
+and floor alike, as a room the map never saw), not around every spot.
 """
 import json, math, os, re, shutil, socket, subprocess, sys, time
 
@@ -44,6 +47,7 @@ HOME_KEYS = ("the map frozen, navigating", "the map is frozen; navigating", "the
 SHOVE = json.loads(os.environ.get("FINDME_SHOVE", '{"vy": 1.2, "wx": 8.0}'))
 CARRY = os.environ.get("FINDME_CARRY", "hand")
 GIVE_UP = os.environ.get("FINDME_GIVE_UP") == "1"
+ERASE_M = float(os.environ.get("FINDME_ERASE_M", "0"))
 DOWN_Z = 0.08
 goals = list(truth["goals"].values())
 
@@ -162,6 +166,8 @@ def lost_at(t0):
 
 def trial(sim, k, kind, spot, nxt):
     sx, sy = spot
+    if ERASE_M > 0 and os.environ.get("MAPLOC_DEBUG_ERASE"):
+        open(os.environ["MAPLOC_DEBUG_ERASE"], "w").write(f"{ERASE_M}\n{sx} {sy}\n")
     yaw_to = math.remainder(k * math.pi / 2 + math.pi / 4, math.tau)
     call("robot.go_to", {"stop": True})
     time.sleep(8)
