@@ -1909,6 +1909,35 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   24, niente di sbagliato in nessuno dei due. Nelle stanze squadrate del
   gemello un posto simile combacia con una vista di tre quarti di giro
   quanto con una stretta. Lasciato spento.
+- **Un'accensione a freddo senza direzione** (2026-11-26,
+  `MAPLOC_GRID_FILTER_COLD=1`, spento di default). Accesa senza una
+  direzione portata dal giroscopio, il filtro tiene tutte le direzioni (a
+  passi di 4°), salta i secondi di camminata e si restringe ai soliti ±14°
+  (passi di 2°) appena 0,95 della credenza sta in una finestra; un filtro
+  nato a freddo chiede 0,95 della credenza per un verdetto, non 0,9. Costo
+  sul Mac: 60–250 ms a sosta (23–25 ms con la direzione), memoria di picco
+  114 → 318 MB a passi di 2° prima dei passi più larghi; non misurato sulla
+  papera. Sulle registrazioni reali con la direzione buttata via
+  (`MAPLOC_DEBUG_NO_HEADING=1`, 72 trasporti): le ricerche vecchie da sole
+  5 giuste, 3 sbagliate; il filtro a freddo 20 giuste, 3 sbagliate, le
+  stesse tre che sbaglia ogni ricerca (a 0,9 della credenza: 22 giuste, 8
+  sbagliate). Con la mappa cancellata per 0,5 m attorno alla papera (36
+  trasporti): 2 pose false a circa 0,6 m, e "non è sulla mia mappa" solo 6
+  volte, dopo circa 230 s — sul giro intero qualche direzione combacia
+  quasi sempre entro 5 cm. Sul gemello (GF9, bracci appaiati, la papera
+  accesa con la mappa congelata nelle sei mete di casa_arredata e
+  casa_ingombra, due giri con le direzioni a 45° l'una dall'altra, 300 s
+  ciascuna):
+
+  | | i default | filtro a freddo |
+  |---|---|---|
+  | giuste | 20/24 | 24/24 |
+  | sbagliate | 1 (0,59 m) | 0 |
+  | mai | 3 | 0 |
+  | tempo mediano alla giusta (peggiore) | 137 s (261) | 69 s (123) |
+
+  Spento di default finché il costo non è misurato sulla CPU della papera
+  e il conteggio fuori mappa senza direzione non migliora.
 - **Come comincia la ricerca, da persa** (GF5, 2026-11-24/25, un solo
   binario, tre bracci appaiati a turno, 2 case, 4 corse per braccio per
   casa, 48 trasporti e 48 cadute per braccio). Prima di camminare la

@@ -1780,6 +1780,33 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   both, 78 → 96 s median, falls 20 → 21 of 24, nothing wrong in either.
   A lookalike in the twin's square rooms fits a view three quarters round
   as well as a narrow one. Left off.
+- **A cold boot with no heading** (2026-11-26, `MAPLOC_GRID_FILTER_COLD=1`,
+  off by default). Switched on with no heading the gyro carried, the
+  filter holds every direction (4° steps), skips the walking seconds and
+  narrows to the usual ±14° (2° steps) once 0.95 of the belief lies in one
+  window; a filter born cold asks 0.95 of the belief for a verdict, not
+  0.9. Cost on the Mac: 60–250 ms a stand (23–25 ms with a heading), peak
+  memory 114 → 318 MB at 2° steps before the coarser steps; not measured
+  on the duck. On the real recordings with the heading thrown away
+  (`MAPLOC_DEBUG_NO_HEADING=1`, 72 carries): the older searches alone 5
+  right, 3 wrong; the cold filter 20 right, 3 wrong, the same three every
+  search gets wrong (at 0.9 of the belief: 22 right, 8 wrong). With the map
+  erased 0.5 m round the duck (36 carries): 2 false poses about 0.6 m off,
+  and "not on my map" only 6 times, after about 230 s — over the whole
+  circle some direction nearly always fits within 5 cm. On the twin (GF9,
+  paired arms, the duck switched on with the frozen map at the six goals
+  of casa_arredata and casa_ingombra, two rounds with the headings 45°
+  apart, 300 s each):
+
+  | | the default | cold filter |
+  |---|---|---|
+  | right | 20/24 | 24/24 |
+  | wrong | 1 (0.59 m) | 0 |
+  | never | 3 | 0 |
+  | median time to right (worst) | 137 s (261) | 69 s (123) |
+
+  Off by default until the cost is measured on the duck's CPU and the
+  off-map count without a heading is better.
 - **How the search starts, lost** (GF5, 2026-11-24/25, one binary, three
   arms paired in turn, 2 houses, 4 runs an arm a house, 48 carries and 48
   falls an arm). Before walking, the search turns in place to look all

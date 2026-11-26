@@ -105,6 +105,16 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   asked, on the twin off the map false poses 8 → 6 of 10, within the
   runs' spread, and 18 s slower after a carry; the lookalikes fit views
   250–260° wide.
+- **A cold boot with no heading, off by default**
+  (`MAPLOC_GRID_FILTER_COLD=1`): the filter holds every direction until
+  the belief picks one, then narrows to ±14°. Switched on with the frozen
+  map at 24 spots on the twin: right 20 → 24, wrong 1 → 0, median 137 →
+  69 s; real recordings with the heading thrown away 5 → 20 right, wrong
+  3 → 3. Off the map it seldom says so (6 of 36). Lab knob
+  `MAPLOC_DEBUG_NO_HEADING=1` treats a carry as a cold boot.
+- **casa_storta**, a twin house with slanted walls, a cut corner, a bay,
+  round tables, a column and furniture turned at odd angles
+  (`scripts/twin/houses/gen.py` learns turned boxes and slanted walls).
 - **findme_bench**: `FINDME_GIVE_UP=1` ends a trial when the job fails;
   `FINDME_ERASE_M` erases the filter's map around each trial's own spot
   (`MAPLOC_DEBUG_ERASE`, replays and the lab only).

@@ -5009,10 +5009,16 @@ usa ([control-contract.it.md](control-contract.it.md); studio, "Decisione
   ha mai visto e riaccesa non ha direzione, quindi girano solo le ricerche
   di prima, che camminano e guardano per tutto il tempo (240 s, altri 720
   su una mappa congelata).
-  - [ ] Il filtro senza direzione: tutte le direzioni invece di ±14°,
-        circa 12 volte il lavoro per sosta — misurare il costo sul Mac e
-        sulla CPU della papera prima di tutto.
-  - [ ] Il conto "fuori mappa" su quello, misurato sulle registrazioni
-        reali con la mappa cancellata e la direzione buttata via.
+  - [x] Il filtro senza direzione: tutte le direzioni a 4° finché la
+        credenza non ne sceglie una, poi ±14° (`MAPLOC_GRID_FILTER_COLD=1`,
+        spento). Mac 60–250 ms a sosta; gemello 24/24 giuste contro 20/24,
+        mediana 69 s contro 137 s; registrazioni reali 20 giuste contro 5
+        (2026-11-26).
+  - [ ] Il suo costo sulla CPU della papera, poi acceso di default.
+  - [x] Il conto "fuori mappa" su quello, misurato sulle registrazioni
+        reali con la mappa cancellata e la direzione buttata via: debole, 6
+        su 36 dopo circa 230 s, 2 pose false.
+  - [ ] Una regola fuori mappa migliore per il filtro a freddo (sul giro
+        intero c'è sempre una direzione che combacia entro 5 cm).
   - [ ] Poi cosa segue il verdetto: una mappa della stanza nuova (la mappa
         ombra tenuta come propria), e una mappa per stanza nella libreria.

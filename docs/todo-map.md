@@ -4664,10 +4664,15 @@ The rest is deferred, unchanged as the plan:
   fall in a session. A duck switched off, moved to a room the map never
   saw and switched on has no heading, so the older searches run alone and
   walk and look for the whole budget (240 s, 720 more on a frozen map).
-  - [ ] The filter with no heading: every direction instead of ±14°,
-        about 12 times the work per stand — measure the cost on the Mac
-        and on the duck's CPU before anything else.
-  - [ ] The off-map count on it, measured on the real recordings with the
-        map erased and with the heading thrown away.
+  - [x] The filter with no heading: every direction at 4° until the
+        belief picks one, then ±14° (`MAPLOC_GRID_FILTER_COLD=1`, off).
+        Mac 60–250 ms a stand; twin 24/24 right vs 20/24, median 69 s vs
+        137 s; real recordings 20 right vs 5 (2026-11-26).
+  - [ ] Its cost on the duck's CPU, then on by default.
+  - [x] The off-map count on it, measured on the real recordings with the
+        map erased and with the heading thrown away: weak, 6 of 36 after
+        about 230 s, 2 false poses.
+  - [ ] A better off-map rule for the cold filter (the circle always has
+        some direction that fits within 5 cm).
   - [ ] Then what follows the verdict: a map of the new room (the shadow
         map kept as its own), and a map per room in the library.

@@ -117,6 +117,19 @@ carta, mai su una papera fisica; i dettagli sono in
   chiesti, sul gemello fuori mappa pose false da 8 a 6 su 10, dentro la
   dispersione delle corse, e 18 s più lenta dopo un trasporto; i posti
   simili combaciano con viste larghe 250–260°.
+- **Un'accensione a freddo senza direzione, spenta di default**
+  (`MAPLOC_GRID_FILTER_COLD=1`): il filtro tiene tutte le direzioni
+  finché la credenza non ne sceglie una, poi si restringe a ±14°. Accesa
+  con la mappa congelata in 24 punti del gemello: giuste 20 → 24,
+  sbagliate 1 → 0, mediana 137 → 69 s; registrazioni reali con la
+  direzione buttata via 5 → 20 giuste, sbagliate 3 → 3. Fuori mappa lo
+  dice di rado (6 su 36). La manopola di laboratorio
+  `MAPLOC_DEBUG_NO_HEADING=1` tratta un trasporto come un'accensione a
+  freddo.
+- **casa_storta**, una casa del gemello con muri inclinati, un angolo
+  smussato, un bovindo, tavoli tondi, una colonna e mobili girati ad
+  angoli diversi (`scripts/twin/houses/gen.py` impara scatole ruotate e
+  muri inclinati).
 - **findme_bench**: `FINDME_GIVE_UP=1` chiude una prova quando il lavoro
   fallisce; `FINDME_ERASE_M` cancella la mappa del filtro attorno al punto
   di ogni prova (`MAPLOC_DEBUG_ERASE`, solo replay e laboratorio).
