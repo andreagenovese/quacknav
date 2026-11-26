@@ -79,6 +79,17 @@
    "doc": "`MAPLOC_DEBUG_ERASE=<file>`: replays only."
   },
   {
+   "name": "MAPLOC_DEBUG_NO_HEADING",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DEBUG_NO_HEADING=1`, replays and the lab only: the carry as a cold boot, the gyro's heading thrown away."
+  },
+  {
    "name": "MAPLOC_DEBUG_TRUTH",
    "group": "MAPLOC",
    "read_as": "number (unset: none)",
@@ -199,6 +210,50 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "The grid filter: the mean distance to the walls, in metres, the earlier stands' views may have at the place of the verdict."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_COLD",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_GRID_FILTER_COLD=1`: at a boot on a saved map, where the gyro's heading means nothing in the map's frame, the grid filter runs over the whole circle (see `GridFilter::new_circle`)."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_COLD_MASS",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.95)",
+   "type": "number",
+   "default": "0.95",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter with no heading: the share of the belief asked within 15 cm of its peak before a verdict."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_COLD_NARROW",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.95)",
+   "type": "number",
+   "default": "0.95",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter with no heading: the share of the belief within the usual window round one heading past which it searches that window only."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_COLD_STEP",
+   "group": "MAPLOC",
+   "read_as": "number (default 4.0)",
+   "type": "number",
+   "default": "4.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter with no heading (a cold boot): the step, in degrees, of the headings round the whole circle."
   },
   {
    "name": "MAPLOC_GRID_FILTER_DEBUG",

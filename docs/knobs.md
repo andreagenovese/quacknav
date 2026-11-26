@@ -80,6 +80,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_CONFIRM_TRAVEL` | number (default 0.5) | `maploc/src/mapper.rs` | `MAPLOC_CONFIRM_TRAVEL` overrides it. |
 | `MAPLOC_CONTINUOUS` | set = on (any value) | `maploc/examples/replay.rs` |  |
 | `MAPLOC_DEBUG_ERASE` | a value; a value (script) | `maploc/src/mapper.rs`, `scripts/twin/houses/findme_bench.py` | `MAPLOC_DEBUG_ERASE=<file>`: replays only. |
+| `MAPLOC_DEBUG_NO_HEADING` | on only if 1 | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_NO_HEADING=1`, replays and the lab only: the carry as a cold boot, the gyro's heading thrown away. |
 | `MAPLOC_DEBUG_TRUTH` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_DEBUG_TRUTH=<file>`: lines "<session s> <x> <y> <yaw rad>", the true pose in the map's frame; |
 | `MAPLOC_DOUBT_AS_SIT` | on only if 1 | `maploc/src/mapper.rs` | A doubted pick-up is at least a sit: the pose is suspect until a window confirms it (cheap when it was not moved), searched near. |
 | `MAPLOC_DOWN_PULSES` | number (default 3) | `maploc/src/mapper.rs` | `MAPLOC_DOWN_PULSES=n` (3 by default, 0 = off as before 2026-11-18): n pick-ups while down, each within `MAPLOC_DOWN_PULSE_GAP_S` (3 s) of the one before, are a hand. |
@@ -91,6 +92,10 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_GRID_FILTER` | on unless 0 | `maploc/src/mapper.rs` | While lost on a map, a Bayes filter on the map's cells gathers every stand's view and every walking second (see `gridfilter`). |
 | `MAPLOC_GRID_FILTER_BACK` | number (default 1.0) | `maploc/src/mapper.rs` | The grid filter: how many stands before the verdict's the place must explain too (their joined views, carried back by odometry, fit there); 0 asks only the last stand. |
 | `MAPLOC_GRID_FILTER_BACK_FIT` | number (default 0.05) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, the earlier stands' views may have at the place of the verdict. |
+| `MAPLOC_GRID_FILTER_COLD` | on only if 1 | `maploc/src/mapper.rs` | `MAPLOC_GRID_FILTER_COLD=1`: at a boot on a saved map, where the gyro's heading means nothing in the map's frame, the grid filter runs over the whole circle (see `GridFilter::new_circle`). |
+| `MAPLOC_GRID_FILTER_COLD_MASS` | number (default 0.95) | `maploc/src/mapper.rs` | The grid filter with no heading: the share of the belief asked within 15 cm of its peak before a verdict. |
+| `MAPLOC_GRID_FILTER_COLD_NARROW` | number (default 0.95) | `maploc/src/mapper.rs` | The grid filter with no heading: the share of the belief within the usual window round one heading past which it searches that window only. |
+| `MAPLOC_GRID_FILTER_COLD_STEP` | number (default 4.0) | `maploc/src/mapper.rs` | The grid filter with no heading (a cold boot): the step, in degrees, of the headings round the whole circle. |
 | `MAPLOC_GRID_FILTER_DEBUG` | set = on (any value) | `maploc/src/mapper.rs` | `MAPLOC_GRID_FILTER_DEBUG`: the grid filter prints every stand, every walking second and every verdict to stderr, with the time each took. |
 | `MAPLOC_GRID_FILTER_FIT` | number (default 0.04) | `maploc/src/mapper.rs` | The grid filter: the mean distance to the walls, in metres, the last stands' joined view may have at the place of the verdict. |
 | `MAPLOC_GRID_FILTER_MASS` | number (default 0.9) | `maploc/src/mapper.rs` | The grid filter: the share of the belief asked within 15 cm of its peak before a verdict. |

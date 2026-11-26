@@ -1328,6 +1328,12 @@ impl Mapper {
             self.arm_suspicion();
         }
         self.search_afresh();
+        // `MAPLOC_DEBUG_NO_HEADING=1`, replays and the lab only: the carry
+        // as a cold boot, the gyro's heading thrown away.
+        if std::env::var("MAPLOC_DEBUG_NO_HEADING").is_ok_and(|v| v == "1") {
+            self.heading_live = false;
+            self.carried_heading = false;
+        }
         self.untrusted = true;
         notes.push(Note::Untrusted);
     }
@@ -2112,14 +2118,17 @@ impl Mapper {
         // The heading: the pose's own, carried by the gyro since the mapper
         // last tracked — across a carry, a sit or a fall alike. Not on a
         // saved map nothing was tracked on yet, where nothing carried it.
-        if !self.heading_live || !self.mapped() || self.pending_reloc.is_some() {
+        // With no heading (`MAPLOC_GRID_FILTER_COLD=1`): the filter over
+        // the whole circle, at a boot on a saved map.
+        let circle = !self.heading_live && filter_cold() && self.booting;
+        if !(self.heading_live || circle) || !self.mapped() || self.pending_reloc.is_some() {
             return false;
         }
         if self.gf.as_ref().is_none_or(|f| !f.fits(grid)) {
             if !self.is_shadow {
                 erase_for_the_lab(grid);
             }
-            self.gf = crate::gridfilter::GridFilter::new(grid, filter_cfg());
+            self.gf = if circle { crate::gridfilter::GridFilter::new_circle(grid, filter_cfg()) } else { crate::gridfilter::GridFilter::new(grid, filter_cfg()) };
         }
         self.gf.is_some()
     }
@@ -5446,7 +5455,23 @@ fn filter_cfg() -> crate::gridfilter::GridFilterConfig {
     // degrees, searched in steps of 2.
     let half = envf32("MAPLOC_GRID_FILTER_YAW_DEG", 14.0);
     cfg.yaw_steps = (half / cfg.yaw_step_rad.to_degrees()).round().max(1.0) as i32;
+    // The grid filter with no heading (a cold boot): the step, in degrees,
+    // of the headings round the whole circle.
+    cfg.circle_step_rad = envf32("MAPLOC_GRID_FILTER_COLD_STEP", 4.0).max(1.0).to_radians();
+    // The grid filter with no heading: the share of the belief within the
+    // usual window round one heading past which it searches that window only.
+    cfg.circle_narrow_mass = envf32("MAPLOC_GRID_FILTER_COLD_NARROW", 0.95);
+    // The grid filter with no heading: the share of the belief asked within
+    // 15 cm of its peak before a verdict.
+    cfg.circle_mass = envf32("MAPLOC_GRID_FILTER_COLD_MASS", 0.95);
     cfg
+}
+
+/// `MAPLOC_GRID_FILTER_COLD=1`: at a boot on a saved map, where the gyro's
+/// heading means nothing in the map's frame, the grid filter runs over the
+/// whole circle (see `GridFilter::new_circle`). Off: it waits for a heading.
+fn filter_cold() -> bool {
+    std::env::var("MAPLOC_GRID_FILTER_COLD").is_ok_and(|v| v == "1")
 }
 /// `MAPLOC_DEBUG_ERASE=<file>`: replays only. The grid filter is built on
 /// the map with everything within a distance of some points back to

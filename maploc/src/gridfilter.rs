@@ -91,6 +91,20 @@ pub struct GridFilterConfig {
     /// that follows a narrow view along the walk must then fit all round
     /// too. 0 asks nothing.
     pub min_span_deg: f32,
+    /// With no heading at all (a cold boot: the duck may have been turned
+    /// while off), the filter is built over the whole circle in steps of
+    /// `circle_step_rad` (see [`GridFilter::new_circle`]), the walking
+    /// seconds left out, and narrows to the usual window round the heading
+    /// the belief has chosen once `circle_narrow_mass` of it stands within
+    /// that window.
+    pub circle_step_rad: f32,
+    pub circle_narrow_mass: f32,
+    /// A verdict of a filter born with no heading asks this much of the
+    /// belief within `radius_m` instead of `mass`: some 12 times the
+    /// headings hold as many more lookalikes. On the 72 real carries with
+    /// the heading thrown away (2026-11-26): at 0.9, 22 right and 5 wrong
+    /// besides the 3 every search gets wrong; at 0.95, 19 right and none.
+    pub circle_mass: f32,
     /// A point's distance to the walls counts up to this.
     pub clamp_m: f32,
     pub wall_fp: i16,
@@ -121,6 +135,9 @@ impl Default for GridFilterConfig {
             none_prior: 0.2,
             none_mass: 0.9,
             min_span_deg: 0.0,
+            circle_step_rad: 4.0_f32.to_radians(),
+            circle_narrow_mass: 0.95,
+            circle_mass: 0.95,
             clamp_m: 0.10,
             wall_fp: 150,
             free_fp: -50,
@@ -144,6 +161,15 @@ pub struct GridFilter {
     /// The share of the belief on "none of these" (`GridFilterConfig::none`).
     none: f32,
     nd: usize,
+    /// The heading offsets: `bias + (k - steps) * step` for `k < nd`. The
+    /// config's window round the gyro's hint (bias 0), or the whole circle
+    /// (`circle`) until it narrows round the heading it has chosen.
+    steps: i32,
+    step: f32,
+    bias: f32,
+    circle: bool,
+    /// Born over the whole circle (it keeps the stricter verdict once narrowed).
+    cold: bool,
     /// The odometry-carried pose at the last view.
     prev: Option<Pose2>,
     stands: u32,
@@ -199,9 +225,59 @@ impl GridFilter {
             return None;
         }
         let nd = (2 * cfg.yaw_steps + 1) as usize;
-        let mut f = Self { cfg, w, h, cell: g.cell, x0: g.x_range.0, y0: g.y_range.0, dist, free, n_free, belief: Vec::new(), none: 0.0, nd, prev: None, stands: 0, first: None, turned: 0.0, last_stand: None, past: std::collections::VecDeque::new() };
+        let mut f = Self { cfg, w, h, cell: g.cell, x0: g.x_range.0, y0: g.y_range.0, dist, free, n_free, belief: Vec::new(), none: 0.0, nd, steps: cfg.yaw_steps, step: cfg.yaw_step_rad, bias: 0.0, circle: false, cold: false, prev: None, stands: 0, first: None, turned: 0.0, last_stand: None, past: std::collections::VecDeque::new() };
         f.restart();
         Some(f)
+    }
+
+    /// A filter with no heading to go by: every heading of the circle, in
+    /// steps of `circle_step_rad`. Some 11 times a stand's work at 2°
+    /// (250–280 ms on the Mac against 23–25 ms, real recordings,
+    /// 2026-11-26), so 4° steps and no walking seconds until it narrows.
+    pub fn new_circle(grid: &mut OccupancyGrid, cfg: GridFilterConfig) -> Option<Self> {
+        let mut f = Self::new(grid, cfg)?;
+        f.step = cfg.circle_step_rad;
+        f.steps = (std::f32::consts::PI / f.step).floor() as i32;
+        // One heading fewer than the full span when it would close the
+        // circle on itself (−180° and +180° are one).
+        f.nd = (2 * f.steps + 1).min((std::f32::consts::TAU / f.step).round() as i32) as usize;
+        (f.circle, f.cold) = (true, true);
+        f.restart();
+        Some(f)
+    }
+
+    /// Whether the headings searched are still the whole circle.
+    pub fn is_circle(&self) -> bool {
+        self.circle
+    }
+
+    /// The whole circle no longer: once `circle_narrow_mass` of the belief
+    /// stands within the usual window round its heaviest heading, the
+    /// filter goes on over that window alone, at the usual step.
+    fn narrow(&mut self) {
+        let n = self.w * self.h;
+        let marg: Vec<f64> = (0..self.nd).map(|k| self.belief[k * n..(k + 1) * n].iter().map(|&v| f64::from(v)).sum()).collect();
+        let total: f64 = marg.iter().sum();
+        let Some(kb) = (0..self.nd).max_by(|&a, &b| marg[a].total_cmp(&marg[b])) else { return };
+        let centre = self.delta(kb);
+        let half = self.cfg.yaw_steps as f32 * self.cfg.yaw_step_rad + 0.5 * self.step;
+        let within: f64 = (0..self.nd).filter(|&k| wrap_pi(self.delta(k) - centre).abs() <= half).map(|k| marg[k]).sum();
+        if total <= 0.0 || within / total < f64::from(self.cfg.circle_narrow_mass) {
+            return;
+        }
+        let (old, old_nd, old_step, old_steps, old_bias) = (std::mem::take(&mut self.belief), self.nd, self.step, self.steps, self.bias);
+        (self.steps, self.step, self.bias, self.circle) = (self.cfg.yaw_steps, self.cfg.yaw_step_rad, centre, false);
+        self.nd = (2 * self.steps + 1) as usize;
+        let mut belief = vec![0.0f32; self.nd * n];
+        for k in 0..self.nd {
+            // The old heading nearest this one; its plane shared among the
+            // new headings that fall on it.
+            let d = wrap_pi(self.delta(k) - old_bias);
+            let ko = ((d / old_step).round() as i32 + old_steps).rem_euclid(old_nd as i32) as usize;
+            belief[k * n..(k + 1) * n].copy_from_slice(&old[ko * n..(ko + 1) * n]);
+        }
+        self.belief = belief;
+        self.normalise_with(true);
     }
 
     /// Whether the filter was built on a grid of this shape.
@@ -298,7 +374,7 @@ impl GridFilter {
     }
 
     fn delta(&self, k: usize) -> f32 {
-        (k as i32 - self.cfg.yaw_steps) as f32 * self.cfg.yaw_step_rad
+        self.bias + (k as i32 - self.steps) as f32 * self.step
     }
 
     /// The map's cells and "none of these" back to a sum of one; `keep_none`
@@ -422,6 +498,9 @@ impl GridFilter {
     /// hint): `pts` in the body's frame there. A stand's view, or a walking
     /// second's (`walk`), which weighs less.
     pub fn observe(&mut self, at: Pose2, pts: &[(f32, f32)], walk: bool) {
+        if walk && self.circle {
+            return;
+        }
         self.advance(at);
         self.prev = Some(at);
         if pts.is_empty() {
@@ -477,6 +556,9 @@ impl GridFilter {
                     }
                 }
             }
+        }
+        if !walk && self.circle {
+            self.narrow();
         }
         if !walk {
             self.stands += 1;
@@ -561,10 +643,15 @@ impl GridFilter {
             return None;
         }
         let (i, j) = (((pose.1 - self.y0) / self.cell).floor() as i32, ((pose.0 - self.x0) / self.cell).floor() as i32);
-        let k = ((wrap_pi(pose.2 - hint) / self.cfg.yaw_step_rad).round() as i32).clamp(-self.cfg.yaw_steps, self.cfg.yaw_steps);
+        let k = ((wrap_pi(pose.2 - hint - self.bias) / self.step).round() as i32).clamp(-self.steps, self.steps);
         let mut best: Option<(f32, Pose2)> = None;
-        for dk in (k - 1).max(-self.cfg.yaw_steps)..=(k + 1).min(self.cfg.yaw_steps) {
-            let yaw = hint + dk as f32 * self.cfg.yaw_step_rad;
+        // At the circle's coarse step, the fine step's headings in between.
+        let (fine, sub) = if self.circle { (self.cfg.yaw_step_rad, (self.step / self.cfg.yaw_step_rad).round().max(1.0) as i32) } else { (self.step, 1) };
+        for dk in (k * sub - sub)..=(k * sub + sub) {
+            if !self.circle && (dk < -self.steps || dk > self.steps) {
+                continue;
+            }
+            let yaw = hint + self.bias + dk as f32 * fine;
             let off = self.offsets(pts, yaw);
             for a in (i - r).max(0)..=(i + r).min(self.h as i32 - 1) {
                 for b in (j - r).max(0)..=(j + r).min(self.w as i32 - 1) {
@@ -589,7 +676,7 @@ impl GridFilter {
             return None;
         }
         let peak = self.peak(at.2);
-        if peak.mass < self.cfg.mass {
+        if peak.mass < if self.cold { self.cfg.circle_mass } else { self.cfg.mass } {
             return None;
         }
         let (resid, pose) = self.fit(composite, peak.pose, at.2)?;
@@ -684,6 +771,34 @@ mod tests {
         }
         let (pose, p) = verdict.expect("a verdict before the walk ends");
         assert!((pose.0 - p.0).hypot(pose.1 - p.1) < 0.12, "verdict {pose:?} for truth {p:?}");
+    }
+
+    /// A cold boot: the odometry's frame turned 92° from the map's, so the
+    /// gyro's heading says nothing. Over the whole circle the belief finds
+    /// the place and the heading, and narrows to the usual window.
+    #[test]
+    fn with_no_heading_the_whole_circle_finds_the_place() {
+        let mut g = room();
+        let mut f = GridFilter::new_circle(&mut g, GridFilterConfig::default()).expect("free floor");
+        assert!(f.is_circle());
+        let truth: Vec<Pose2> = vec![(0.5, 0.3, 0.0), (0.8, 0.3, 0.6), (1.0, 0.5, 1.5), (0.9, 0.9, 2.4), (0.6, 1.2, 1.6), (0.6, 1.5, 0.4), (0.4, 1.0, -1.2), (0.5, 0.5, -0.4)];
+        let (th, off) = (1.6f32, (1.7f32, -0.4f32));
+        let (c, s) = (th.cos(), th.sin());
+        let mut verdict = None;
+        for &p in &truth {
+            let at = (c * p.0 - s * p.1 + off.0, s * p.0 + c * p.1 + off.1, p.2 + th);
+            let v = view(p);
+            f.observe(at, &v, false);
+            if let Some((pose, _, _)) = f.verdict(at, &v) {
+                verdict = Some((pose, p));
+                break;
+            }
+            f.remember(at, &v);
+        }
+        let (pose, p) = verdict.expect("a verdict before the walk ends");
+        assert!(!f.is_circle(), "narrowed before the verdict");
+        assert!((pose.0 - p.0).hypot(pose.1 - p.1) < 0.12, "verdict {pose:?} for truth {p:?}");
+        assert!(wrap_pi(pose.2 - p.2).abs() < 0.1, "heading {} for {}", pose.2, p.2);
     }
 
     /// The same walk, but what the duck saw at the stands before fits
