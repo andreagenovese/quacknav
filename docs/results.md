@@ -1767,6 +1767,19 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   each view to 1–4 cm as the duck walks. A view from the sensor's narrow
   wedge, a metre long, in the twin's square rooms, is not enough to tell
   them apart. Left off.
+- **Wider views before a verdict, tried** (2026-11-26,
+  `MAPLOC_GRID_FILTER_MIN_SPAN=<deg>`, off by default). The verdict asks
+  the last three stands' joined view to see that much of the circle round
+  the duck. On the real recordings, where the duck never turns all round,
+  it only costs: 180° gives 52 right, 5 wrong (from 53 and 7), 240° 21
+  right. On the twin (GF8, paired arms, the defaults beside it) with the
+  search's first look turning all four quarters (`QK_SEARCH_FULL_SCAN=1`)
+  and 240°: off the map as in GF6, false poses 8 → 6 of 10 (the defaults
+  gave 3 in GF7, so within the runs' spread), the wrong verdicts' views
+  250–260° and still fitting to 3–4 cm; on the whole map carries 24/24
+  both, 78 → 96 s median, falls 20 → 21 of 24, nothing wrong in either.
+  A lookalike in the twin's square rooms fits a view three quarters round
+  as well as a narrow one. Left off.
 - **How the search starts, lost** (GF5, 2026-11-24/25, one binary, three
   arms paired in turn, 2 houses, 4 runs an arm a house, 48 carries and 48
   falls an arm). Before walking, the search turns in place to look all

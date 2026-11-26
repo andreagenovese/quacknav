@@ -100,6 +100,11 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   costs nothing on the whole map and with the map erased says "not on my
   map" sooner (28–46 s) with no false pose; on the twin, off the map, false
   poses 3 → 7 of 10, the lookalike following the walk view after view.
+- **Wider views before a verdict, tried and off by default**
+  (`MAPLOC_GRID_FILTER_MIN_SPAN`): with the first look all round and 240°
+  asked, on the twin off the map false poses 8 → 6 of 10, within the
+  runs' spread, and 18 s slower after a carry; the lookalikes fit views
+  250–260° wide.
 - **findme_bench**: `FINDME_GIVE_UP=1` ends a trial when the job fails;
   `FINDME_ERASE_M` erases the filter's map around each trial's own spot
   (`MAPLOC_DEBUG_ERASE`, replays and the lab only).

@@ -30,6 +30,7 @@
 
 use crate::accumulator::{AccumulatorConfig, WindowAccumulator};
 use crate::grid::OccupancyGrid;
+use crate::gridfilter::span_deg;
 use crate::pipeline::Slam;
 use crate::pose_graph::{between, compose, wrap_pi};
 use crate::relocalize::{RelocalizeConfig, relocalize_against_grid, score_pose};
@@ -2196,13 +2197,13 @@ impl Mapper {
         let Some((place, peak, resid)) = f.verdict(at, composite) else {
             if dbg {
                 let p = f.peak(at.2);
-                eprintln!("    filter t {t_s:.1}: no verdict, the joined view fits {:?} at the peak", f.fit(composite, p.pose, at.2).map(|r| r.0));
+                eprintln!("    filter t {t_s:.1}: no verdict, the joined view ({:.0}°) fits {:?} at the peak", span_deg(composite), f.fit(composite, p.pose, at.2).map(|r| r.0));
             }
             f.remember(at, composite);
             return;
         };
         if dbg {
-            eprintln!("    filter t {t_s:.1}: verdict ({:.2},{:.2},{:.0}°) mass {:.2} fit {resid:.3}", place.0, place.1, place.2.to_degrees(), peak.mass);
+            eprintln!("    filter t {t_s:.1}: verdict ({:.2},{:.2},{:.0}°) mass {:.2} fit {resid:.3}, view {:.0}°", place.0, place.1, place.2.to_degrees(), peak.mass, span_deg(composite));
         }
         // Where the duck is now: the stand's place, carried by the odometry
         // since the stand began.
@@ -5438,6 +5439,9 @@ fn filter_cfg() -> crate::gridfilter::GridFilterConfig {
     // The grid filter: the share of "none of these" past which the duck is
     // off its map.
     cfg.none_mass = envf32("MAPLOC_GRID_FILTER_NONE_MASS", 0.9);
+    // The grid filter: the share of the circle, in degrees, the last
+    // stands' joined view must see before a verdict; 0 asks nothing.
+    cfg.min_span_deg = envf32("MAPLOC_GRID_FILTER_MIN_SPAN", 0.0);
     // The grid filter: the heading window each side of the gyro's hint, in
     // degrees, searched in steps of 2.
     let half = envf32("MAPLOC_GRID_FILTER_YAW_DEG", 14.0);
@@ -5585,14 +5589,6 @@ impl StopBuilder {
 }
 
 /// How much of the circle around the origin the points cover, in 10° bins.
-fn span_deg(pts: &[(f32, f32)]) -> f32 {
-    let mut bins = [false; 36];
-    for &(x, y) in pts {
-        let a = y.atan2(x).to_degrees().rem_euclid(360.0);
-        bins[((a / 10.0) as usize).min(35)] = true;
-    }
-    bins.iter().filter(|b| **b).count() as f32 * 10.0
-}
 
 /// `MAPLOC_SHADOW_ANY=1`: see `Mapper::shadow_on_any_loss`.
 fn shadow_any() -> bool {

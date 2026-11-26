@@ -86,6 +86,11 @@ pub struct GridFilterConfig {
     pub none_floor_m: f32,
     pub none_prior: f32,
     pub none_mass: f32,
+    /// The verdict asks the stands' joined view to see at least this much
+    /// of the circle round the duck, in degrees (10° bins); a lookalike
+    /// that follows a narrow view along the walk must then fit all round
+    /// too. 0 asks nothing.
+    pub min_span_deg: f32,
     /// A point's distance to the walls counts up to this.
     pub clamp_m: f32,
     pub wall_fp: i16,
@@ -115,6 +120,7 @@ impl Default for GridFilterConfig {
             none_floor_m: 0.0,
             none_prior: 0.2,
             none_mass: 0.9,
+            min_span_deg: 0.0,
             clamp_m: 0.10,
             wall_fp: 150,
             free_fp: -50,
@@ -579,6 +585,9 @@ impl GridFilter {
         if self.stands < self.cfg.min_stands || (at.0 - first.0).hypot(at.1 - first.1) < self.cfg.min_travel_m {
             return None;
         }
+        if self.cfg.min_span_deg > 0.0 && span_deg(composite) < self.cfg.min_span_deg {
+            return None;
+        }
         let peak = self.peak(at.2);
         if peak.mass < self.cfg.mass {
             return None;
@@ -601,6 +610,17 @@ impl GridFilter {
         }
         Some((pose, peak, resid))
     }
+}
+
+/// How much of the circle round the duck a view sees: its points' bearings
+/// in 10° bins, the bins hit times ten.
+pub fn span_deg(pts: &[(f32, f32)]) -> f32 {
+    let mut bins = [false; 36];
+    for &(x, y) in pts {
+        let a = y.atan2(x).to_degrees().rem_euclid(360.0);
+        bins[((a / 10.0) as usize).min(35)] = true;
+    }
+    bins.iter().filter(|b| **b).count() as f32 * 10.0
 }
 
 #[cfg(test)]

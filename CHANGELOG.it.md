@@ -112,6 +112,11 @@ carta, mai su una papera fisica; i dettagli sono in
   "non è sulla mia mappa" prima (28–46 s) senza pose false; sul gemello,
   fuori mappa, pose false da 3 a 7 su 10, col posto simile che segue la
   camminata vista dopo vista.
+- **Viste più larghe prima di un verdetto, provate e spente di default**
+  (`MAPLOC_GRID_FILTER_MIN_SPAN`): col primo sguardo tutto attorno e 240°
+  chiesti, sul gemello fuori mappa pose false da 8 a 6 su 10, dentro la
+  dispersione delle corse, e 18 s più lenta dopo un trasporto; i posti
+  simili combaciano con viste larghe 250–260°.
 - **findme_bench**: `FINDME_GIVE_UP=1` chiude una prova quando il lavoro
   fallisce; `FINDME_ERASE_M` cancella la mappa del filtro attorno al punto
   di ogni prova (`MAPLOC_DEBUG_ERASE`, solo replay e laboratorio).

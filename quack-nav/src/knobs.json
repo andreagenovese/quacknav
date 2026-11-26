@@ -235,6 +235,17 @@
    "doc": "The grid filter: the share of the belief asked within 15 cm of its peak before a verdict."
   },
   {
+   "name": "MAPLOC_GRID_FILTER_MIN_SPAN",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the share of the circle, in degrees, the last stands' joined view must see before a verdict; 0 asks nothing."
+  },
+  {
    "name": "MAPLOC_GRID_FILTER_NONE",
    "group": "MAPLOC",
    "read_as": "number (default 0.0)",

@@ -1894,6 +1894,21 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   ogni vista entro 1–4 cm mentre la papera cammina. Una vista dello
   spicchio stretto del sensore, lunga un metro, nelle stanze squadrate del
   gemello, non basta a distinguerli. Lasciato spento.
+- **Viste più larghe prima di un verdetto, provate** (2026-11-26,
+  `MAPLOC_GRID_FILTER_MIN_SPAN=<gradi>`, spento di default). Il verdetto
+  chiede che la vista unita delle ultime tre soste veda tanta parte del
+  cerchio attorno alla papera. Sulle registrazioni reali, dove la papera
+  non gira mai su sé stessa, costa soltanto: 180° dà 52 giuste e 5
+  sbagliate (da 53 e 7), 240° 21 giuste. Sul gemello (GF8, bracci
+  appaiati, i default accanto) col primo sguardo della ricerca che gira
+  tutti e quattro i quarti (`QK_SEARCH_FULL_SCAN=1`) e 240°: fuori mappa
+  come in GF6, pose false 8 → 6 su 10 (i default ne davano 3 in GF7,
+  quindi dentro la dispersione delle corse), con viste da 250–260° nei
+  verdetti sbagliati che combaciano ancora entro 3–4 cm; sulla mappa
+  intera trasporti 24/24 entrambi, 78 → 96 s mediani, cadute 20 → 21 su
+  24, niente di sbagliato in nessuno dei due. Nelle stanze squadrate del
+  gemello un posto simile combacia con una vista di tre quarti di giro
+  quanto con una stretta. Lasciato spento.
 - **Come comincia la ricerca, da persa** (GF5, 2026-11-24/25, un solo
   binario, tre bracci appaiati a turno, 2 case, 4 corse per braccio per
   casa, 48 trasporti e 48 cadute per braccio). Prima di camminare la
