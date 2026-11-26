@@ -31,7 +31,15 @@ map and the pose.
 A box is (name, x0, x1, y0, y1, h); a seventh field makes it a cylinder
 of radius (x1 - x0) / 2 ("cyl") or raises its bottom to that height (a
 number: a table top, in the scene only, not an obstacle at the duck's
-height).
+height), or ("rot", yaw) turns it by yaw radians about its centre.
+
+And `casa_storta` (2026-11-26), a house as users have them rather than as
+a grid draws them: an outer wall at an angle, a cut corner and a bay
+window, a partition that leans, a column and round tables, a sofa, an
+armchair, a bed and a bookcase each at its own angle. Every other twin
+house is boxes square to one frame, and in their square rooms a narrow
+view fits a lookalike as well as the true place (docs/results.md, GF7
+and GF8).
 
 Writes, per house: <robot dir>/<name>.xml and scene_<name>.xml (MuJoCo),
 <out>/<name>.toml (maploc evaluate truth, cm), <out>/<name>.world.json
@@ -354,6 +362,69 @@ def house_nuova_l():
     return boxes, [], rooms, goals, ["toybox", "pouf"]
 
 
+def wall_seg(name, a, b, doors=()):
+    """A wall from a to b at any angle, minus the doors (metres along it from
+    a), as boxes turned to it; the ends reach T/2 past a and b so that
+    walls meeting at a corner close it."""
+    import math
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+    yaw = math.atan2(uy, ux)
+    cuts, s = [], 0.0
+    for d0, d1 in sorted(doors) + [(L, L)]:
+        if d0 - s > 1e-6:
+            cuts.append((s - (T / 2 if s == 0.0 else 0.0), d0 + (T / 2 if d0 == L else 0.0)))
+        s = d1
+    out = []
+    for k, (s0, s1) in enumerate(cuts):
+        m = (s0 + s1) / 2
+        cx, cy = a[0] + ux * m, a[1] + uy * m
+        out.append((f"{name}_{k}", cx - (s1 - s0) / 2, cx + (s1 - s0) / 2, cy - T / 2, cy + T / 2, H, ("rot", yaw)))
+    return out
+
+
+def turned(name, cx, cy, length, width, h, deg):
+    import math
+    return (name, cx - length / 2, cx + length / 2, cy - width / 2, cy + width / 2, h, ("rot", math.radians(deg)))
+
+
+def round_(name, cx, cy, r, h):
+    return (name, cx - r, cx + r, cy - r, cy + r, h, "cyl")
+
+
+def house_storta():
+    """Three rooms in a shell with no two walls alike: the south wall
+    straight, the east one leaning in, the north-east corner cut, a bay
+    window on the north-west. A kitchen north-west behind a wall that
+    climbs 11 degrees, a bedroom south-west behind a partition leaning 11
+    degrees off the vertical, and an open living room with a column, a
+    round dining table and a sofa, an armchair and a bookcase each turned
+    its own way."""
+    bounds(-4.5, 4.5, -3.5, 3.5)
+    shell = [(-4.2, -3.3), (3.6, -3.3), (4.3, -0.5), (4.3, 1.6), (2.6, 3.3), (-2.0, 3.3), (-3.3, 3.0), (-4.2, 2.0)]
+    boxes = []
+    for k in range(len(shell)):
+        boxes += wall_seg(f"wO{k}", shell[k], shell[(k + 1) % len(shell)])
+    boxes += wall_seg("wKit", (-4.2, 0.3), (-1.2, 0.85), [(1.2, 2.1)])      # kitchen | bedroom, rising
+    boxes += wall_seg("wBed", (-2.0, -3.3), (-1.2, 0.85), [(1.0, 1.85)])    # bedroom | living, leaning
+    boxes += [
+        # kitchen: a counter along the north wall, a round table
+        ("counter", -1.9, -0.3, 2.8, 3.2, 0.45), round_("kit_table", -3.0, 1.6, 0.4, 0.40),
+        # bedroom: the bed turned 10 degrees, a wardrobe in the corner
+        turned("bed", -3.3, -1.3, 1.2, 2.0, 0.45, 10.0), ("armadio", -4.1, -3.0, -3.2, -2.8, 0.50),
+        # living: a column, the sofa at 25 degrees, an armchair at -40, a
+        # pouf, a round dining table, the bookcase along the cut corner
+        round_("column", 0.8, 0.6, 0.15, 0.50), turned("sofa", 1.0, -2.2, 1.8, 0.8, 0.40, 25.0),
+        turned("armchair", 3.1, -1.6, 0.7, 0.7, 0.40, -40.0), round_("pouf", 2.0, -1.0, 0.22, 0.30),
+        round_("dining", 1.8, 1.9, 0.45, 0.40), turned("bookcase", 3.24, 2.24, 1.2, 0.35, 0.50, -45.0),
+        round_("plant", 3.95, 0.9, 0.2, 0.35),
+    ]
+    rooms = {"kitchen": [-4.2, -1.2, 0.6, 3.3], "bedroom": [-4.2, -1.4, -3.3, 0.5], "living": [-1.2, 4.3, -3.3, 3.3]}
+    goals = {"kitchen": [-2.2, 2.1], "bedroom": [-2.05, -1.2], "living": [0.5, -0.6], "east": [3.4, 0.2],
+             "dining": [2.6, 1.4], "home": [0.0, 0.0]}
+    return boxes, [], rooms, goals, ["pouf"]
+
+
 def house_nuova_open():
     """An open plan, 7 x 5 m of it, and a 0.8 m hallway north to two bedrooms."""
     bounds(-4.0, 4.0, -3.0, 4.5)
@@ -391,10 +462,22 @@ def write(name, house):
             g.append(f'    <geom name="{n}" type="cylinder" size="{(x1-x0)/2:.3f} {h/2:.3f}" '
                      f'pos="{(x0+x1)/2:.3f} {(y0+y1)/2:.3f} {h/2:.3f}" material="{mat}" contype="1" conaffinity="1"/>')
             continue
+        if extra and isinstance(extra[0], tuple) and extra[0][0] == "rot":
+            g.append(f'    <geom name="{n}" type="box" size="{(x1-x0)/2:.3f} {(y1-y0)/2:.3f} {h/2:.3f}" '
+                     f'pos="{(x0+x1)/2:.3f} {(y0+y1)/2:.3f} {h/2:.3f}" euler="0 0 {extra[0][1]:.5f}" material="{mat}" contype="1" conaffinity="1"/>')
+            continue
         z0 = extra[0] if extra else 0.0
         g.append(f'    <geom name="{n}" type="box" size="{(x1-x0)/2:.3f} {(y1-y0)/2:.3f} {(h-z0)/2:.3f}" '
                  f'pos="{(x0+x1)/2:.3f} {(y0+y1)/2:.3f} {(h+z0)/2:.3f}" material="{mat}" contype="1" conaffinity="1"/>')
     # What the scoring knows: everything standing on the floor (a cylinder as its square).
+    # A turned box: its four corners, for the truth's walls and the polygons.
+    import math
+    def corners(b):
+        n, x0, x1, y0, y1, h, (_, yaw) = b
+        cx, cy, hx, hy = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+        c, s_ = math.cos(yaw), math.sin(yaw)
+        return [(cx + c * px - s_ * py, cy + s_ * px + c * py) for px, py in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy))]
+    polys = [(b[0], corners(b), b[5]) for b in boxes if len(b) > 6 and isinstance(b[6], tuple)]
     boxes = [b[:6] for b in boxes if len(b) == 6 or b[6] == "cyl"]
     for u in unmapped:
         if u[1] == "box":
@@ -422,6 +505,10 @@ def write(name, house):
         a, b, c, d = x0 * 100, x1 * 100, y0 * 100, y1 * 100
         segs += [f"    [{a:.1f}, {c:.1f}, {b:.1f}, {c:.1f}],  # {n} S", f"    [{b:.1f}, {c:.1f}, {b:.1f}, {d:.1f}],  # {n} E",
                  f"    [{b:.1f}, {d:.1f}, {a:.1f}, {d:.1f}],  # {n} N", f"    [{a:.1f}, {d:.1f}, {a:.1f}, {c:.1f}],  # {n} W"]
+    for (n, cs, h) in polys:
+        for k in range(4):
+            (xa, ya), (xb, yb) = cs[k], cs[(k + 1) % 4]
+            segs.append(f"    [{xa*100:.1f}, {ya*100:.1f}, {xb*100:.1f}, {yb*100:.1f}],  # {n} {k}")
     (OUT / f"{name}.toml").write_text(
         f"# Ground truth for {name}, cm and degrees, room frame == MuJoCo world frame.\n"
         "walls = [\n" + "\n".join(segs) + "\n]\n\nstart = [0.0, 0.0, 0.0]\nkidnap = [200.0, -200.0, 180.0]\n")
@@ -431,10 +518,12 @@ def write(name, house):
     names = keys if len(rooms) <= len(keys) else list(rooms)
     world = {"source": f"{name}, generated", "bounds": [X0 - 0.3, X1 + 0.3, Y0 - 0.3, Y1 + 0.3], "start": [0.0, 0.0, 0.0],
              "holes": [list(h) for h in holes], "rooms": {k: v for k, v in zip(names, rooms.values())},
-             "boxes": [[n, x0, x1, y0, y1] for (n, x0, x1, y0, y1, h) in boxes if h > 0.03], "low": low}
+             "boxes": [[n, x0, x1, y0, y1] for (n, x0, x1, y0, y1, h) in boxes if h > 0.03], "low": low,
+             "polys": [[n, [list(c) for c in cs]] for (n, cs, h) in polys if h > 0.03]}
     (OUT / f"{name}.world.json").write_text(json.dumps(world, indent=1))
     (OUT / f"{name}.truth.json").write_text(json.dumps({"holes": holes, "rooms": rooms, "goals": goals,
                                                         "boxes": [[n, x0, x1, y0, y1, h] for (n, x0, x1, y0, y1, h) in boxes],
+                                                        "polys": [[n, [list(c) for c in cs], h] for (n, cs, h) in polys],
                                                         "unmapped": [list(u) for u in unmapped], "movers": movers}, indent=1))
     print(name, len(boxes), "boxes,", len(holes), "holes")
 
@@ -443,6 +532,6 @@ OUT.mkdir(parents=True, exist_ok=True)
 HOUSES = {"casa_libera": house_libera, "casa_arredata": house_arredata, "casa_grande": house_grande, "casa_ingombra": house_ingombra,
           "casa_viva": house_viva, "casa_porta": house_porta, "casa_gente": house_gente,
           "pollen_vslam": house_pollen_vslam, "pollen_salotto": house_pollen_salotto,
-          "casa_nuova_l": house_nuova_l, "casa_nuova_open": house_nuova_open}
+          "casa_nuova_l": house_nuova_l, "casa_nuova_open": house_nuova_open, "casa_storta": house_storta}
 for name in sys.argv[3:] or ["casa_libera", "casa_arredata"]:
     write(name, HOUSES[name]())
