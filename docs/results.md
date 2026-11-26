@@ -1805,6 +1805,14 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   | never | 3 | 0 |
   | median time to right (worst) | 137 s (261) | 69 s (123) |
 
+  In casa_storta (GF11, the same test on the map the duck explored there
+  in GF10, three sessions, 0 falls, 77–84% of each room's floor known):
+  the default 11/12 right, 1 wrong; the cold filter 11/12 right, 1 wrong;
+  median 108 → 57 s (worst 202 → 84 s). Both wrong ones are 0.32 m off
+  against the bench's 0.30 m bar, not a lookalike elsewhere: there every
+  pose sits 0.1–0.3 m off the truth (0.04–0.15 m in the square houses),
+  as the duck's own pose did while it explored (0.11–0.13 m).
+
   Off by default until the cost is measured on the duck's CPU and the
   off-map count without a heading is better.
 - **How the search starts, lost** (GF5, 2026-11-24/25, one binary, three

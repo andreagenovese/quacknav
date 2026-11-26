@@ -1936,6 +1936,15 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   | mai | 3 | 0 |
   | tempo mediano alla giusta (peggiore) | 137 s (261) | 69 s (123) |
 
+  In casa_storta (GF11, la stessa prova sulla mappa che la papera ci ha
+  esplorato in GF10, tre sessioni, 0 cadute, 77–84% del pavimento di ogni
+  stanza noto): i default 11/12 giuste, 1 sbagliata; il filtro a freddo
+  11/12 giuste, 1 sbagliata; mediana 108 → 57 s (peggiore 202 → 84 s).
+  Entrambe le sbagliate sono a 0,32 m contro la soglia di 0,30 m del
+  banco, non un posto simile altrove: lì ogni posa sta a 0,1–0,3 m dalla
+  verità (0,04–0,15 m nelle case squadrate), come la posa della papera
+  stessa mentre esplorava (0,11–0,13 m).
+
   Spento di default finché il costo non è misurato sulla CPU della papera
   e il conteggio fuori mappa senza direzione non migliora.
 - **Come comincia la ricerca, da persa** (GF5, 2026-11-24/25, un solo
