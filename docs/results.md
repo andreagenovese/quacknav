@@ -1646,6 +1646,30 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   gyro's heading is 9–13° off late in s3). Both sets were looked at to
   choose it, and they are cuts of two recordings: a claim on these 72, not
   beyond.
+- **Three of those knobs are defaults now** (2026-11-27): the ToF ceiling
+  (`MAPLOC_TOF_CEILING`, 0.40 m: returns higher than that are dropped, as
+  Pollen's maploc does), the floor slope (`MAPLOC_TOF_FLOOR_SLOPE`, 0.03)
+  and the carried heading window of the older searches
+  (`MAPLOC_CARRY_YAW_DEG`, 8°); 0 turns each off. The same 72 cases on the
+  plain defaults, the replay's `MIN_WINDOW_BEAMS=25` alone (a pad-driven
+  duck stops with fewer beams than quack-navd's sweep gives):
+
+  | | right | 15–17 cm | wrong | never | median time |
+  |---|---|---|---|---|---|
+  | the defaults before | 34 | 0 | 6 (22–37 cm) | 32 | 19–64 s |
+  | the three on (the defaults now) | **57** | 4 | 3 (24, 37, 89 cm) | 8 | 19–21 s |
+  | without the ceiling | 36 | 2 | 6 | 28 | 18–21 s |
+  | without the floor slope | 52 | 1 | 3 | 16 | 21 s |
+  | without the heading window | 57 | 4 | 4 (+97 cm) | 7 | 19–21 s |
+  | the earlier lab set (+ 2.5 cm cells and the looser tracking bars) | 53 | 4 | 3 | 12 | 62–64 s |
+  | Pollen's maploc 0.21.1 | 50 | 0 | 3 (35, 35, 61 cm) | 19 | |
+
+  The ceiling is most of it. Why was not measured; the guess is that
+  returns from above the duck's head (a table's top, a shelf) fall where
+  a 2-D map cannot hold them alike from every side. The 2.5 cm cells (4× the grid on the duck) and
+  the tracking bars are not needed and stay off. The quack-rl bench (60
+  seeds) and the 600-seed shields are identical per episode before and
+  after (they do not run the mapper's projection).
 - **A/B on the twin**, one binary, 2 houses, 4 rounds, a side 48 carries,
   48 falls and 48 carries from a fall; the filter arm ran
   `MAPLOC_GRID_FILTER_ONLY=heading`, which after a carry or a fall is what

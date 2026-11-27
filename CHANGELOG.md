@@ -33,6 +33,13 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Changed
 
+- **What the ToF sees above 0.40 m no longer goes in the map, and a
+  carried duck searches near the gyro's heading.** Three knobs on by
+  default: `MAPLOC_TOF_CEILING` 0.40 m, `MAPLOC_TOF_FLOOR_SLOPE` 0.03,
+  `MAPLOC_CARRY_YAW_DEG` 8° (0 turns each off). On Pollen's real
+  recordings (72 kidnaps) the duck finds itself 57 times instead of 34
+  (Pollen's maploc: 50), with 3 wrong beyond 20 cm (Pollen: 3).
+
 - **Lost on its map, the duck finds itself with a filter over the whole
   map.** The searches so far asked one view at a time where it fits and
   gated the answer; through the sensor's wedge a view fits in several

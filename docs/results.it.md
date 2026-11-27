@@ -1763,6 +1763,32 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   di 9–13° verso la fine di s3). Per sceglierla si sono guardati entrambi
   i gruppi di casi, e sono tagli di due sole registrazioni: vale per
   questi 72, non oltre.
+- **Tre di quelle manopole ora sono default** (2026-11-27): il soffitto
+  del ToF (`MAPLOC_TOF_CEILING`, 0,40 m: i ritorni più alti si scartano,
+  come fa il maploc di Pollen), la pendenza del pavimento
+  (`MAPLOC_TOF_FLOOR_SLOPE`, 0,03) e la finestra di direzione portata delle
+  ricerche di prima (`MAPLOC_CARRY_YAW_DEG`, 8°); 0 spegne ciascuna. Gli
+  stessi 72 casi coi soli default, più il `MIN_WINDOW_BEAMS=25` del ripasso
+  (una papera guidata dal pad si ferma con meno raggi di quelli che dà il
+  giro di testa di quack-navd):
+
+  | | giuste | 15–17 cm | sbagliate | mai | tempo mediano |
+  |---|---|---|---|---|---|
+  | i default di prima | 34 | 0 | 6 (22–37 cm) | 32 | 19–64 s |
+  | le tre accese (i default ora) | **57** | 4 | 3 (24, 37, 89 cm) | 8 | 19–21 s |
+  | senza il soffitto | 36 | 2 | 6 | 28 | 18–21 s |
+  | senza la pendenza del pavimento | 52 | 1 | 3 | 16 | 21 s |
+  | senza la finestra di direzione | 57 | 4 | 4 (+97 cm) | 7 | 19–21 s |
+  | il gruppo di laboratorio di prima (+ celle da 2,5 cm e soglie di tracciamento più larghe) | 53 | 4 | 3 | 12 | 62–64 s |
+  | il maploc 0.21.1 di Pollen | 50 | 0 | 3 (35, 35, 61 cm) | 19 | |
+
+  Il grosso lo fa il soffitto. Il perché non è misurato; l'ipotesi è che
+  i ritorni da sopra la testa della papera (il piano di un tavolo, una
+  mensola) cadano dove una mappa 2-D non può tenerli uguali da ogni lato. Le celle da 2,5 cm (4 volte la griglia
+  sulla papera) e le soglie di tracciamento non servono e restano spente.
+  Il bench di quack-rl (60 seed) e gli scudi su 600 seed sono identici
+  episodio per episodio prima e dopo (non passano dalla proiezione del
+  mapper).
 - **A/B sul gemello**, un solo binario, 2 case, 4 tornate, per lato 48
   trasporti, 48 cadute e 48 trasporti da caduta; il braccio col filtro
   girava con `MAPLOC_GRID_FILTER_ONLY=heading`, che dopo un trasporto o

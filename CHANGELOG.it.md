@@ -36,6 +36,14 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Modificato
 
+- **Quel che il ToF vede sopra 0,40 m non entra più nella mappa, e una
+  papera trasportata cerca vicino alla direzione del giroscopio.** Tre
+  manopole accese di default: `MAPLOC_TOF_CEILING` 0,40 m,
+  `MAPLOC_TOF_FLOOR_SLOPE` 0,03, `MAPLOC_CARRY_YAW_DEG` 8° (0 spegne
+  ciascuna). Sulle registrazioni reali di Pollen (72 sequestri) la papera
+  si ritrova 57 volte invece di 34 (il maploc di Pollen: 50), con 3
+  sbagliate oltre 20 cm (Pollen: 3).
+
 - **Persa sulla sua mappa, la papera si ritrova con un filtro su tutta la
   mappa.** Le ricerche di prima chiedevano a una vista alla volta dove
   combacia e ne filtravano la risposta; attraverso il cuneo del sensore
