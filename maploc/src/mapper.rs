@@ -1045,9 +1045,10 @@ fn island_spot_m() -> f32 {
     std::env::var("MAPLOC_ISLAND_SPOT_M").ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0)
 }
 
-/// `MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`.
+/// `MAPLOC_CARRY_YAW_DEG` (default 8 since 2026-11-27, 0 = the whole
+/// circle): see `Mapper::search_cfg`.
 fn carry_yaw_deg() -> f32 {
-    std::env::var("MAPLOC_CARRY_YAW_DEG").ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0)
+    std::env::var("MAPLOC_CARRY_YAW_DEG").ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(8.0)
 }
 
 fn sit_near() -> bool {
@@ -4154,7 +4155,9 @@ mod tests {
 
         // Kidnap: odometry still reads the origin, but the robot now really
         // stands at (0.8, 0.5, 0.9) — its scans are the room seen from
-        // there, expressed in the body frame odometry believes in.
+        // there, expressed in the body frame odometry believes in. The
+        // gyro saw the turn (the heading odometry carries), the position
+        // nobody saw.
         let truth = (0.8, 0.5, 0.9);
         let mut next_frame = t;
         let end = t + 20.0;
@@ -4163,7 +4166,7 @@ mod tests {
             mapper.observe(
                 t,
                 MapperSample {
-                    odom: (0.0, 0.0, 0.0),
+                    odom: (0.0, 0.0, truth.2),
                     moving: false,
                     sitting: false,
                     fallen: false,
@@ -4643,7 +4646,9 @@ mod tests {
     fn a_sit_after_a_fall_searches_everywhere_again() {
         let (mut mapper, mut notes, mut t) = fallen_in_lumpy_room();
         older_searches(&mut mapper);
-        let odom = (-0.9, 0.4, 2.0);
+        // The gyro carries the heading through the carry (-1.2 where it
+        // stands), the position nobody saw.
+        let odom = (-0.9, 0.4, -1.2);
         for _ in 0..50 {
             mapper.observe(t, MapperSample { odom, moving: false, sitting: true, fallen: false }, &mut notes);
             t += 0.02;
@@ -4837,7 +4842,9 @@ mod tests {
     fn a_picked_up_duck_finds_itself_walking() {
         let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
         older_searches(&mut mapper);
-        let odom = (-0.9, 0.4, 2.0);
+        // The gyro carries the heading through the carry (-1.2 where it
+        // stands), the position nobody saw.
+        let odom = (-0.9, 0.4, -1.2);
         for _ in 0..150 {
             mapper.set_held(true, false, t, &mut notes);
             mapper.observe(t, MapperSample { odom, moving: false, sitting: false, fallen: false }, &mut notes);
@@ -4930,7 +4937,9 @@ mod tests {
     fn a_duck_picked_up_while_down_finds_itself_walking() {
         let (mut mapper, mut notes, mut t) = localized_in(furnished_room_scan);
         older_searches(&mut mapper);
-        let odom = (-0.9, 0.4, 2.0);
+        // The gyro carries the heading through the carry (-1.2 where it
+        // stands), the position nobody saw.
+        let odom = (-0.9, 0.4, -1.2);
         for _ in 0..50 {
             mapper.observe(t, MapperSample { odom, moving: false, sitting: false, fallen: true }, &mut notes);
             t += 0.02;

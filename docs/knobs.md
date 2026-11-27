@@ -75,7 +75,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_CARRIED_ACCEPT` | on only if 1 | `maploc/src/mapper.rs` | At boot, how far the body must have moved between the window that nominated a candidate and the one that confirms it. |
 | `MAPLOC_CARRIED_ACCEPT_LEAD` | number (default 99) | `maploc/src/mapper.rs` | `MAPLOC_CARRIED_ACCEPT_LEAD` (99 by default: no rival at all): hits the carried hypothesis must lead its runner-up by to be believed. |
 | `MAPLOC_CARRIED_AFTER` | number (default 6) | `maploc/src/mapper.rs` | `MAPLOC_CARRIED_AFTER=n`: the windows that refute the carried pose before the search widens (see `MapperConfig::carried_after_windows`); 0 keeps the search near and the give-up, as before 2026-11-09. |
-| `MAPLOC_CARRY_YAW_DEG` | number (default 0.0) | `maploc/src/mapper.rs` | `MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`. |
+| `MAPLOC_CARRY_YAW_DEG` | number (default 8.0) | `maploc/src/mapper.rs` | `MAPLOC_CARRY_YAW_DEG` (default 8 since 2026-11-27, 0 = the whole circle): see `Mapper::search_cfg`. |
 | `MAPLOC_CELL` | number (unset: none) | `maploc/src/pipeline.rs` | `MAPLOC_CELL` (experiment, 2026-11-19): the submaps' and the render's cell size, metres (default 0.05; Pollen's maploc draws at 0.025). |
 | `MAPLOC_CONFIRM_TRAVEL` | number (default 0.5) | `maploc/src/mapper.rs` | `MAPLOC_CONFIRM_TRAVEL` overrides it. |
 | `MAPLOC_CONTINUOUS` | set = on (any value) | `maploc/examples/replay.rs` |  |
@@ -157,10 +157,10 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_STOP_MIN_SPAN_DEG` | number (default 60.0) | `maploc/src/mapper.rs` |  |
 | `MAPLOC_STOP_VIEWS` | on only if 1 | `maploc/src/mapper.rs` | `MAPLOC_STOP_VIEWS=1`: see `Mapper::stop_search`. |
 | `MAPLOC_TOF_AXIAL` | set = on (any value) | `maploc/src/bench.rs` | Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much. |
-| `MAPLOC_TOF_CEILING` | a value | `maploc/src/flat.rs` | Experiment knobs (2026-11-19, Pollen's maploc drops returns above 0.40 m and past 2.0 m), unset = nothing dropped. |
-| `MAPLOC_TOF_FLOOR_MARGIN` | a value | `maploc/src/flat.rs` | `MAPLOC_TOF_FLOOR_SLOPE` (with `MAPLOC_TOF_FLOOR_MARGIN`, 0.03): a return lower than margin + slope × range is the floor, as in Pollen's projection — pitch error grows into height with range, and the floor's returns draw… |
-| `MAPLOC_TOF_FLOOR_SLOPE` | a value | `maploc/src/flat.rs` | `MAPLOC_TOF_FLOOR_SLOPE` (with `MAPLOC_TOF_FLOOR_MARGIN`, 0.03): a return lower than margin + slope × range is the floor, as in Pollen's projection — pitch error grows into height with range, and the floor's returns draw… |
-| `MAPLOC_TOF_MAX_RANGE` | a value | `maploc/src/flat.rs` |  |
+| `MAPLOC_TOF_CEILING` | number (default 0.40) | `maploc/src/flat.rs` | `MAPLOC_TOF_CEILING` (default 0.40 m, since 2026-11-27): returns higher than this are dropped, as Pollen's maploc does. |
+| `MAPLOC_TOF_FLOOR_MARGIN` | a value | `maploc/src/flat.rs` | with `MAPLOC_TOF_FLOOR_MARGIN`, 0.03): a return lower than margin + slope × range is the floor, as in Pollen's projection — pitch error grows into height with range, and the floor's returns draw streaks along the beams. |
+| `MAPLOC_TOF_FLOOR_SLOPE` | number (default 0.03) | `maploc/src/flat.rs` | `MAPLOC_TOF_FLOOR_SLOPE` (default 0.03, since 2026-11-27; with `MAPLOC_TOF_FLOOR_MARGIN`, 0.03): a return lower than margin + slope × range is the floor, as in Pollen's projection — pitch error grows into height with ran… |
+| `MAPLOC_TOF_MAX_RANGE` | a value | `maploc/src/flat.rs` | `MAPLOC_TOF_MAX_RANGE` (experiment, unset = no limit). |
 | `MAPLOC_TOF_PITCH_DEG` | number (unset: none) | `maploc/src/bench.rs` | Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much. |
 | `MAPLOC_TRACK_ADAPT_CAP` | number | `maploc/src/mapper.rs` |  |
 | `MAPLOC_TRACK_ADAPT_Q` | number | `maploc/src/mapper.rs` | The bar from this house's own noise floor: a quantile of the residuals the tracking's match has reached lately, never under the configured bar (the twin's 2 cm sits at its own 25th centile; a real ToF room's at 3.8 cm, w… |
