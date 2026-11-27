@@ -5613,8 +5613,6 @@ impl StopBuilder {
     }
 }
 
-/// How much of the circle around the origin the points cover, in 10° bins.
-
 /// `MAPLOC_SHADOW_ANY=1`: see `Mapper::shadow_on_any_loss`.
 fn shadow_any() -> bool {
     std::env::var("MAPLOC_SHADOW_ANY").is_ok_and(|v| v == "1")
