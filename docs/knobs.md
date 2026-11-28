@@ -241,7 +241,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `OUT_SESSION` | a path, or a value | `maploc/examples/evaluate.rs` | `OUT_SESSION=<file>`: the map this replay built, saved the way the robot saves one — so a bench run and a live run are scored by the same tools (quacksat's mapquality.py, dump_frame). |
 | `POLICY_DIR` | a value (script) | `scripts/twin/houses/run_house.py` |  |
 | `PORT` | a value (script) | `scripts/rl/twin_ab.py` |  |
-| `POSEERR_DT` | a value (script) | `scripts/twin/houses/findme_bench.py`, `scripts/twin/houses/poseerr.py` |  |
+| `POSEERR_DT` | a value (script) | `scripts/twin/pollen/mapd_poseerr.py`, `scripts/twin/houses/findme_bench.py`, `scripts/twin/houses/poseerr.py` |  |
 | `PROPTEST_CASES` | number (default 256) | `quack-nav/tests/route_properties.rs` | `PROPTEST_CASES=5000` for a long hunt. |
 | `QN_REPO` | a value (script) | `scripts/twin/houses/findme_bench.py`, `scripts/twin/houses/run_house.py` |  |
 | `QUACK_NAV_SOCKET` | a value (script) | `scripts/twin/viewer/body_with_map.py` |  |
