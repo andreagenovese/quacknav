@@ -43,6 +43,9 @@ carta, mai su una papera fisica; i dettagli sono in
   ciascuna). Sulle registrazioni reali di Pollen (72 sequestri) la papera
   si ritrova 57 volte invece di 34 (il maploc di Pollen: 50), con 3
   sbagliate oltre 20 cm (Pollen: 3).
+  Sul gemello: percorsi 48/48 come prima (5 cadute invece di 3, tutte
+  recuperate), si ritrova 27/36 come prima, esplora casa_ingombra al 72%
+  in 30 min invece del 51–55%.
 
 - **Persa sulla sua mappa, la papera si ritrova con un filtro su tutta la
   mappa.** Le ricerche di prima chiedevano a una vista alla volta dove

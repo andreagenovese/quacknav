@@ -39,6 +39,9 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   `MAPLOC_CARRY_YAW_DEG` 8° (0 turns each off). On Pollen's real
   recordings (72 kidnaps) the duck finds itself 57 times instead of 34
   (Pollen's maploc: 50), with 3 wrong beyond 20 cm (Pollen: 3).
+  On the twin: journeys 48/48 as before (5 falls instead of 3, all
+  recovered), finding itself 27/36 as before, exploring casa_ingombra
+  72% mapped in 30 min instead of 51–55%.
 
 - **Lost on its map, the duck finds itself with a filter over the whole
   map.** The searches so far asked one view at a time where it fits and

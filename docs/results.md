@@ -1670,6 +1670,26 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   the tracking bars are not needed and stay off. The quack-rl bench (60
   seeds) and the 600-seed shields are identical per episode before and
   after (they do not run the mapper's projection).
+
+  On the twin (2026-11-27, viewer on, daemon 0.17.6 + set v8, BAM, the
+  pick-up detector on), the defaults now against the defaults before:
+
+  | | before | now |
+  |---|---|---|
+  | journeys, 2 houses × 4 rounds (against local main) | 48/48, 3 falls | 48/48, 5 falls |
+  | finds itself, P9 maps, 36 a side (carry, fall, carry from a fall) | 27 right, 0 wrong, 6 down | 27 right, 2 wrong or unnoticed, 6 down |
+  | explores from nothing, 30 min, casa_ingombra | 51–55% mapped, 0 falls | 72% mapped, 1 fall |
+  | explores from nothing, 30 min, casa_storta | 68% mapped | 66% mapped |
+
+  The journeys arrive all, as before; the two extra falls are in
+  casa_ingombra, all recovered, and why was not looked at (4 rounds; it
+  may be noise). Carries are 12/12 on both sides; the 2 wrong ones are
+  after a fall in casa_arredata. In casa_ingombra the bedroom goes from
+  21% to 61% of its floor known and the bath from 9% to 82%; one session
+  a house, a hint, not a measure. The real recordings are where the gain
+  is; the twin's ToF has no table tops above the duck's head, so the
+  ceiling has little to drop there.
+
 - **A/B on the twin**, one binary, 2 houses, 4 rounds, a side 48 carries,
   48 falls and 48 carries from a fall; the filter arm ran
   `MAPLOC_GRID_FILTER_ONLY=heading`, which after a carry or a fall is what
@@ -1836,6 +1856,15 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   against the bench's 0.30 m bar, not a lookalike elsewhere: there every
   pose sits 0.1–0.3 m off the truth (0.04–0.15 m in the square houses),
   as the duck's own pose did while it explored (0.11–0.13 m).
+
+  The off-map verdict there is weak (GF12, the defaults before 2026-11-27, 2 m of
+  the map erased round the place the duck is carried to, 5 carries on
+  each of the two casa_storta maps): it said "not on my map" 2 times of
+  10, found itself anyway 2 times, and believed a place elsewhere 6
+  times, 2.1–6.3 m off. A skewed house has lookalike corners, not only a
+  square one. On the whole map (no erasing) the same maps gave 17/18 and
+  14/18 right; the misses are a duck left down or 0.36–0.37 m off.
+
 
   Off by default until the cost is measured on the duck's CPU and the
   off-map count without a heading is better.

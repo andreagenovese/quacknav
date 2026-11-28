@@ -1789,6 +1789,27 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   Il bench di quack-rl (60 seed) e gli scudi su 600 seed sono identici
   episodio per episodio prima e dopo (non passano dalla proiezione del
   mapper).
+
+  Sul gemello (2026-11-27, viewer acceso, demone 0.17.6 + set v8, BAM,
+  rilevatore di sollevamento acceso), i default di ora contro quelli di
+  prima:
+
+  | | prima | ora |
+  |---|---|---|
+  | percorsi, 2 case × 4 tornate (contro il main locale) | 48/48, 3 cadute | 48/48, 5 cadute |
+  | si ritrova, mappe P9, 36 per lato (trasporto, caduta, trasporto da caduta) | 27 giuste, 0 sbagliate, 6 a terra | 27 giuste, 2 sbagliate o non accorte, 6 a terra |
+  | esplora da zero, 30 min, casa_ingombra | 51–55% mappato, 0 cadute | 72% mappato, 1 caduta |
+  | esplora da zero, 30 min, casa_storta | 68% mappato | 66% mappato |
+
+  I percorsi arrivano tutti, come prima; le due cadute in più sono in
+  casa_ingombra, tutte recuperate, e il perché non è stato guardato (4
+  tornate; può essere rumore). I trasporti sono 12/12 da entrambi i lati;
+  le 2 sbagliate sono dopo una caduta in casa_arredata. In casa_ingombra
+  la camera passa dal 21% al 61% di pavimento noto e il bagno dal 9%
+  all'82%; una sessione per casa, un indizio, non una misura. Il guadagno
+  sta sulle registrazioni reali; il ToF del gemello non ha piani di tavolo
+  sopra la testa della papera, quindi lì il soffitto ha poco da scartare.
+
 - **A/B sul gemello**, un solo binario, 2 case, 4 tornate, per lato 48
   trasporti, 48 cadute e 48 trasporti da caduta; il braccio col filtro
   girava con `MAPLOC_GRID_FILTER_ONLY=heading`, che dopo un trasporto o
@@ -1970,6 +1991,15 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   banco, non un posto simile altrove: lì ogni posa sta a 0,1–0,3 m dalla
   verità (0,04–0,15 m nelle case squadrate), come la posa della papera
   stessa mentre esplorava (0,11–0,13 m).
+
+  Lì il verdetto "fuori mappa" è debole (GF12, i default di prima del
+  2026-11-27, 2 m di mappa cancellati attorno al posto dove la papera è
+  portata, 5 trasporti su ciascuna delle due mappe di casa_storta): ha
+  detto "non è sulla mia mappa" 2 volte su 10, si è ritrovata comunque 2
+  volte, e ha creduto a un posto altrove 6 volte, a 2,1–6,3 m. Una casa
+  storta ha angoli che si somigliano, non solo una quadrata. Su tutta la
+  mappa (niente cancellato) le stesse mappe hanno dato 17/18 e 14/18
+  giuste; le mancate sono una papera rimasta a terra o a 0,36–0,37 m.
 
   Spento di default finché il costo non è misurato sulla CPU della papera
   e il conteggio fuori mappa senza direzione non migliora.

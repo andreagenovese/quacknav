@@ -4674,5 +4674,11 @@ The rest is deferred, unchanged as the plan:
         about 230 s, 2 false poses.
   - [ ] A better off-map rule for the cold filter (the circle always has
         some direction that fits within 5 cm).
+  - [ ] The off-map verdict of the default searches in a skewed house:
+        2 of 10 in casa_storta, 6 false poses 2.1–6.3 m off (GF12,
+        2026-11-27).
+  - [ ] Why the twin's journeys fell 5 times instead of 3 with the ToF
+        ceiling, floor slope and heading window on (casa_ingombra, all
+        recovered; 2026-11-27).
   - [ ] Then what follows the verdict: a map of the new room (the shadow
         map kept as its own), and a map per room in the library.

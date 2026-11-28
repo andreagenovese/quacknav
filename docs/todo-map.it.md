@@ -5020,5 +5020,11 @@ usa ([control-contract.it.md](control-contract.it.md); studio, "Decisione
         su 36 dopo circa 230 s, 2 pose false.
   - [ ] Una regola fuori mappa migliore per il filtro a freddo (sul giro
         intero c'è sempre una direzione che combacia entro 5 cm).
+  - [ ] Il verdetto fuori mappa delle ricerche di default in una casa
+        storta: 2 su 10 in casa_storta, 6 pose false a 2,1–6,3 m (GF12,
+        2026-11-27).
+  - [ ] Perché i percorsi sul gemello sono caduti 5 volte invece di 3 con
+        soffitto del ToF, pendenza del pavimento e finestra di direzione
+        accesi (casa_ingombra, tutte recuperate; 2026-11-27).
   - [ ] Poi cosa segue il verdetto: una mappa della stanza nuova (la mappa
         ombra tenuta come propria), e una mappa per stanza nella libreria.
