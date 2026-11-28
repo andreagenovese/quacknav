@@ -47,6 +47,20 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Modificato
 
+- **Risposte oneste a chi comanda la papera** (trovate sul twin in
+  `casa_comune`, 2026-11-28). Una chiamata con un argomento che lo
+  strumento non prende viene rifiutata (`INVALID_PARAMS`, con la chiave e
+  quello che lo strumento prende) invece di essere ignorata: `robot.move`
+  con `walk_s` — la chiave di `robot.map_step` — camminava 0 s e
+  rispondeva fatto. `robot.where_am_i` dice `known: false` finché non è
+  deciso su quale mappa è la papera e la posa non è confermata lì: nei
+  primi secondi dopo l'accensione dava una posa vicino a (0, 0) sulla
+  mappa vuota che il ritorno a casa non aveva ancora giudicato.
+  `robot.map_explore` mentre un lavoro è in corso dice `started: false` e
+  perché, e una mappa nuova chiesta in quel momento viene rifiutata con il
+  modo di fermare prima il lavoro: rispondeva solo `running: true`, letto
+  come partito.
+
 - **Quel che il ToF vede sopra 0,40 m non entra più nella mappa, e una
   papera trasportata cerca vicino alla direzione del giroscopio.** Tre
   manopole accese di default: `MAPLOC_TOF_CEILING` 0,40 m,

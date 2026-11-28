@@ -660,6 +660,9 @@ fn where_am_i(places: &mut Places) -> Result<Value, String> {
             return Ok(json!({"known": false, "reason": reason}));
         }
     };
+    if let Err(reason) = places.registry.vouch_pose() {
+        return Ok(json!({"known": false, "reason": reason}));
+    }
     let (x, y, _) = fix.pose;
     let nearest = places.registry.nearest(x, y);
     let count = |wanted: fn(PlaceState) -> bool| {
@@ -983,7 +986,16 @@ mod tests {
             .map
             .as_ref()
             .unwrap()
-            .push(MapEvent::Frame(Box::new(wiped)));
+            .push(MapEvent::Frame(Box::new(wiped.clone())));
+        // The frame that brought the new map does not vouch for a pose on
+        // it; the ones after it do (`Registry::observe`).
+        let here = execute_places("robot.where_am_i", &json!({}), &mut places).unwrap();
+        assert_eq!(here["known"], false, "{here}");
+        for seq in [3, 4] {
+            let mut next = wiped.clone();
+            next.seq = seq;
+            places.map.as_ref().unwrap().push(MapEvent::Frame(Box::new(next)));
+        }
         let here = execute_places("robot.where_am_i", &json!({}), &mut places).unwrap();
         assert_eq!(here["known"], true);
         assert!(here["place"].is_null(), "a stale place never matches");
@@ -1023,9 +1035,11 @@ mod tests {
         assert_eq!(listed["places"][0]["stale"], false);
         let e = go_to(&mut robot, &json!({"place": "studio"})).unwrap_err();
         assert!(e.starts_with("the duck is not sure of its position yet"), "{e}");
+        // ... and so does where_am_i: no pose told while the map it is on
+        // is the homecoming's call (casa_comune, 2026-11-28).
         let here = execute_places("robot.where_am_i", &json!({}), &mut robot.places).unwrap();
-        assert_eq!(here["pending_places"], 1);
-        assert_eq!(here["stale_places"], 0);
+        assert_eq!(here["known"], false, "{here}");
+        assert!(here["reason"].as_str().unwrap().contains("saved map"), "{here}");
     }
 }
 
@@ -1202,6 +1216,46 @@ pub fn handles(name: &str) -> bool {
                 | "robot.map_wipe"
                 | "robot.move"
         )
+}
+
+/// Arguments the tools read beyond their catalogue schema: the tools left
+/// out of the catalogue (a client's, not an agent's), and keys the
+/// catalogue keeps from agents (a session's bookkeeping, the steering's
+/// fine knobs). [`unknown_args`] accepts these too.
+const UNLISTED_ARGS: [(&str, &[&str]); 5] = [
+    ("robot.move", &["vx", "vy", "vyaw", "duration_s", "hold"]),
+    ("robot.map_adopt", &["name", "x", "y", "yaw"]),
+    ("robot.map_wipe", &[]),
+    ("robot.map_explore", &["session", "battery_min_pct"]),
+    ("robot.map_step", &["steer", "hold", "hold_bias"]),
+];
+
+/// Arguments a call names that its tool does not take, as the refusal to
+/// give: a misspelt key was ignored, so `robot.move` with `walk_s` (the
+/// key of `robot.map_step`) walked 0 s and answered done (casa_comune,
+/// 2026-11-28). `None` when every key is the tool's, or the tool is not
+/// in the catalogue (the daemon checks the name itself).
+pub fn unknown_args(name: &str, args: &Value) -> Option<String> {
+    let given = args.as_object()?;
+    let mut takes: Vec<String> = match catalog().into_iter().find(|t| t.get("name").and_then(Value::as_str) == Some(name)) {
+        Some(tool) => tool.pointer("/parameters/properties")?.as_object()?.keys().cloned().collect(),
+        None if UNLISTED_ARGS.iter().any(|(n, _)| *n == name) => Vec::new(),
+        None => return None,
+    };
+    takes.extend(UNLISTED_ARGS.iter().filter(|(n, _)| *n == name).flat_map(|(_, ks)| ks.iter().map(|k| k.to_string())));
+    let mut unknown: Vec<&str> = given.keys().map(String::as_str).filter(|k| !takes.iter().any(|t| t == k)).collect();
+    if unknown.is_empty() {
+        return None;
+    }
+    unknown.sort_unstable();
+    takes.sort_unstable();
+    takes.dedup();
+    let takes: Vec<&str> = takes.iter().map(String::as_str).collect();
+    Some(format!(
+        "`{name}` has no argument {}: nothing done. It takes: {}",
+        unknown.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", "),
+        if takes.is_empty() { "none".to_string() } else { takes.join(", ") }
+    ))
 }
 
 /// Execute one navigation tool.
@@ -1626,8 +1680,23 @@ fn map_explore(robot: &mut Robot, args: &Value) -> Result<Value, String> {
         return Ok(json!({"stopped": was_running, "explore": robot.places.explore.status().to_json()}));
     }
     asked(robot)?;
+    // A job already running: this request is not started, and the answer
+    // says so — a bare `running: true` read as "started" by an agent asking
+    // for a new map while the boot's search ran (casa_comune, 2026-11-28).
     if robot.places.explore.busy() {
-        return Ok(json!({"running": true, "explore": robot.places.explore.status().to_json()}));
+        let what = match robot.places.explore.self_started() {
+            Some(why) => format!("the duck is moving on its own ({why})"),
+            None => "an exploration or a journey is already running".to_string(),
+        };
+        if args.get("fresh").and_then(Value::as_bool).unwrap_or(false) {
+            return Err(format!("{what}: no new map started; stop it first with robot.map_explore {{\"stop\": true}}"));
+        }
+        return Ok(json!({
+            "running": true,
+            "started": false,
+            "reason": format!("{what}: nothing new started; it goes on"),
+            "explore": robot.places.explore.status().to_json(),
+        }));
     }
     // The same preconditions as a mapping step: a map, a standing duck.
     let Some(map) = &robot.places.map else {
@@ -3146,5 +3215,40 @@ mod move_guard_tests {
         let r = execute("robot.move", &json!({"vx": -0.3, "duration_s": 0.2}), &mut robot).unwrap();
         assert_eq!(r["done"], true);
         assert!(r["cliff_guard"].as_str().unwrap().starts_with("not covered: backing up"), "{r}");
+    }
+}
+
+#[cfg(test)]
+mod honest_answers {
+    use super::*;
+
+    #[test]
+    fn a_misspelt_argument_is_refused_with_what_the_tool_takes() {
+        let e = unknown_args("robot.move", &json!({"vx": 0.1, "walk_s": 2.0})).expect("walk_s is map_step's");
+        assert!(e.contains("`walk_s`") && e.contains("duration_s"), "{e}");
+        assert!(unknown_args("robot.move", &json!({"vx": 0.1, "duration_s": 2.0, "hold": true})).is_none());
+        assert!(unknown_args("robot.go_to", &json!({"x": 1, "y": 2, "max_s": 300})).is_none());
+        assert!(unknown_args("robot.go_to", &json!({"goal": "cucina"})).is_some());
+        assert!(unknown_args("robot.map_explore", &json!({"fresh": true, "confirmed": true, "max_s": 120})).is_none());
+        assert!(unknown_args("robot.map_explore", &json!({"session": false, "battery_min_pct": 30})).is_none());
+        assert!(unknown_args("robot.map_adopt", &json!({"name": "casa", "x": 0, "y": 0, "yaw": 0})).is_none());
+        assert!(unknown_args("robot.map_status", &json!({})).is_none());
+        assert!(unknown_args("robot.map_status", &json!({"verbose": true})).is_some());
+        // Not a navigation tool: the daemon's own check answers for it.
+        assert!(unknown_args("nav.knobs", &json!({"anything": 1})).is_none());
+        // Not an object: the tool itself says what is wrong.
+        assert!(unknown_args("robot.go_to", &json!([1])).is_none());
+    }
+
+    #[test]
+    fn every_handled_tool_says_what_it_takes() {
+        for name in ["robot.gait", "robot.map_step", "robot.map_explore", "robot.go_to", "robot.map_save", "robot.map_list",
+                     "robot.map_load", "robot.map_match", "robot.map_adopt", "robot.map_wipe", "robot.move"]
+            .into_iter()
+            .chain(TOOLS)
+        {
+            assert!(handles(name));
+            assert!(unknown_args(name, &json!({"no_such_key": 1})).is_some(), "{name} takes anything");
+        }
     }
 }

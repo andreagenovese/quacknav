@@ -43,6 +43,18 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Changed
 
+- **Honest answers to whoever drives the duck** (found on the twin's
+  `casa_comune`, 2026-11-28). A call that names an argument its tool does
+  not take is refused (`INVALID_PARAMS`, naming the key and what the tool
+  takes) instead of being ignored: `robot.move` with `walk_s` — the key of
+  `robot.map_step` — walked 0 s and answered done. `robot.where_am_i`
+  says `known: false` until the map the duck is on is decided and a pose
+  is confirmed on it: in the first seconds after a boot it gave a pose
+  near (0, 0) on the blank map the homecoming had not judged yet.
+  `robot.map_explore` while a job runs says `started: false` and why, and
+  a fresh map asked for then is refused with the way to stop the job
+  first: it answered a bare `running: true`, read as started.
+
 - **What the ToF sees above 0.40 m no longer goes in the map, and a
   carried duck searches near the gyro's heading.** Three knobs on by
   default: `MAPLOC_TOF_CEILING` 0.40 m, `MAPLOC_TOF_FLOOR_SLOPE` 0.03,
