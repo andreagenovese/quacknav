@@ -4970,3 +4970,61 @@ usa ([control-contract.it.md](control-contract.it.md); studio, "Decisione
   Dall'ADR 0007 `maploc` è incluso come crate del workspace (il
   `maploc-quacknav` del fork, con il `NOTICE` che riconosce la PR 127 di
   Pollen).
+- **Cose basse sul pavimento e un tronco che inciampa** (issue #1, il port
+  di Yuda Aminadav su DuckSpace, 2026-11-10; risposto il 2026-11-23 dal
+  codice, niente ancora riprodotto). Da fare, in ordine: (1) una casa del
+  gemello con una ciabatta da 22 mm e un cavo, per riprodurre sul codice
+  Rust il falso dirupo a un inciampo e il blocco dei piedi; (2) la guardia
+  del dirupo declassa invece di ignorare: un fotogramma preso mentre
+  l'assetto cambia in fretta non registra nulla e non scarta nulla, il
+  punto si rimisura a tronco fermo, e un dislivello si registra solo dopo
+  un tempo di assestamento (oggi lo stato del corpo arriva a 20 Hz, non
+  sincrono con il fotogramma di profondità: 3–4° di beccheggio non
+  riportato leggono 1,5× la distanza attesa sui raggi più radenti);
+  (3) le cose basse e morbide come terza categoria accanto a muro e
+  dislivello: sotto circa 3–3,5 cm tutto è pavimento per la riproiezione
+  (85 % dell'altezza del sensore), tra 3,5 e 5 cm la guardia vede e la
+  mappa non conserva, e sotto resta solo lo stallo — provare i piccoli
+  rialzi (15–30 mm) nelle righe basse da ferma; (4) riferire sulla issue.
+  Promesso lì.
+- **N6 — i limiti del padrone** ([roadmap](roadmap.it.md), richiesto di
+  nuovo il 2026-11-23; nessuno dei tre è ancora nel codice):
+  - [ ] zone vietate: disegnate sulla mappa, uno strato di costo che il
+        pianificatore e l'esploratore rispettano entrambi, salvato con la
+        mappa (la voce del 2026-10-01 del §5, studio §7 fase 4);
+  - [ ] un'esplorazione limitata a un rettangolo: "esplora 2×3" dà i lati
+        in metri, frontiere e viaggi restano dentro, intorno a dove la
+        papera è partita (dell'utente, 2026-10-27);
+  - [ ] uno spot di ricarica come luogo nominato, a cui la papera si può
+        mandare come a ogni altro e a cui, più avanti, torna da sola prima
+        di doverlo fare.
+  Fatto quando sul gemello la papera non entra mai in una zona vietata nei
+  giri soliti e chiude le sessioni allo spot di ricarica.
+- **Un avvio a freddo dove la mappa non ha niente** (2026-11-24, in coda
+  dopo le prove sul gemello del controllo sulla sosta precedente, del
+  verdetto "fuori mappa" e dell'inizio della ricerca). "Questo non è sulla
+  mia mappa" lo dice il filtro a griglia, e il filtro gira solo con una
+  direzione portata dal giroscopio: dopo un trasporto o una caduta dentro
+  una sessione. Una papera spenta, spostata in una stanza che la mappa non
+  ha mai visto e riaccesa non ha direzione, quindi girano solo le ricerche
+  di prima, che camminano e guardano per tutto il tempo (240 s, altri 720
+  su una mappa congelata).
+  - [x] Il filtro senza direzione: tutte le direzioni a 4° finché la
+        credenza non ne sceglie una, poi ±14° (`MAPLOC_GRID_FILTER_COLD=1`,
+        spento). Mac 60–250 ms a sosta; gemello 24/24 giuste contro 20/24,
+        mediana 69 s contro 137 s; registrazioni reali 20 giuste contro 5
+        (2026-11-26).
+  - [ ] Il suo costo sulla CPU della papera, poi acceso di default.
+  - [x] Il conto "fuori mappa" su quello, misurato sulle registrazioni
+        reali con la mappa cancellata e la direzione buttata via: debole, 6
+        su 36 dopo circa 230 s, 2 pose false.
+  - [ ] Una regola fuori mappa migliore per il filtro a freddo (sul giro
+        intero c'è sempre una direzione che combacia entro 5 cm).
+  - [ ] Il verdetto fuori mappa delle ricerche di default in una casa
+        storta: 2 su 10 in casa_storta, 6 pose false a 2,1–6,3 m (GF12,
+        2026-11-27).
+  - [ ] Perché i percorsi sul gemello sono caduti 5 volte invece di 3 con
+        soffitto del ToF, pendenza del pavimento e finestra di direzione
+        accesi (casa_ingombra, tutte recuperate; 2026-11-27).
+  - [ ] Poi cosa segue il verdetto: una mappa della stanza nuova (la mappa
+        ombra tenuta come propria), e una mappa per stanza nella libreria.

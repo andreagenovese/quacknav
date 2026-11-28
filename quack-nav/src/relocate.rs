@@ -28,6 +28,9 @@ use crate::tools::{self, Robot};
 /// What `explore.reason` says while the duck finds where it is.
 pub const REASON: &str = "the duck may have been moved: finding where it is first";
 
+/// Why a job failed when the search ended on maploc's "off the map".
+pub const OFF_MAP: &str = "the duck was moved to a place that is not on its map (another room, or a part never mapped); it did not walk toward the goal";
+
 /// A job to start once the pose is confirmed: the tool call that asked for
 /// it, replayed then.
 #[derive(Debug, Clone)]
@@ -51,11 +54,12 @@ pub fn spawn(robot: Arc<Mutex<Robot>>, budget_s: f64) {
             tools::mark_self_driven();
             for request in rx {
                 let found = |stop: &dyn Fn() -> bool| crate::homecoming::find_pose(&robot, budget_s, stop);
+                let off_map = || crate::homecoming::off_map(&robot);
                 let start = || {
                     let mut robot = robot.lock().expect("robot poisoned");
                     tools::execute(&request.tool, &request.args, &mut robot)
                 };
-                run(&explore, budget_s, found, start);
+                run(&explore, budget_s, found, off_map, start);
             }
         })
         .map(|_| ())
@@ -68,6 +72,7 @@ pub fn run(
     explore: &ExploreHandle,
     budget_s: f64,
     search: impl FnOnce(&dyn Fn() -> bool) -> bool,
+    off_map: impl FnOnce() -> bool,
     start: impl FnOnce() -> Result<Value, String>,
 ) {
     tracing::info!(budget_s, "relocate: the pose is untrusted; finding where the duck is before the job");
@@ -78,6 +83,11 @@ pub fn run(
     if explore.stop_requested() {
         tracing::info!(took_s = format!("{took_s:.0}"), "relocate: stopped before the pose was found");
         explore.relocalized(Err((State::Stopped, "stopped while finding where the duck is; nothing walked toward the goal".into())));
+        return;
+    }
+    if !found && off_map() {
+        tracing::warn!(took_s = format!("{took_s:.0}"), "relocate: the duck stands where the map has nothing; the job does not start");
+        explore.relocalized(Err((State::Failed, OFF_MAP.into())));
         return;
     }
     if !found {
@@ -131,6 +141,7 @@ mod tests {
                 log.borrow_mut().push("confirmed");
                 true
             },
+            || panic!("a found pose is not asked whether it is off the map"),
             || {
                 log.borrow_mut().push("journey: first move");
                 Ok(serde_json::json!({"started": true}))
@@ -142,7 +153,7 @@ mod tests {
         // Not found: the job fails, nothing moves toward the goal.
         explore.relocalize_then(request()).unwrap();
         let moved = RefCell::new(false);
-        run(&explore, 60.0, |_| false, || {
+        run(&explore, 60.0, |_| false, || false, || {
             *moved.borrow_mut() = true;
             Ok(Value::Null)
         });
@@ -150,6 +161,13 @@ mod tests {
         let s = explore.status();
         assert_eq!(s.state, State::Failed);
         assert!(s.reason.unwrap().contains("could not find where it is"));
+
+        // Not on the map: the job fails and says so.
+        explore.relocalize_then(request()).unwrap();
+        run(&explore, 60.0, |_| false, || true, || panic!("nothing starts off the map"));
+        let s = explore.status();
+        assert_eq!(s.state, State::Failed);
+        assert_eq!(s.reason.as_deref(), Some(OFF_MAP));
 
         // Stopped while searching: the search sees the stop, nothing starts.
         explore.relocalize_then(request()).unwrap();
@@ -161,6 +179,7 @@ mod tests {
                 assert!(stop());
                 false
             },
+            || false,
             || panic!("a stopped relocalization starts nothing"),
         );
         assert_eq!(explore.status().state, State::Stopped);

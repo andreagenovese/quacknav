@@ -4629,3 +4629,56 @@ The rest is deferred, unchanged as the plan:
   repo is Apache-2.0. ~~We consume it over IPC, we do not vendor it.~~
   Since ADR 0007 `maploc` is vendored as a workspace crate (the fork's
   `maploc-quacknav`, with `NOTICE` crediting Pollen's PR 127).
+- **Low things on the floor and a stumbling trunk** (issue #1, Yuda
+  Aminadav's port to DuckSpace, 2026-11-10; answered 2026-11-23 from the
+  code, nothing reproduced yet). To do, in order: (1) a twin house with a
+  22 mm slipper and a cable, to reproduce on the Rust code the false drop
+  on a stumble and the toe stall; (2) the cliff guard downgrades instead
+  of ignoring: a frame taken while the attitude changes fast books
+  nothing and discards nothing, the spot is measured again once the trunk
+  is still, and a drop is booked only after a settle time (today the body
+  state comes at 20 Hz, not synchronous with the depth frame: 3–4° of
+  unreported pitch read 1.5× the expected range on the shallowest beams);
+  (3) low and soft things as a third category beside wall and drop:
+  anything under about 3–3.5 cm is floor to the reprojection (85 % of the
+  sensor's height), 3.5–5 cm is seen by the guard and not kept by the map,
+  and below that the stall is the only sensor — try small positive steps
+  (15–30 mm) in the bottom rows while standing; (4) report on the issue.
+  Promised there.
+- **N6 — limits set by the owner** ([roadmap](roadmap.md), asked again
+  2026-11-23; none of the three is in the code yet):
+  - [ ] no-go zones: drawn on the map, a cost layer the planner and the
+        explorer both obey, saved with the map (the 2026-10-01 item of §5,
+        study §7 phase 4);
+  - [ ] an exploration bounded to a rectangle: "explore 2×3" names the
+        sides in metres, frontiers and journeys stay inside it round where
+        the duck started (the user's, 2026-10-27);
+  - [ ] a charging spot as a named place, one the duck can be sent to like
+        any other and, later, returns to on its own before it must.
+  Done when the duck never enters a no-go zone on the twin over the usual
+  tours and ends its sessions at the charging spot.
+- **A cold boot where the map has nothing** (2026-11-24, queued after the
+  twin tests of the back-check, the off-map verdict and the search's
+  start). "This is not on my map" is said by the grid filter, and the
+  filter runs only with a heading the gyro carried: after a carry or a
+  fall in a session. A duck switched off, moved to a room the map never
+  saw and switched on has no heading, so the older searches run alone and
+  walk and look for the whole budget (240 s, 720 more on a frozen map).
+  - [x] The filter with no heading: every direction at 4° until the
+        belief picks one, then ±14° (`MAPLOC_GRID_FILTER_COLD=1`, off).
+        Mac 60–250 ms a stand; twin 24/24 right vs 20/24, median 69 s vs
+        137 s; real recordings 20 right vs 5 (2026-11-26).
+  - [ ] Its cost on the duck's CPU, then on by default.
+  - [x] The off-map count on it, measured on the real recordings with the
+        map erased and with the heading thrown away: weak, 6 of 36 after
+        about 230 s, 2 false poses.
+  - [ ] A better off-map rule for the cold filter (the circle always has
+        some direction that fits within 5 cm).
+  - [ ] The off-map verdict of the default searches in a skewed house:
+        2 of 10 in casa_storta, 6 false poses 2.1–6.3 m off (GF12,
+        2026-11-27).
+  - [ ] Why the twin's journeys fell 5 times instead of 3 with the ToF
+        ceiling, floor slope and heading window on (casa_ingombra, all
+        recovered; 2026-11-27).
+  - [ ] Then what follows the verdict: a map of the new room (the shadow
+        map kept as its own), and a map per room in the library.

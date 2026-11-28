@@ -27,6 +27,17 @@ The README's warning holds: a walking robot near a drop can fall and break.
 - [ ] **A floor with no drops.** No stairs, no landing, no doorway to a
       lower floor within reach of a 5-minute walk; a sofa or a table edge
       it could walk off is a drop too. Close the doors to anything else.
+- [ ] **The cliff guard looks forward, and only forward.** It stops a
+      forward `robot.move` and the duck's own walks before a drop the depth
+      sensor sees. It does **not** cover a backward move
+      (`"cliff_guard": "not covered: backing up"`), a sidestep, or a turn in
+      place (`"not judged"`: the turn does not advance, but it can swing the
+      feet over an edge the duck stands beside, and on the 0.16 line a turn
+      walks an arc). robotd has no guard of its own. quack-nav's own jobs
+      back only onto floor the map knows and look down before the first
+      step after a turn; a `robot.move` typed by hand, or sent by an agent,
+      does neither. Never back, sidestep or turn within a metre of an
+      edge: carry the duck away from it first.
 - [ ] **A soft barrier** across every opening of the room (cushions, a
       folded rug, cardboard on edge), so a runaway duck meets something soft.
 - [ ] **Know how to stop everything**, fastest first, and try each once

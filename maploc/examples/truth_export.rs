@@ -52,7 +52,13 @@ fn main() {
     // (Pollen's sessions: a pad) stops with fewer.
     let mut cfg = MapperConfig::default();
     cfg.min_window_beams = std::env::var("MIN_WINDOW_BEAMS").ok().and_then(|v| v.parse().ok()).unwrap_or(cfg.min_window_beams);
-    let mut mapper = Mapper::new(cfg, Slam::new(SlamConfig::default()));
+    let mut slam_cfg = SlamConfig::default();
+    // `CELL`: the submaps' and the render's cell size (experiment).
+    if let Some(c) = std::env::var("CELL").ok().and_then(|v| v.parse::<f32>().ok()) {
+        slam_cfg.submap.grid.cell = c;
+        slam_cfg.render.cell_m = c;
+    }
+    let mut mapper = Mapper::new(cfg, Slam::new(slam_cfg));
     let mut t_ns = 0u64;
     let (mut kfs, mut poses, mut events) = (Vec::<Kf>::new(), String::new(), String::new());
     let mut last_pose_t = 0u64;
@@ -89,6 +95,7 @@ fn main() {
                 }
                 Note::LostTracking { .. } | Note::SuspectAfterSit | Note::SuspectAfterFall | Note::Untrusted => ("lost", format!("{note:?}")),
                 Note::Relocalized { .. } => ("relocalized", format!("{note:?}")),
+                Note::OffMap { .. } => ("offmap", format!("{note:?}")),
                 _ => continue,
             };
             let _ = write!(events, "{}{{\"t_ns\":{t_ns},\"kind\":\"{kind}\",\"text\":{}}}", if events.is_empty() { "" } else { "," }, serde_json::to_string(&text).unwrap());

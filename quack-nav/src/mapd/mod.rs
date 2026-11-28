@@ -982,6 +982,9 @@ fn log_note(note: Note) {
         Note::SuspectAfterSit => tracing::info!("maploc: robot sat — pose suspect until a window confirms it"),
         Note::SuspectAfterFall => tracing::info!("maploc: robot fell — pose suspect until a window confirms it"),
         Note::SatAfterFall => tracing::info!("maploc: seated since the fall — the search is global again"),
+        Note::OffMap { stands, best_fit_m } => {
+            tracing::warn!(stands, best_fit = format!("{best_fit_m:.3}"), "maploc: nothing seen in these stands is anywhere on the map — the duck stands where the map has nothing");
+        }
         Note::PickedUp => tracing::info!("maploc: picked up — the pose is untrusted; the next job finds it first, searching the whole map"),
         Note::PickedUpWhileDown => tracing::info!("maploc: picked up while down from a fall — maybe its own stand-up; the near search goes on, and widens if the scans refute it"),
         Note::PickedUpDoubted => tracing::info!("maploc: picked up on its feet — believed if held 2 s; the detector also fires for a second while it walks"),
@@ -1262,6 +1265,7 @@ fn frame_from(mapper: &Mapper, grid: &RenderedGrid, seq: u64, seated: bool, now_
         pose_sigma,
         resting: mapper.resting(),
         untrusted: mapper.untrusted(),
+        off_map: mapper.off_map(),
         band: None,
         rest_watch: mapper.last_watch().map(|w| crate::map::RestWatchSeen {
             verdict: w.verdict.as_str().to_string(),

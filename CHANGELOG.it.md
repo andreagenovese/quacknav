@@ -24,10 +24,126 @@ carta, mai su una papera fisica; i dettagli sono in
   Alcune idee di ricerca provate lì restano nel codice, spente di default
   (`MAPLOC_ISLAND_WINDOWS`, `MAPLOC_SHADOW_ANY`, `MAPLOC_DOUBT_AS_SIT`, …):
   nessuna ha ritrovato più trasporti.
+- **Un banco offline per il ritrovarsi**, sulle registrazioni reali di
+  Pollen: `MAPLOC_LAB` salva la mappa come la trova un sequestro e ogni
+  fotogramma successivo, e `scripts/reloc-lab` contiene i prototipi
+  provati lì (il filtro, due soste d'accordo, ipotesi tardive, firme dei
+  posti, strati in altezza) e camminate simulate sulle mappe dei casi.
+- **findme_bench** conserva il tratto di log di navd di ogni prova
+  (`trials/navd-<tipo>-<k>.log`).
 - **findme_bench**: `FINDME_K` ripete prove scelte; una papera che robotd
   dice ancora caduta alla fine di una prova è `down`, non `never`.
 
 ### Modificato
+
+- **Quel che il ToF vede sopra 0,40 m non entra più nella mappa, e una
+  papera trasportata cerca vicino alla direzione del giroscopio.** Tre
+  manopole accese di default: `MAPLOC_TOF_CEILING` 0,40 m,
+  `MAPLOC_TOF_FLOOR_SLOPE` 0,03, `MAPLOC_CARRY_YAW_DEG` 8° (0 spegne
+  ciascuna). Sulle registrazioni reali di Pollen (72 sequestri) la papera
+  si ritrova 57 volte invece di 34 (il maploc di Pollen: 50), con 3
+  sbagliate oltre 20 cm (Pollen: 3).
+  Sul gemello: percorsi 48/48 come prima (5 cadute invece di 3, tutte
+  recuperate), si ritrova 27/36 come prima, esplora casa_ingombra al 72%
+  in 30 min invece del 51–55%.
+
+- **Persa sulla sua mappa, la papera si ritrova con un filtro su tutta la
+  mappa.** Le ricerche di prima chiedevano a una vista alla volta dove
+  combacia e ne filtravano la risposta; attraverso il cuneo del sensore
+  una vista combacia in più posti, e dopo un trasporto la papera camminava
+  2–3 minuti prima che una risposta passasse, o ne credeva una sbagliata.
+  Ora una credenza su ogni cella libera della mappa e su alcune direzioni
+  attorno a quella del giroscopio è portata dall'odometria e pesata da
+  ogni vista da ferma e, più debolmente, da ogni secondo di cammino
+  (`maploc/src/gridfilter.rs`); la papera è ritrovata quando il 90 % della
+  credenza sta entro 15 cm dal suo picco e la vista delle ultime soste
+  combacia lì entro 4 cm. Dopo un trasporto o una caduta decide solo il
+  filtro; dopo una seduta sul posto e a una sessione ripresa le ricerche
+  di prima restano al suo fianco, e lo raggiungono di nuovo dopo 20 soste
+  senza verdetto (`MAPLOC_GRID_FILTER=0`, come prima;
+  `MAPLOC_GRID_FILTER_ONLY` e le altre manopole nella
+  [pagina delle manopole](docs/knobs.it.md)).
+  A/B sul gemello contro le ricerche di prima, casa_arredata e
+  casa_ingombra, 48 trasporti, 48 cadute e 48 trasporti da caduta per
+  lato: giuste 104 → 115 su 144, sbagliate 4 (0,36–0,99 m) → 0, non
+  accorta 3 → 0; dopo un trasporto 44 → 48 su 48 e il tempo mediano 164 →
+  86 s (il peggiore 468 → 130 s). Registrazioni reali di Pollen, 72
+  sequestri tagliati da due sessioni, ripassati con le manopole di mappa
+  che servono alla stanza vera (non di default): giuste 2 → 53, dove il
+  maploc 0.21.1 di Pollen ne trova 50 ([risultati](docs/results.it.md)). Benchmark e
+  scudi a 600 semi identici.
+  L'A/B rifatto sui default puri: giuste 108 → 112 su 144, sbagliate
+  5 (0,55–4,91 m) → 0, non accorta 1 → 0; dopo un trasporto 45 → 47 su 48
+  e il tempo mediano 162 → 81 s.
+- **Il posto che il filtro indica deve spiegare anche la sosta
+  precedente.** Con la mappa cancellata attorno alla papera (una stanza
+  che la mappa non ha mai visto, ricavata dalle registrazioni reali) il
+  filtro indicava un posto a 1,2–1,7 m in 10 casi su 72, sulla vista di
+  una sola sosta che per caso combaciava. Ora anche la vista unita della
+  sosta precedente, riportata indietro con l'odometria, deve combaciare lì
+  entro 5 cm (`MAPLOC_GRID_FILTER_BACK`, 1 di default, 0 come prima, 2 per
+  due soste): ne restano 2 su 72 nella copia di laboratorio in Python del
+  filtro, nessuno con due soste. Sulla mappa intera, col mapper vero, i 72
+  sequestri danno gli stessi conteggi e 3 sono trovati 74 s più tardi; con
+  la mappa cancellata, col mapper vero, le pose false passano da 4 a 1 su
+  36 trasporti. A/B sul gemello di questo controllo e del prossimo
+  insieme contro entrambi spenti, 2 case, 4 giri: dopo una caduta giuste
+  34 → 38 su 48, trasportata dopo una caduta 27 → 35, dopo un trasporto
+  48 = 48 (83 → 84 s); sbagliate o non accorte 3 = 3, nessuna dal filtro.
+- **"Questo non è sulla mia mappa."** Posata dove la mappa non ha niente,
+  la papera camminava e guardava per tutto il suo tempo (almeno 240 s) e
+  il lavoro falliva con "could not find where it is". Ora sei soste di
+  fila la cui vista non combacia da nessuna parte della mappa chiudono la
+  ricerca: `off_map` in `robot.map_status`, e il lavoro fallisce dicendo
+  che il posto non è sulla mappa (`MAPLOC_GRID_FILTER_OFF`, 0 come prima).
+  Sulle registrazioni reali con la mappa cancellata attorno alla papera
+  viene detto in 12–17 trasporti su 36, 75–85 s dopo il trasporto, e mai
+  sulla mappa intera (0 su 72). Sul gemello, con la mappa del filtro
+  cancellata entro 1 m dai punti di trasporto, è stato detto solo in 2 su
+  10 e il filtro ha indicato un posto a 0,9–4,7 m in 7: la mappa
+  cancellata teneva i muri lontani che la papera vede e perdeva il
+  pavimento sotto di lei, una mappa che nessuna stanza dà. Cancellata in
+  modo coerente (2 m attorno al punto di ogni prova, muri e pavimento) non
+  è stato detto in nessuna delle 10, e il filtro ha indicato un posto a
+  4,1–6,2 m in 5 (9 su 10 col controllo spento): sul gemello una vista
+  combacia da qualche parte entro 3–5 cm ovunque stia la papera. Niente
+  avvia ancora una mappa della stanza nuova.
+- **Da persa, il primo giro di sguardo della papera è più corto.** La
+  ricerca girava sul posto finché un quarto mostrava 1,5 m di pavimento
+  libero; ora si ferma a 0,8 m (`QK_SEARCH_SCAN_ENOUGH_M`, 1,5 come
+  prima). A/B sul gemello, 2 case, 48 trasporti e 48 cadute per braccio:
+  dopo un trasporto 48/48 in 68 s mediani contro 83 s, dopo una caduta
+  giuste 32 → 41 su 48, sbagliate 1 → 0. Camminare prima di girarsi
+  quando c'è spazio (`QK_SEARCH_WALK_FIRST=1`, spento) trovava i
+  trasporti in 60 s ma dava 5 sbagliate (2,7–4,0 m).
+- **"Nessuno di questi", provato e spento di default**
+  (`MAPLOC_GRID_FILTER_NONE=1`): un'ipotesi accanto ai posti della mappa
+  che la papera stia dove la mappa non ha niente. Sulle registrazioni
+  reali non costa niente sulla mappa intera e con la mappa cancellata dice
+  "non è sulla mia mappa" prima (28–46 s) senza pose false; sul gemello,
+  fuori mappa, pose false da 3 a 7 su 10, col posto simile che segue la
+  camminata vista dopo vista.
+- **Viste più larghe prima di un verdetto, provate e spente di default**
+  (`MAPLOC_GRID_FILTER_MIN_SPAN`): col primo sguardo tutto attorno e 240°
+  chiesti, sul gemello fuori mappa pose false da 8 a 6 su 10, dentro la
+  dispersione delle corse, e 18 s più lenta dopo un trasporto; i posti
+  simili combaciano con viste larghe 250–260°.
+- **Un'accensione a freddo senza direzione, spenta di default**
+  (`MAPLOC_GRID_FILTER_COLD=1`): il filtro tiene tutte le direzioni
+  finché la credenza non ne sceglie una, poi si restringe a ±14°. Accesa
+  con la mappa congelata in 24 punti del gemello: giuste 20 → 24,
+  sbagliate 1 → 0, mediana 137 → 69 s; registrazioni reali con la
+  direzione buttata via 5 → 20 giuste, sbagliate 3 → 3. Fuori mappa lo
+  dice di rado (6 su 36). La manopola di laboratorio
+  `MAPLOC_DEBUG_NO_HEADING=1` tratta un trasporto come un'accensione a
+  freddo.
+- **casa_storta**, una casa del gemello con muri inclinati, un angolo
+  smussato, un bovindo, tavoli tondi, una colonna e mobili girati ad
+  angoli diversi (`scripts/twin/houses/gen.py` impara scatole ruotate e
+  muri inclinati).
+- **findme_bench**: `FINDME_GIVE_UP=1` chiude una prova quando il lavoro
+  fallisce; `FINDME_ERASE_M` cancella la mappa del filtro attorno al punto
+  di ogni prova (`MAPLOC_DEBUG_ERASE`, solo replay e laboratorio).
 
 - **Persa, la papera crede a un posto solo quando punti distanti sono
   d'accordo.** Dopo un trasporto o una caduta la ricerca credeva a un

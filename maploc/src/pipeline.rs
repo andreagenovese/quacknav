@@ -91,6 +91,20 @@ impl Default for SlamConfig {
             odom_sigma_yaw: 0.05,
             render: GlobalRenderConfig::default(),
         }
+        .with_cell_from_env()
+    }
+}
+
+impl SlamConfig {
+    /// `MAPLOC_CELL` (experiment, 2026-11-19): the submaps' and the
+    /// render's cell size, metres (default 0.05; Pollen's maploc draws at
+    /// 0.025).
+    fn with_cell_from_env(mut self) -> Self {
+        if let Some(c) = std::env::var("MAPLOC_CELL").ok().and_then(|v| v.parse::<f32>().ok()).filter(|c| *c > 0.005) {
+            self.submap.grid.cell = c;
+            self.render.cell_m = c;
+        }
+        self
     }
 }
 

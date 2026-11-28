@@ -1726,6 +1726,317 @@ ogni daemon dalla 0.16.2 alla linea 0.17, la camminata del set v8.
   scambiati (8 contro 12 su 48, ogni caduta recuperata e la meta raggiunta); 118
   contro 118 s, poi 125 contro 112 s.
 
+### Ritrovarsi con un filtro su tutta la mappa (2026-11-20/23)
+
+Cosa è cambiato: persa su una mappa che ha, la papera tiene una credenza su
+ogni cella libera e su 15 direzioni (±14° attorno a quella del giroscopio,
+che un trasporto non rompe), spostata dall'odometria e pesata da ogni vista
+da ferma e da ogni secondo di cammino; il verdetto chiede il 90 % della
+credenza entro 15 cm dal picco, due soste a 15 cm l'una dall'altra, e la
+vista unita delle ultime soste che combacia lì entro 4 cm
+(`maploc/src/gridfilter.rs`).
+
+- **Registrazioni reali di Pollen** (salone_jj s2 e s3 con la loro verità
+  a terra). 72 sequestri tagliati dalle due sessioni: la mappa com'è a un
+  certo istante, la papera rimessa nella registrazione a uno successivo,
+  metà dichiarati al mapper come trasporto e metà come seduta. Giusta =
+  entro 15 cm dalla verità della telecamera. Le nostre righe sono ripassi
+  con le manopole di mappa che servono alla stanza vera e non al gemello,
+  nessuna di default (`MAPLOC_CELL=0.025`, `MAPLOC_TOF_CEILING=0.40`,
+  `MAPLOC_TOF_FLOOR_SLOPE=0.03`, `MAPLOC_TRACK_MAX_AFTER=0.08`,
+  `MAPLOC_TRACK_MIN_GAIN=0.9`, `MIN_WINDOW_BEAMS=25`,
+  `MAPLOC_CARRY_YAW_DEG=8`): con i soli default il limite è la mappa della
+  stanza vera (Limiti noti), e qui non è rimisurato.
+
+  | | giuste | 15–17 cm | sbagliate | mai |
+  |---|---|---|---|---|
+  | le ricerche di prima (`MAPLOC_GRID_FILTER=0`) | 2 | 0 | 3 (22, 91, 91 cm) | 67 |
+  | il default | 53 | 4 | 3 (22, 91, 91 cm) | 12 |
+  | il filtro da solo anche dopo una seduta (`MAPLOC_GRID_FILTER_ONLY=heading`) | 55 | 4 | 0 | 13 |
+  | il maploc 0.21.1 di Pollen | 50 | 0 | 3 (35, 35, 61 cm) | 19 |
+
+  Le tre sbagliate sono sequestri dichiarati come seduta, a cui risponde
+  la ricerca che dopo una seduta resta vicina; il default tiene quella
+  ricerca perché una vera seduta sul posto la conferma in una finestra,
+  dove il filtro chiederebbe una camminata. La finestra di direzione: ±8°
+  46 giuste, ±10° 52, ±14° 55, ±18° 55 (la direzione del giroscopio sbaglia
+  di 9–13° verso la fine di s3). Per sceglierla si sono guardati entrambi
+  i gruppi di casi, e sono tagli di due sole registrazioni: vale per
+  questi 72, non oltre.
+- **Tre di quelle manopole ora sono default** (2026-11-27): il soffitto
+  del ToF (`MAPLOC_TOF_CEILING`, 0,40 m: i ritorni più alti si scartano,
+  come fa il maploc di Pollen), la pendenza del pavimento
+  (`MAPLOC_TOF_FLOOR_SLOPE`, 0,03) e la finestra di direzione portata delle
+  ricerche di prima (`MAPLOC_CARRY_YAW_DEG`, 8°); 0 spegne ciascuna. Gli
+  stessi 72 casi coi soli default, più il `MIN_WINDOW_BEAMS=25` del ripasso
+  (una papera guidata dal pad si ferma con meno raggi di quelli che dà il
+  giro di testa di quack-navd):
+
+  | | giuste | 15–17 cm | sbagliate | mai | tempo mediano |
+  |---|---|---|---|---|---|
+  | i default di prima | 34 | 0 | 6 (22–37 cm) | 32 | 19–64 s |
+  | le tre accese (i default ora) | **57** | 4 | 3 (24, 37, 89 cm) | 8 | 19–21 s |
+  | senza il soffitto | 36 | 2 | 6 | 28 | 18–21 s |
+  | senza la pendenza del pavimento | 52 | 1 | 3 | 16 | 21 s |
+  | senza la finestra di direzione | 57 | 4 | 4 (+97 cm) | 7 | 19–21 s |
+  | il gruppo di laboratorio di prima (+ celle da 2,5 cm e soglie di tracciamento più larghe) | 53 | 4 | 3 | 12 | 62–64 s |
+  | il maploc 0.21.1 di Pollen | 50 | 0 | 3 (35, 35, 61 cm) | 19 | |
+
+  Il grosso lo fa il soffitto. Il perché non è misurato; l'ipotesi è che
+  i ritorni da sopra la testa della papera (il piano di un tavolo, una
+  mensola) cadano dove una mappa 2-D non può tenerli uguali da ogni lato. Le celle da 2,5 cm (4 volte la griglia
+  sulla papera) e le soglie di tracciamento non servono e restano spente.
+  Il bench di quack-rl (60 seed) e gli scudi su 600 seed sono identici
+  episodio per episodio prima e dopo (non passano dalla proiezione del
+  mapper).
+
+  Sul gemello (2026-11-27, viewer acceso, demone 0.17.6 + set v8, BAM,
+  rilevatore di sollevamento acceso), i default di ora contro quelli di
+  prima:
+
+  | | prima | ora |
+  |---|---|---|
+  | percorsi, 2 case × 4 tornate (contro il main locale) | 48/48, 3 cadute | 48/48, 5 cadute |
+  | si ritrova, mappe P9, 36 per lato (trasporto, caduta, trasporto da caduta) | 27 giuste, 0 sbagliate, 6 a terra | 27 giuste, 2 sbagliate o non accorte, 6 a terra |
+  | esplora da zero, 30 min, casa_ingombra | 51–55% mappato, 0 cadute | 72% mappato, 1 caduta |
+  | esplora da zero, 30 min, casa_storta | 68% mappato | 66% mappato |
+
+  I percorsi arrivano tutti, come prima; le due cadute in più sono in
+  casa_ingombra, tutte recuperate, e il perché non è stato guardato (4
+  tornate; può essere rumore). I trasporti sono 12/12 da entrambi i lati;
+  le 2 sbagliate sono dopo una caduta in casa_arredata. In casa_ingombra
+  la camera passa dal 21% al 61% di pavimento noto e il bagno dal 9%
+  all'82%; una sessione per casa, un indizio, non una misura. Il guadagno
+  sta sulle registrazioni reali; il ToF del gemello non ha piani di tavolo
+  sopra la testa della papera, quindi lì il soffitto ha poco da scartare.
+
+- **A/B sul gemello**, un solo binario, 2 case, 4 tornate, per lato 48
+  trasporti, 48 cadute e 48 trasporti da caduta; il braccio col filtro
+  girava con `MAPLOC_GRID_FILTER_ONLY=heading`, che dopo un trasporto o
+  una caduta è quello che fa il default:
+
+  | | le ricerche di prima | il filtro |
+  |---|---|---|
+  | giuste / sbagliate / non accorta | 104 / 4 (0,36–0,99 m) / 3 | 115 / 0 / 0 |
+  | dopo un trasporto: giuste, tempo mediano e peggiore | 44/48, 164 s, 468 s | 48/48, 86 s, 130 s |
+  | dopo una caduta: giuste, mai, rimasta a terra | 33/48, 5, 5 | 37/48, 8, 3 |
+  | trasportata da caduta: giuste, mai, rimasta a terra | 27/48, 6, 14 | 30/48, 2, 16 |
+
+  Ogni verdetto del filtro è arrivato entro 15 soste (114 verdetti,
+  mediana 7); dopo 20 le ricerche di prima lo raggiungono di nuovo. Un A/B
+  precedente con le ricerche di prima sempre al suo fianco (finestra ±8°):
+  120 giuste su 144 e una sbagliata, 1,09 m dopo una caduta, data dalla
+  ricerca vicina.
+- **Lo stesso A/B rifatto sui default puri** (2026-11-23/24, il braccio
+  col filtro senza nessuna manopola, l'altro con `MAPLOC_GRID_FILTER=0`;
+  un crash del Mac ha interrotto la tornata 2, la cui coppia incompiuta è
+  stata rifatta):
+
+  | | le ricerche di prima | il default |
+  |---|---|---|
+  | giuste / sbagliate / non accorta | 108 / 5 (0,55–4,91 m) / 1 | 112 / 0 / 0 |
+  | dopo un trasporto: giuste, tempo mediano e peggiore | 45/48, 162 s, 429 s | 47/48, 81 s, 114 s |
+  | dopo una caduta: giuste, mai, rimasta a terra | 34/48, 6, 6 | 38/48, 6, 4 |
+  | trasportata da caduta: giuste, mai, rimasta a terra | 29/48, 2, 15 | 27/48, 2, 19 |
+
+  Dopo la sola caduta il filtro è più lento dove ha ragione (mediana 92 s
+  contro 57 s): chiede una camminata, la ricerca vicina no. 109 verdetti,
+  mediana 7 soste, 14 al massimo.
+- **Dove la mappa non ha niente** (2026-11-23,
+  `scripts/reloc-lab/offmap.py` e `offmap2.py`, una copia in Python del
+  filtro che concorda con quello in Rust sulla maggior parte dei casi, non
+  su tutti). Nessuna registrazione finisce in una stanza non mappata,
+  quindi i 72 casi sono stati rigiocati con la mappa cancellata entro
+  0,5 m da dove la papera cammina: il filtro ha dato un verdetto, falso
+  per costruzione, in 10 su 72 (a 1,2–1,7 m). Sono un posto sosia che due
+  soste confermano, oppure una credenza raccolta mentre niente combaciava
+  e che passa sull'unica sosta che combacia. Chiedere al posto di spiegare
+  anche la sosta precedente (la sua vista unita, riportata indietro con
+  l'odometria, combacia lì entro 5 cm) ne lascia 2; chiederlo delle due
+  soste precedenti, nessuno. Con la mappa cancellata entro 0,8 m, nessuno
+  in ogni caso. Il controllo su una sosta è ora il default
+  (`MAPLOC_GRID_FILTER_BACK=1`). Sulla mappa intera, rigiocata col mapper
+  vero: le stesse 53 giuste, 4 a 15–17 cm, 3 sbagliate e 12 mai di prima,
+  e 3 dei 72 trovati 74 s più tardi; su due soste gli stessi conteggi e 21
+  trovati più tardi (9–74 s). L'A/B sul gemello qui sopra girava senza il
+  controllo.
+- **"Questo non è sulla mia mappa"** (2026-11-24). Persa, il mapper ora
+  conta le soste di fila la cui vista unita non combacia da nessuna parte
+  della mappa entro 5 cm; a sei lo dice (`off_map` in `robot.map_status`),
+  la ricerca della posa finisce e il lavoro che la chiedeva fallisce con
+  quel motivo, dove prima camminava e guardava per tutto il suo tempo
+  (almeno 240 s). La ricerca dentro il mapper continua, e una posa trovata
+  dopo lo ritira. Misurato col mapper vero
+  (`scripts/reloc-lab/offmap_rs.py`, i 36 trasporti dei 72 casi, il filtro
+  da solo, la mappa cancellata attorno al percorso della papera con
+  `MAPLOC_DEBUG_ERASE`):
+
+  | mappa | posa falsa, controllo spento | posa falsa, controllo acceso (default) | "non è sulla mia mappa" detto |
+  |---|---|---|---|
+  | intera (72 casi) | — | — | 0 su 72 |
+  | cancellata entro 0,5 m | 4 su 36 | 1 su 36 | 12 su 36 |
+  | cancellata entro 0,8 m | 0 su 36 | 0 su 36 | 17 su 36 |
+
+  Viene detto 75–85 s dopo il trasporto (mediana), sempre prima di
+  qualunque posa falsa. La maggior parte dei trasporti in cui non viene
+  detto è seguita nella registrazione da un altro trasporto entro tre
+  soste, che fa ripartire il conto; negli altri i muri lontani ancora in
+  mappa combaciano ogni tanto entro 4 cm. Non ancora provato sul gemello,
+  e niente avvia ancora una mappa della stanza nuova.
+- **I due controlli sul gemello** (GF4, 2026-11-24, un solo binario,
+  2 case, 4 giri; il braccio vecchio `MAPLOC_GRID_FILTER_BACK=0
+  MAPLOC_GRID_FILTER_OFF=0`, l'altro i default):
+
+  | | entrambi spenti | i default |
+  |---|---|---|
+  | dopo un trasporto: giuste, tempo mediano | 48/48, 83 s | 48/48, 84 s |
+  | dopo una caduta: giuste, mai, a terra | 34/48, 8, 4 | 38/48, 4, 4 |
+  | trasportata dopo una caduta: giuste, mai, a terra | 27/48, 2, 18 | 35/48, 2, 10 |
+  | sbagliate o non accorte | 3 (0,34, 0,62, 4,73 m) | 3 (0,30, 0,30, 0,77 m) |
+
+  Nessuna delle sei viene dal filtro: ognuna è una posa tenuta dopo una
+  caduta (due a 30 cm). "Non è sulla mia mappa" non è mai stato detto
+  sulla mappa intera.
+- **"Non è sulla mia mappa" sul gemello, primo tentativo** (GF5,
+  2026-11-24, 5 trasporti per casa, la mappa del filtro cancellata entro
+  1 m da tutti e cinque i punti di trasporto): col controllo acceso, una
+  posa in 8 su 10 (7 a 0,9–4,7 m, una nel punto vero) e "non è sulla mia
+  mappa" detto in 2 (95 e 105 s); spento, una posa in 9 (8 a 1,0–5,9 m).
+  La traccia, sosta per sosta, spiega perché: la papera sta dentro il
+  disco cancellato e vede i muri in mappa oltre il disco, che combaciano
+  da qualche parte entro 3–5 cm e fanno ripartire il conto, mentre il
+  pavimento sotto di lei non è più libero, così la credenza si raccoglie
+  su un posto simile che passa le soglie per un soffio (4 cm, 5 cm). Una
+  mappa così non esiste: i muri visti da lontano vengono col pavimento
+  davanti. Anche la prova coerente (GF6, 2026-11-25: il punto di ogni
+  prova cancellato entro 2 m, muri e pavimento, 5 trasporti per casa)
+  fallisce: col controllo acceso, una posa falsa in 5 su 10 (a 4,1–6,2 m),
+  3 trovate una volta uscita dal disco cancellato (216–220 s), 2 mai, e
+  "non è sulla mia mappa" mai detto; spento, una posa falsa in 9 su 10
+  (2,5–6,1 m). Sul gemello una vista combacia da qualche parte entro
+  3–5 cm ovunque stia la papera: in queste soste il miglior combaciare
+  altrove ha mediana 4,4 cm fuori mappa e 3,5 cm sulla mappa intera, così
+  sei soste di fila oltre 5 cm quasi non capitano. E nessuna soglia sulle
+  misure del verdetto (il suo combaciare, la sosta prima, le soste che ha
+  preso, la massa della rivale) separa i 34 verdetti falsi di GF5 e GF6
+  dai 246 giusti; alcuni falsi combaciano sotto 1 cm. Il controllo
+  funziona sulle registrazioni reali e non nelle stanze squadrate del
+  gemello, e quello che manca in entrambi è lo stesso: il filtro non ha
+  posto per "nessuno di questi".
+- **"Nessuno di questi", provato** (2026-11-25,
+  `MAPLOC_GRID_FILTER_NONE=1`, spento di default). Un'ipotesi accanto ai
+  posti della mappa che la papera non stia in nessun posto che l'odometria
+  possa seguire sulla mappa, che valuta ogni vista come farebbe una
+  credenza sparsa da capo su tutto il pavimento; anche lei conta nel 90 %
+  di un verdetto, e oltre `MAPLOC_GRID_FILTER_NONE_MASS` (qui 0,5) la
+  papera è fuori dalla sua mappa. Sui 72 casi reali: la mappa intera
+  identica (53 giuste; non è mai salita oltre 0,28), con la mappa
+  cancellata pose false da 1 a 0 su 36 e "non è sulla mia mappa" detto in
+  18–20 su 36, dopo 28–46 s mediani a 0,5 m. Sul gemello (GF7, bracci
+  appaiati, i default accanto): fuori mappa come in GF6, pose false
+  3 → 7 su 10; sulla mappa intera trasporti 24/24 entrambi (70 → 71 s),
+  cadute 17 → 19 su 24, una non accorta a 0,33 m. Sul gemello fallisce
+  perché lì il posto simile segue la camminata: "nessuno di questi" scende
+  sotto 0,01 in tre soste, e il posto su cui sta la credenza combacia con
+  ogni vista entro 1–4 cm mentre la papera cammina. Una vista dello
+  spicchio stretto del sensore, lunga un metro, nelle stanze squadrate del
+  gemello, non basta a distinguerli. Lasciato spento.
+- **Viste più larghe prima di un verdetto, provate** (2026-11-26,
+  `MAPLOC_GRID_FILTER_MIN_SPAN=<gradi>`, spento di default). Il verdetto
+  chiede che la vista unita delle ultime tre soste veda tanta parte del
+  cerchio attorno alla papera. Sulle registrazioni reali, dove la papera
+  non gira mai su sé stessa, costa soltanto: 180° dà 52 giuste e 5
+  sbagliate (da 53 e 7), 240° 21 giuste. Sul gemello (GF8, bracci
+  appaiati, i default accanto) col primo sguardo della ricerca che gira
+  tutti e quattro i quarti (`QK_SEARCH_FULL_SCAN=1`) e 240°: fuori mappa
+  come in GF6, pose false 8 → 6 su 10 (i default ne davano 3 in GF7,
+  quindi dentro la dispersione delle corse), con viste da 250–260° nei
+  verdetti sbagliati che combaciano ancora entro 3–4 cm; sulla mappa
+  intera trasporti 24/24 entrambi, 78 → 96 s mediani, cadute 20 → 21 su
+  24, niente di sbagliato in nessuno dei due. Nelle stanze squadrate del
+  gemello un posto simile combacia con una vista di tre quarti di giro
+  quanto con una stretta. Lasciato spento.
+- **Un'accensione a freddo senza direzione** (2026-11-26,
+  `MAPLOC_GRID_FILTER_COLD=1`, spento di default). Accesa senza una
+  direzione portata dal giroscopio, il filtro tiene tutte le direzioni (a
+  passi di 4°), salta i secondi di camminata e si restringe ai soliti ±14°
+  (passi di 2°) appena 0,95 della credenza sta in una finestra; un filtro
+  nato a freddo chiede 0,95 della credenza per un verdetto, non 0,9. Costo
+  sul Mac: 60–250 ms a sosta (23–25 ms con la direzione), memoria di picco
+  114 → 318 MB a passi di 2° prima dei passi più larghi; non misurato sulla
+  papera. Sulle registrazioni reali con la direzione buttata via
+  (`MAPLOC_DEBUG_NO_HEADING=1`, 72 trasporti): le ricerche vecchie da sole
+  5 giuste, 3 sbagliate; il filtro a freddo 20 giuste, 3 sbagliate, le
+  stesse tre che sbaglia ogni ricerca (a 0,9 della credenza: 22 giuste, 8
+  sbagliate). Con la mappa cancellata per 0,5 m attorno alla papera (36
+  trasporti): 2 pose false a circa 0,6 m, e "non è sulla mia mappa" solo 6
+  volte, dopo circa 230 s — sul giro intero qualche direzione combacia
+  quasi sempre entro 5 cm. Sul gemello (GF9, bracci appaiati, la papera
+  accesa con la mappa congelata nelle sei mete di casa_arredata e
+  casa_ingombra, due giri con le direzioni a 45° l'una dall'altra, 300 s
+  ciascuna):
+
+  | | i default | filtro a freddo |
+  |---|---|---|
+  | giuste | 20/24 | 24/24 |
+  | sbagliate | 1 (0,59 m) | 0 |
+  | mai | 3 | 0 |
+  | tempo mediano alla giusta (peggiore) | 137 s (261) | 69 s (123) |
+
+  In casa_storta (GF11, la stessa prova sulla mappa che la papera ci ha
+  esplorato in GF10, tre sessioni, 0 cadute, 77–84% del pavimento di ogni
+  stanza noto): i default 11/12 giuste, 1 sbagliata; il filtro a freddo
+  11/12 giuste, 1 sbagliata; mediana 108 → 57 s (peggiore 202 → 84 s).
+  Entrambe le sbagliate sono a 0,32 m contro la soglia di 0,30 m del
+  banco, non un posto simile altrove: lì ogni posa sta a 0,1–0,3 m dalla
+  verità (0,04–0,15 m nelle case squadrate), come la posa della papera
+  stessa mentre esplorava (0,11–0,13 m).
+
+  Lì il verdetto "fuori mappa" è debole (GF12, i default di prima del
+  2026-11-27, 2 m di mappa cancellati attorno al posto dove la papera è
+  portata, 5 trasporti su ciascuna delle due mappe di casa_storta): ha
+  detto "non è sulla mia mappa" 2 volte su 10, si è ritrovata comunque 2
+  volte, e ha creduto a un posto altrove 6 volte, a 2,1–6,3 m. Una casa
+  storta ha angoli che si somigliano, non solo una quadrata. Su tutta la
+  mappa (niente cancellato) le stesse mappe hanno dato 17/18 e 14/18
+  giuste; le mancate sono una papera rimasta a terra o a 0,36–0,37 m.
+
+  Spento di default finché il costo non è misurato sulla CPU della papera
+  e il conteggio fuori mappa senza direzione non migliora.
+- **Come comincia la ricerca, da persa** (GF5, 2026-11-24/25, un solo
+  binario, tre bracci appaiati a turno, 2 case, 4 corse per braccio per
+  casa, 48 trasporti e 48 cadute per braccio). Prima di camminare la
+  ricerca gira sul posto per guardarsi attorno; `QK_SEARCH_WALK_FIRST=1`
+  salta il giro quando davanti c'è spazio per camminare,
+  `QK_SEARCH_SCAN_ENOUGH_M=0.8` lo chiude al primo quarto con 0,8 m di
+  pavimento libero (1,5 m di default):
+
+  | | il default | prima cammina | giro più corto (0,8 m) |
+  |---|---|---|---|
+  | dopo un trasporto: giuste, tempo mediano | 48/48, 83 s | 45/48, 60 s | 48/48, 68 s |
+  | dopo una caduta: giuste, mai, a terra | 32/48, 9, 6 | 36/48, 8, 2 | 41/48, 4, 3 |
+  | sbagliate o non accorte | 1 (0,31 m) | 5 (2,7–4,0 m) | 0 |
+
+  Camminare subito è più veloce ma porta su posti simili prima che il
+  filtro abbia visto abbastanza: 5 sbagliate, tutte del filtro. Il giro
+  più corto è 15 s più veloce dopo un trasporto, ne trova 9 in più dopo
+  una caduta e non sbaglia niente, in entrambe le case (trasporti
+  84 → 68 s e 82 → 70 s; cadute 15 → 21 e 17 → 20 su 24). Da allora è il
+  default (`SCAN_ENOUGH_M` 0,8); gli A/B sopra giravano a 1,5.
+- **Costo** di un aggiornamento in navd sul Mac che fa girare il gemello:
+  16–18 ms mediani, 87 ms al peggio (126 ms nel secondo A/B), circa uno al secondo mentre è persa e
+  nessuno mentre segue la posizione. Non misurato sulla papera.
+- **Camminare in una direzione scelta mentre è persa** è stato provato
+  sulle mappe dei 72 casi con viste simulate (`scripts/reloc-lab/sim.py`):
+  sempre dritto, a caso, verso una direzione fissa di bussola, o dove le
+  ipotesi ancora vive prevedono le viste più diverse. Nessuna differenza:
+  tutte decidono in circa due tratti da 45 cm, e la direzione fissa è la
+  peggiore appena costeggia un muro. Quello che i mancati reali hanno in
+  comune è una papera ferma dove la mappa non arriva ancora (mappe di un
+  minuto).
+- Benchmark (560) e scudi a 600 semi (12.600): identici (`rl_eval` non fa
+  girare il mapper). Test: 287 passano.
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen non ci ritroviamo dopo un
@@ -1738,6 +2049,11 @@ ogni daemon dalla 0.16.2 alla linea 0.17, la camminata del set v8.
   gemello non lo mostra. Non ancora capito: cambiare i tempi della testa
   (5–220 ms) sposta s3 senza una tendenza, e due sessioni sono troppo poche
   per regolare.
+  Dal 2026-11-23, con le manopole di mappa regolate per la stanza vera (non
+  di default) e il filtro a griglia, si ritrovano 53 di 72 sequestri
+  tagliati dalle stesse due sessioni contro i 50 di Pollen (sopra); i loro
+  10 trasporti reali non sono rimisurati, e i soli default disegnano ancora
+  quella mappa.
 
 - **Il sensore non vede il pavimento più vicino di 0,4–0,6 m**
   (2026-10-27): la sua riga più bassa cade a 0,60 m a −3°, 0,52 a −6°,

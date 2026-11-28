@@ -21,10 +21,113 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   [the knobs page](docs/knobs.md). Several search ideas tried on them
   stay in the code, off by default (`MAPLOC_ISLAND_WINDOWS`,
   `MAPLOC_SHADOW_ANY`, `MAPLOC_DOUBT_AS_SIT`, …): none found more carries.
+- **An offline bench for finding itself**, on Pollen's real recordings:
+  `MAPLOC_LAB` dumps the map as a kidnap finds it and every frame after,
+  and `scripts/reloc-lab` holds the prototypes tried on them (the filter,
+  two stops agreeing, late hypotheses, place signatures, height layers)
+  and walks simulated on the cases' own maps.
+- **findme_bench** keeps each trial's own stretch of navd's log
+  (`trials/navd-<kind>-<k>.log`).
 - **findme_bench**: `FINDME_K` repeats chosen trials; a duck robotd still
   calls fallen at a trial's end is `down`, not `never`.
 
 ### Changed
+
+- **What the ToF sees above 0.40 m no longer goes in the map, and a
+  carried duck searches near the gyro's heading.** Three knobs on by
+  default: `MAPLOC_TOF_CEILING` 0.40 m, `MAPLOC_TOF_FLOOR_SLOPE` 0.03,
+  `MAPLOC_CARRY_YAW_DEG` 8° (0 turns each off). On Pollen's real
+  recordings (72 kidnaps) the duck finds itself 57 times instead of 34
+  (Pollen's maploc: 50), with 3 wrong beyond 20 cm (Pollen: 3).
+  On the twin: journeys 48/48 as before (5 falls instead of 3, all
+  recovered), finding itself 27/36 as before, exploring casa_ingombra
+  72% mapped in 30 min instead of 51–55%.
+
+- **Lost on its map, the duck finds itself with a filter over the whole
+  map.** The searches so far asked one view at a time where it fits and
+  gated the answer; through the sensor's wedge a view fits in several
+  places, and after a carry the duck walked 2–3 minutes before one answer
+  passed, or believed a wrong one. Now a belief over every free cell of
+  the map and a few headings around the gyro's is carried by the odometry
+  and weighed by every stand's view and, more weakly, by every second of
+  walking (`maploc/src/gridfilter.rs`); the duck is found when 90 % of the
+  belief sits within 15 cm of its peak and the last stands' view fits
+  there to 4 cm. After a carry or a fall the filter decides alone; after a
+  sit in place and on a resumed session the older searches stay beside it,
+  and they rejoin it past 20 stands without a verdict
+  (`MAPLOC_GRID_FILTER=0`, as before; `MAPLOC_GRID_FILTER_ONLY` and the
+  other knobs on [the knobs page](docs/knobs.md)).
+  Twin A/B against the searches before it, casa_arredata and
+  casa_ingombra, 48 carries, 48 falls and 48 carries from a fall a side:
+  right 104 → 115 of 144, wrong 4 (0.36–0.99 m) → 0, unnoticed 3 → 0;
+  after a carry 44 → 48 of 48 and the median time 164 → 86 s (worst 468 →
+  130 s). Pollen's real recordings, 72 kidnaps cut out of two sessions,
+  replayed with the map knobs the real room needs (not defaults): right
+  2 → 53, where Pollen's own maploc 0.21.1 finds 50
+  ([results](docs/results.md)). Bench and 600-seed shields identical.
+  The A/B run again on the plain defaults: right 108 → 112 of 144, wrong
+  5 (0.55–4.91 m) → 0, unnoticed 1 → 0; after a carry 45 → 47 of 48 and
+  the median time 162 → 81 s.
+- **The place the filter names must explain the stand before too.** With
+  the map erased around the duck (a room the map never saw, made out of
+  the real recordings) the filter named a place 1.2–1.7 m off in 10 of 72
+  cases, on one stand's view that happened to fit. Now the joined view of
+  the stand before, carried back by odometry, must fit there to 5 cm as
+  well (`MAPLOC_GRID_FILTER_BACK`, 1 by default, 0 as before, 2 for two
+  stands): 2 of 72 left in the Python lab copy of the filter, none on two
+  stands. On the whole map, through the real mapper, the 72 kidnaps give
+  the same counts and 3 are found 74 s later; with the map erased, through
+  the real mapper, false poses 4 → 1 of 36 carries. Twin A/B of this
+  check and the next together against both off, 2 houses, 4 rounds: after
+  a fall right 34 → 38 of 48, carried from a fall 27 → 35, after a carry
+  48 = 48 (83 → 84 s); wrong or unnoticed 3 = 3, none from the filter.
+- **"This is not on my map."** Set down where the map has nothing, the
+  duck walked and looked for its whole budget (240 s at least) and the
+  job failed with "could not find where it is". Now six stands in a row
+  whose view fits nowhere on the map end the search: `off_map` in
+  `robot.map_status`, and the job fails saying the place is not on the
+  map (`MAPLOC_GRID_FILTER_OFF`, 0 as before). On the real recordings
+  with the map erased around the duck it is said in 12–17 of 36 carries,
+  75–85 s after the carry, and never on the whole map (0 of 72). On the
+  twin, with the filter's map erased within 1 m of the carry spots, it was
+  said in only 2 of 10 and the filter named a place 0.9–4.7 m off in 7:
+  the erased map kept the far walls the duck sees and lost the floor under
+  it, a map no room gives. Erased coherently (2 m around each trial's
+  spot, walls and floor) it was said in none of 10, and the filter named a
+  place 4.1–6.2 m off in 5 (9 of 10 with the check off): on the twin a
+  view fits somewhere to 3–5 cm wherever the duck stands. Nothing yet
+  starts a map of the new room.
+- **Lost, the duck's first look round is shorter.** The search turned in
+  place until a quarter showed 1.5 m of free floor; it now stops at 0.8 m
+  (`QK_SEARCH_SCAN_ENOUGH_M`, 1.5 as before). Twin A/B, 2 houses, 48
+  carries and 48 falls an arm: after a carry 48/48 in a median 68 s
+  against 83 s, after a fall right 32 → 41 of 48, wrong 1 → 0. Walking
+  before turning round when there is room (`QK_SEARCH_WALK_FIRST=1`, off)
+  found carries in 60 s but gave 5 wrong (2.7–4.0 m).
+- **"None of these", tried and off by default**
+  (`MAPLOC_GRID_FILTER_NONE=1`): a hypothesis beside the map's places that
+  the duck stands where the map has nothing. On the real recordings it
+  costs nothing on the whole map and with the map erased says "not on my
+  map" sooner (28–46 s) with no false pose; on the twin, off the map, false
+  poses 3 → 7 of 10, the lookalike following the walk view after view.
+- **Wider views before a verdict, tried and off by default**
+  (`MAPLOC_GRID_FILTER_MIN_SPAN`): with the first look all round and 240°
+  asked, on the twin off the map false poses 8 → 6 of 10, within the
+  runs' spread, and 18 s slower after a carry; the lookalikes fit views
+  250–260° wide.
+- **A cold boot with no heading, off by default**
+  (`MAPLOC_GRID_FILTER_COLD=1`): the filter holds every direction until
+  the belief picks one, then narrows to ±14°. Switched on with the frozen
+  map at 24 spots on the twin: right 20 → 24, wrong 1 → 0, median 137 →
+  69 s; real recordings with the heading thrown away 5 → 20 right, wrong
+  3 → 3. Off the map it seldom says so (6 of 36). Lab knob
+  `MAPLOC_DEBUG_NO_HEADING=1` treats a carry as a cold boot.
+- **casa_storta**, a twin house with slanted walls, a cut corner, a bay,
+  round tables, a column and furniture turned at odd angles
+  (`scripts/twin/houses/gen.py` learns turned boxes and slanted walls).
+- **findme_bench**: `FINDME_GIVE_UP=1` ends a trial when the job fails;
+  `FINDME_ERASE_M` erases the filter's map around each trial's own spot
+  (`MAPLOC_DEBUG_ERASE`, replays and the lab only).
 
 - **Lost, the duck believes a place only once spots apart agree on it.**
   After a carry or a fall the search believed a place once a few scans

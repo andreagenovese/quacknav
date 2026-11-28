@@ -24,6 +24,12 @@ error, the go_to's end. `FINDME="carry,fall,fallcarry"` picks the kinds
 the goals' indices to try in order (repeats allowed: "0,1,0,1"),
 `FINDME_SHOVE` the push (JSON: vx, vy m/s, wx, wy rad/s). A duck still
 lost at a trial's end is booted home again for the next.
+`FINDME_GIVE_UP=1`: a trial ends when the go_to's job fails (nothing
+searches after that), and `gave_up_s` says when: for a duck carried where
+the map has nothing (`MAPLOC_DEBUG_ERASE`), which should say so soon.
+`FINDME_ERASE_M=<m>`: before each trial, the file `MAPLOC_DEBUG_ERASE`
+names is rewritten to erase this far around that trial's spot only (walls
+and floor alike, as a room the map never saw), not around every spot.
 """
 import json, math, os, re, shutil, socket, subprocess, sys, time
 
@@ -40,6 +46,8 @@ RIGHT_M, RIGHT_RAD = 0.30, math.radians(20)
 HOME_KEYS = ("the map frozen, navigating", "the map is frozen; navigating", "the pose is confirmed on the saved map")
 SHOVE = json.loads(os.environ.get("FINDME_SHOVE", '{"vy": 1.2, "wx": 8.0}'))
 CARRY = os.environ.get("FINDME_CARRY", "hand")
+GIVE_UP = os.environ.get("FINDME_GIVE_UP") == "1"
+ERASE_M = float(os.environ.get("FINDME_ERASE_M", "0"))
 DOWN_Z = 0.08
 goals = list(truth["goals"].values())
 
@@ -158,6 +166,8 @@ def lost_at(t0):
 
 def trial(sim, k, kind, spot, nxt):
     sx, sy = spot
+    if ERASE_M > 0 and os.environ.get("MAPLOC_DEBUG_ERASE"):
+        open(os.environ["MAPLOC_DEBUG_ERASE"], "w").write(f"{ERASE_M}\n{sx} {sy}\n")
     yaw_to = math.remainder(k * math.pi / 2 + math.pi / 4, math.tau)
     call("robot.go_to", {"stop": True})
     time.sleep(8)
@@ -186,7 +196,11 @@ def trial(sim, k, kind, spot, nxt):
     asked = call("robot.go_to", {"x": nxt[0], "y": nxt[1], "max_s": limit_s})
     say(f"  go_to answered: {json.dumps(asked)[:300]}")
     verdict, found_s, err, yaw_err, end = "never", None, float("nan"), float("nan"), None
+    gave_up_s = None
     while time.time() - t0 < limit_s + 30:
+        if GIVE_UP and (call("robot.map_status").get("explore") or {}).get("state") == "failed":
+            gave_up_s = time.time() - t0
+            break
         lost = lost_at(t0 + 1)
         if lost is not None:
             again = rows_since(lost)
@@ -220,8 +234,11 @@ def trial(sim, k, kind, spot, nxt):
     r = {"k": k, "kind": kind, "spot": [round(sx, 2), round(sy, 2)], "verdict": verdict,
          "found_s": None if found_s is None else round(found_s), "err_m": round(err, 3),
          "yaw_err_deg": round(math.degrees(yaw_err), 1), "fell": fell, "go_to": end}
+    if gave_up_s is not None:
+        r["gave_up_s"] = round(gave_up_s)
     say(f"{name} {kind} {k} at ({sx:+.2f},{sy:+.2f}): {verdict}"
         + (f" in {found_s:.0f} s, error {err:.2f} m {math.degrees(yaw_err):.0f}°" if found_s is not None else "")
+        + (f"; gave up after {gave_up_s:.0f} s" if gave_up_s is not None else "")
         + f"; fell {fell}; go_to {end}")
     return r
 
@@ -240,7 +257,12 @@ for kind in kinds:
                 sp = home(); sim = Sim() if sp else None
         if sp is None:
             break
+        seen = len(navlog())
         r = trial(sim, k, kind, goals[k % len(goals)], goals[(k + 1) % len(goals)])
+        # This trial's own stretch of navd's log: a wrong answer is traced to
+        # the search that gave it without the session's later trials on top.
+        os.makedirs(f"{out}/trials", exist_ok=True)
+        open(f"{out}/trials/navd-{kind}-{k}.log", "w").write(navlog()[seen:])
         r["falls_log"] = navlog().count("maploc: robot fell")
         try:
             r["pickups_log"] = open(f"{state}/robotd.log", errors="ignore").read().count("picked up")

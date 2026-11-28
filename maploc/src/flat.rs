@@ -46,8 +46,32 @@ pub fn flatten(
     let mut angles = Vec::with_capacity(N_ZONES);
     let mut ranges = Vec::with_capacity(N_ZONES);
     let mut rays = Vec::with_capacity(N_ZONES);
+    let number = |v: Result<String, std::env::VarError>| v.ok().and_then(|v| v.parse::<f64>().ok());
+    // A knob unset takes its default; 0 or less (or not a number) turns
+    // it off.
+    let knob = |name: &str, default: f64| match std::env::var(name) {
+        Err(_) => Some(default),
+        Ok(v) => v.parse::<f64>().ok().filter(|v| *v > 0.0),
+    };
+    // `MAPLOC_TOF_CEILING` (default 0.40 m, since 2026-11-27): returns
+    // higher than this are dropped, as Pollen's maploc does. On the real
+    // recordings it is what lets a lost duck find itself (72 cases: 57
+    // right with it and the floor slope, 36 without it).
+    let ceiling = knob("MAPLOC_TOF_CEILING", 0.40);
+    // `MAPLOC_TOF_MAX_RANGE` (experiment, unset = no limit).
+    let max_range = number(std::env::var("MAPLOC_TOF_MAX_RANGE"));
+    // `MAPLOC_TOF_FLOOR_SLOPE` (default 0.03, since 2026-11-27; with
+    // `MAPLOC_TOF_FLOOR_MARGIN`, 0.03): a return lower than margin + slope
+    // × range is the floor, as in Pollen's projection — pitch error grows
+    // into height with range, and the floor's returns draw streaks along
+    // the beams.
+    let floor_slope = knob("MAPLOC_TOF_FLOOR_SLOPE", 0.03);
+    let floor_margin = number(std::env::var("MAPLOC_TOF_FLOOR_MARGIN")).unwrap_or(0.03);
     for zone in zones {
         let (point, hit) = match zone {
+            Zone::Hit { height, .. } if ceiling.is_some_and(|c| height > c) => continue,
+            Zone::Hit { range, .. } if max_range.is_some_and(|m| range > m) => continue,
+            Zone::Hit { height, range, .. } if floor_slope.is_some_and(|k| height < floor_margin + k * range) => continue,
             Zone::Hit { point, .. } => (point, true),
             Zone::Floor { point } => (point, false),
             _ => continue,

@@ -2,6 +2,28 @@
  "generated_by": "scripts/knobs.py",
  "knobs": [
   {
+   "name": "MAPLOC_CARRIED_ACCEPT",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "At boot, how far the body must have moved between the window that nominated a candidate and the one that confirms it."
+  },
+  {
+   "name": "MAPLOC_CARRIED_ACCEPT_LEAD",
+   "group": "MAPLOC",
+   "read_as": "number (default 99)",
+   "type": "number",
+   "default": "99",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_CARRIED_ACCEPT_LEAD` (99 by default: no rival at all): hits the carried hypothesis must lead its runner-up by to be believed."
+  },
+  {
    "name": "MAPLOC_CARRIED_AFTER",
    "group": "MAPLOC",
    "read_as": "number (default 6)",
@@ -15,13 +37,24 @@
   {
    "name": "MAPLOC_CARRY_YAW_DEG",
    "group": "MAPLOC",
-   "read_as": "number (default 0.0)",
+   "read_as": "number (default 8.0)",
    "type": "number",
-   "default": "0.0",
+   "default": "8.0",
    "where": [
     "maploc/src/mapper.rs"
    ],
-   "doc": "`MAPLOC_CARRY_YAW_DEG`: see `Mapper::search_cfg`."
+   "doc": "`MAPLOC_CARRY_YAW_DEG` (default 8 since 2026-11-27, 0 = the whole circle): see `Mapper::search_cfg`."
+  },
+  {
+   "name": "MAPLOC_CELL",
+   "group": "MAPLOC",
+   "read_as": "number (unset: none)",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/pipeline.rs"
+   ],
+   "doc": "`MAPLOC_CELL` (experiment, 2026-11-19): the submaps' and the render's cell size, metres (default 0.05; Pollen's maploc draws at 0.025)."
   },
   {
    "name": "MAPLOC_CONFIRM_TRAVEL",
@@ -32,7 +65,29 @@
    "where": [
     "maploc/src/mapper.rs"
    ],
-   "doc": "At boot, how far the body must have moved between the window that nominated a candidate and the one that confirms it."
+   "doc": "`MAPLOC_CONFIRM_TRAVEL` overrides it."
+  },
+  {
+   "name": "MAPLOC_DEBUG_ERASE",
+   "group": "MAPLOC",
+   "read_as": "a value; a value (script)",
+   "type": "text",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DEBUG_ERASE=<file>`: replays only."
+  },
+  {
+   "name": "MAPLOC_DEBUG_NO_HEADING",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DEBUG_NO_HEADING=1`, replays and the lab only: the carry as a cold boot, the gyro's heading thrown away."
   },
   {
    "name": "MAPLOC_DEBUG_TRUTH",
@@ -90,6 +145,17 @@
    "doc": "`MAPLOC_DUMP_SCANS=<file>`: every hit's endpoint in the body frame with the instant it was paired at — to place them at the true pose and see what the projection alone gets right."
   },
   {
+   "name": "MAPLOC_DUMP_WINDOWS",
+   "group": "MAPLOC",
+   "read_as": "a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_DUMP_WINDOWS=<file>`: every window as one JSON line (time, pose, lost flags, beams as origin+endpoint in the body frame), for offline prototypes."
+  },
+  {
    "name": "MAPLOC_FROZEN_RESIDUAL_BAR",
    "group": "MAPLOC",
    "read_as": "number (default 0.06)",
@@ -111,6 +177,238 @@
     "maploc/src/pipeline.rs"
    ],
    "doc": ""
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER",
+   "group": "MAPLOC",
+   "read_as": "on unless 0",
+   "type": "switch",
+   "default": "1",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "While lost on a map, a Bayes filter on the map's cells gathers every stand's view and every walking second (see `gridfilter`)."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_BACK",
+   "group": "MAPLOC",
+   "read_as": "number (default 1.0)",
+   "type": "number",
+   "default": "1.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: how many stands before the verdict's the place must explain too (their joined views, carried back by odometry, fit there); 0 asks only the last stand."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_BACK_FIT",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.05)",
+   "type": "number",
+   "default": "0.05",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the mean distance to the walls, in metres, the earlier stands' views may have at the place of the verdict."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_COLD",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_GRID_FILTER_COLD=1`: at a boot on a saved map, where the gyro's heading means nothing in the map's frame, the grid filter runs over the whole circle (see `GridFilter::new_circle`)."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_COLD_MASS",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.95)",
+   "type": "number",
+   "default": "0.95",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter with no heading: the share of the belief asked within 15 cm of its peak before a verdict."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_COLD_NARROW",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.95)",
+   "type": "number",
+   "default": "0.95",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter with no heading: the share of the belief within the usual window round one heading past which it searches that window only."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_COLD_STEP",
+   "group": "MAPLOC",
+   "read_as": "number (default 4.0)",
+   "type": "number",
+   "default": "4.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter with no heading (a cold boot): the step, in degrees, of the headings round the whole circle."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_DEBUG",
+   "group": "MAPLOC",
+   "read_as": "set = on (any value)",
+   "type": "flag",
+   "default": null,
+   "unset": "off",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_GRID_FILTER_DEBUG`: the grid filter prints every stand, every walking second and every verdict to stderr, with the time each took."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_FIT",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.04)",
+   "type": "number",
+   "default": "0.04",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the mean distance to the walls, in metres, the last stands' joined view may have at the place of the verdict."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_MASS",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.9)",
+   "type": "number",
+   "default": "0.9",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the share of the belief asked within 15 cm of its peak before a verdict."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_MIN_SPAN",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the share of the circle, in degrees, the last stands' joined view must see before a verdict; 0 asks nothing."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_NONE",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: 1 adds \"none of these\", the duck where the map has nothing, beside the map's places; 0 leaves it out."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_NONE_FLOOR",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: \"none of these\" scores no cell's view better than this mean distance to the walls, in metres (0: as it is)."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_NONE_MASS",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.9)",
+   "type": "number",
+   "default": "0.9",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the share of \"none of these\" past which the duck is off its map."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_NONE_PRIOR",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.2)",
+   "type": "number",
+   "default": "0.2",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the share of the belief \"none of these\" starts with and gets back at every view."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_OFF",
+   "group": "MAPLOC",
+   "read_as": "number (default 6.0)",
+   "type": "number",
+   "default": "6.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: how many stands in a row must see nothing the map holds anywhere before the mapper says the duck is off its map; 0 never says it."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_OFF_FIT",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.05)",
+   "type": "number",
+   "default": "0.05",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the mean distance to the walls, in metres, past which a stand's joined view fits nowhere on the map."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_ONLY",
+   "group": "MAPLOC",
+   "read_as": "a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_GRID_FILTER_ONLY`: when the grid filter searches alone — `auto` (default) after a carry or a fall, `heading` after a sit too, `carry` after a carry only, `1` always, `0` never."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_S",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.01)",
+   "type": "number",
+   "default": "0.01",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: how much worse than the best place a view must fit somewhere, in metres, to divide the belief there by e."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_WALK",
+   "group": "MAPLOC",
+   "read_as": "number (default 3.0)",
+   "type": "number",
+   "default": "3.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: a walking second counts this many times weaker than a stand's view; 0 leaves the walking seconds out."
+  },
+  {
+   "name": "MAPLOC_GRID_FILTER_YAW_DEG",
+   "group": "MAPLOC",
+   "read_as": "number (default 14.0)",
+   "type": "number",
+   "default": "14.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The grid filter: the heading window each side of the gyro's hint, in degrees, searched in steps of 2."
   },
   {
    "name": "MAPLOC_HEAD_LEAD_MS",
@@ -167,6 +465,28 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "`MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`."
+  },
+  {
+   "name": "MAPLOC_LAB",
+   "group": "MAPLOC",
+   "read_as": "a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "maploc/src/bench.rs"
+   ],
+   "doc": "`MAPLOC_LAB=<prefix>` with `MAPLOC_LAB_FROM=<t_s>`: the bench for offline relocalization prototypes — the map as it stood at that time (`<prefix>.map.json`, once) and every frame of the run (`<prefix>.frames.jsonl`: time…"
+  },
+  {
+   "name": "MAPLOC_LAB_FROM",
+   "group": "MAPLOC",
+   "read_as": "number (unset: none)",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_LAB_FROM=<t_s>`: from then on no relocalization is accepted and `bench::replay` dumps the map and the frames (`MAPLOC_LAB`), for offline prototypes that need the map as the kidnap found it."
   },
   {
    "name": "MAPLOC_LOCAL_AFTER_BOOT",
@@ -246,6 +566,29 @@
    "doc": "`MAPLOC_PICKED_UP_HELD_S=<s>`: how long \"held\" must last before a pick-up is believed ([`HELD_BELIEVED_S`]); 0 believes one on its feet at once, as before 2026-11-10."
   },
   {
+   "name": "MAPLOC_PROBE_FILE",
+   "group": "MAPLOC",
+   "read_as": "a value; set = on (any value)",
+   "type": "flag",
+   "default": null,
+   "unset": "off",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_PROBE_FILE=<file>` (lines: `t id x y x y ...`, points in the body frame): while lost, each scan is searched for in the map as its time comes, at the carried heading, and the answer printed — a bench for the searc…"
+  },
+  {
+   "name": "MAPLOC_PROBE_MAX_RESID",
+   "group": "MAPLOC",
+   "read_as": "number (unset: none)",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
    "name": "MAPLOC_REPLAY_EVENTS",
    "group": "MAPLOC",
    "read_as": "a value",
@@ -255,6 +598,72 @@
     "maploc/src/bench.rs"
    ],
    "doc": "`MAPLOC_REPLAY_EVENTS=<file>`: what the host told the mapper live and the recording does not hold, replayed at its Unix time — lines \"<unix_s> held|released|engaged|idle\" (a hand's pick-up as robotd's detector reported i…"
+  },
+  {
+   "name": "MAPLOC_RESID_ACCEPT",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_RESID_ACCEPT=1`: after a carry, judge hypotheses by their mean fit over the windows, not by their hit count (see the boot search)."
+  },
+  {
+   "name": "MAPLOC_RESID_MARGIN",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.03)",
+   "type": "number",
+   "default": "0.03",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_RESID_MARGIN` (metres, 0.03): how much worse every judged rival must fit than the best for the best to be believed."
+  },
+  {
+   "name": "MAPLOC_RESID_MAX",
+   "group": "MAPLOC",
+   "read_as": "number (default f32::INFINITY)",
+   "type": "number",
+   "default": "f32::INFINITY",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_RESID_MAX` (metres, off by default): the best fit's own mean must be under it — a place the map hardly knows fits nothing well."
+  },
+  {
+   "name": "MAPLOC_RESID_MIN_WINDOWS",
+   "group": "MAPLOC",
+   "read_as": "number (default 2)",
+   "type": "number",
+   "default": "2",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_RESID_MIN_WINDOWS` (2): judged windows the best needs."
+  },
+  {
+   "name": "MAPLOC_RESID_SCORE",
+   "group": "MAPLOC",
+   "read_as": "number (default 0)",
+   "type": "number",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_RESID_SCORE` (0): bit 1 judges along the ray (no seeing through a confident wall), bit 2 charges beams the map cannot judge."
+  },
+  {
+   "name": "MAPLOC_RESID_SEE_THROUGH",
+   "group": "MAPLOC",
+   "read_as": "number (default 300)",
+   "type": "number",
+   "default": "300",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
   },
   {
    "name": "MAPLOC_REST",
@@ -334,6 +743,17 @@
    "doc": "How often the shadow asks, how many answers in a row must agree, and what an answer must be (the homecoming's adoption rule, see quack-nav's `HomecomingConfig`, measured on 27 replayed wakes: 626 of 655 right answers pas…"
   },
   {
+   "name": "MAPLOC_SHADOW_GYRO_DEG",
+   "group": "MAPLOC",
+   "read_as": "number (unset: none)",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_SHADOW_GYRO_DEG=<half width>`: after a carry the gyro has kept the heading, so the fit's turn is known — the lost mapper's heading against the shadow's at its start."
+  },
+  {
    "name": "MAPLOC_SHADOW_TRUST",
    "group": "MAPLOC",
    "read_as": "on only if 1",
@@ -367,6 +787,117 @@
    "doc": "`MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`)."
   },
   {
+   "name": "MAPLOC_STOP_AGREE_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.25)",
+   "type": "number",
+   "default": "0.25",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_STOP_APART_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.15)",
+   "type": "number",
+   "default": "0.15",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_STOP_COMPOSITE",
+   "group": "MAPLOC",
+   "read_as": "number (default 3.0)",
+   "type": "number",
+   "default": "3.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "Stops joined into one view (`MAPLOC_STOP_COMPOSITE`)."
+  },
+  {
+   "name": "MAPLOC_STOP_DEBUG",
+   "group": "MAPLOC",
+   "read_as": "set = on (any value)",
+   "type": "flag",
+   "default": null,
+   "unset": "off",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_STOP_DUMP",
+   "group": "MAPLOC",
+   "read_as": "a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_STOP_HIT_FRAC",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_STOP_MARGIN",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.01)",
+   "type": "number",
+   "default": "0.01",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_STOP_MAX_RESID",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.03)",
+   "type": "number",
+   "default": "0.03",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_STOP_MIN_SPAN_DEG",
+   "group": "MAPLOC",
+   "read_as": "number (default 60.0)",
+   "type": "number",
+   "default": "60.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_STOP_VIEWS",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_STOP_VIEWS=1`: see `Mapper::stop_search`."
+  },
+  {
    "name": "MAPLOC_TOF_AXIAL",
    "group": "MAPLOC",
    "read_as": "set = on (any value)",
@@ -379,6 +910,50 @@
    "doc": "Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much."
   },
   {
+   "name": "MAPLOC_TOF_CEILING",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.40)",
+   "type": "number",
+   "default": "0.40",
+   "where": [
+    "maploc/src/flat.rs"
+   ],
+   "doc": "`MAPLOC_TOF_CEILING` (default 0.40 m, since 2026-11-27): returns higher than this are dropped, as Pollen's maploc does."
+  },
+  {
+   "name": "MAPLOC_TOF_FLOOR_MARGIN",
+   "group": "MAPLOC",
+   "read_as": "a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "maploc/src/flat.rs"
+   ],
+   "doc": "with `MAPLOC_TOF_FLOOR_MARGIN`, 0.03): a return lower than margin + slope × range is the floor, as in Pollen's projection — pitch error grows into height with range, and the floor's returns draw streaks along the beams."
+  },
+  {
+   "name": "MAPLOC_TOF_FLOOR_SLOPE",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.03)",
+   "type": "number",
+   "default": "0.03",
+   "where": [
+    "maploc/src/flat.rs"
+   ],
+   "doc": "`MAPLOC_TOF_FLOOR_SLOPE` (default 0.03, since 2026-11-27; with `MAPLOC_TOF_FLOOR_MARGIN`, 0.03): a return lower than margin + slope × range is the floor, as in Pollen's projection — pitch error grows into height with ran…"
+  },
+  {
+   "name": "MAPLOC_TOF_MAX_RANGE",
+   "group": "MAPLOC",
+   "read_as": "a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "maploc/src/flat.rs"
+   ],
+   "doc": "`MAPLOC_TOF_MAX_RANGE` (experiment, unset = no limit)."
+  },
+  {
    "name": "MAPLOC_TOF_PITCH_DEG",
    "group": "MAPLOC",
    "read_as": "number (unset: none)",
@@ -388,6 +963,84 @@
     "maploc/src/bench.rs"
    ],
    "doc": "Replay experiments (2026-11-16), as Pollen's maploc measured on a scanned room: `MAPLOC_TOF_AXIAL` takes the range along the optical axis, `MAPLOC_TOF_PITCH_DEG` tips the head by that much."
+  },
+  {
+   "name": "MAPLOC_TRACK_ADAPT_CAP",
+   "group": "MAPLOC",
+   "read_as": "number",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_TRACK_ADAPT_Q",
+   "group": "MAPLOC",
+   "read_as": "number",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "The bar from this house's own noise floor: a quantile of the residuals the tracking's match has reached lately, never under the configured bar (the twin's 2 cm sits at its own 25th centile; a real ToF room's at 3.8 cm, w…"
+  },
+  {
+   "name": "MAPLOC_TRACK_DEBUG",
+   "group": "MAPLOC",
+   "read_as": "set = on (any value)",
+   "type": "flag",
+   "default": null,
+   "unset": "off",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_TRACK_MAX_AFTER",
+   "group": "MAPLOC",
+   "read_as": "number",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_TRACK_MIN_BEAMS",
+   "group": "MAPLOC",
+   "read_as": "number",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_TRACK_MIN_FRAC",
+   "group": "MAPLOC",
+   "read_as": "number",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
+  },
+  {
+   "name": "MAPLOC_TRACK_MIN_GAIN",
+   "group": "MAPLOC",
+   "read_as": "number",
+   "type": "number",
+   "default": null,
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": ""
   },
   {
    "name": "MAPLOC_TRIANGULATE",
@@ -443,6 +1096,17 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "`MAPLOC_TRI_SPOTS`: the most looks, apart, asked of a place (three at least before any is believed)."
+  },
+  {
+   "name": "MAPLOC_UNJUDGED_KEEPS",
+   "group": "MAPLOC",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_UNJUDGED_KEEPS=1`: see `Mapper::frame`'s candidate check."
   },
   {
    "name": "MAPLOC_VALLEY_CROSS",
@@ -922,6 +1586,28 @@
     "quack-nav/src/homecoming/search.rs"
    ],
    "doc": "The scan of the whole horizon; `None` when maploc confirms the pose on the way — asked at every quarter turn: confirmed at the first of four, the rest of the scan, the turn back and a leg ran 43 s on a pose already home …"
+  },
+  {
+   "name": "QK_SEARCH_SCAN_ENOUGH_M",
+   "group": "QK",
+   "read_as": "number (default 0.8)",
+   "type": "number",
+   "default": "0.8",
+   "where": [
+    "quack-nav/src/homecoming/search.rs"
+   ],
+   "doc": "`QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan must show to end the scan there (default 0.8; 1.5 as before)."
+  },
+  {
+   "name": "QK_SEARCH_WALK_FIRST",
+   "group": "QK",
+   "read_as": "on only if 1",
+   "type": "switch",
+   "default": "0",
+   "where": [
+    "quack-nav/src/homecoming/search.rs"
+   ],
+   "doc": "`QK_SEARCH_WALK_FIRST=1`: the search's first look turns the horizon only when its cone shows no leg's worth of floor (0.45 m); by default it does whenever there is no metre straight ahead."
   },
   {
    "name": "QK_SEEN_AHEAD_M",

@@ -341,6 +341,7 @@ fn main() {
                 Note::RelocalizeCandidate { .. } => "reloc_candidate",
                 Note::LostTracking { .. } => "lost",
                 Note::Relocalized { .. } => "relocalized",
+                Note::OffMap { .. } => "off_map",
                 Note::RelocalizeRejected { .. } => "reloc_rejected",
                 Note::RelocalizeAmbiguous { .. } => "reloc_ambiguous",
                 Note::RelocalizeCandidateJudged { .. } => "reloc_judged",
@@ -462,6 +463,9 @@ fn main() {
                     if after_kidnap && lost_at.is_none() {
                         lost_at = Some(t);
                     }
+                }
+                Note::OffMap { stands, best_fit_m } => {
+                    println!("[{t:7.1}s] OFF THE MAP: {stands} stands in a row fit nowhere (the last {best_fit_m:.3})");
                 }
                 Note::Relocalized {
                     pose,

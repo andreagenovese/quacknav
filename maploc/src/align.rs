@@ -42,6 +42,9 @@ pub struct AlignConfig {
     pub max_mean_residual_m: f32,
     /// What a floor cell laid on a wall costs, against the wall residual.
     pub wall_penalty: f32,
+    /// The fit's heading, when something else knows it (centre, half
+    /// width): after a carry the gyro has kept it.
+    pub yaw_window: Option<(f32, f32)>,
 }
 
 impl Default for AlignConfig {
@@ -51,6 +54,7 @@ impl Default for AlignConfig {
             beams: 600,
             max_mean_residual_m: 0.12,
             wall_penalty: 0.5,
+            yaw_window: None,
         }
     }
 }
@@ -103,6 +107,7 @@ pub fn match_maps(fresh: &OccupancyGrid, saved: &mut OccupancyGrid, cfg: &AlignC
     let mut reloc = RelocalizeConfig::default();
     reloc.max_mean_residual_m = cfg.max_mean_residual_m;
     reloc.min_beams_used = 100;
+    reloc.yaw_window = cfg.yaw_window;
     let Some(result) = relocalize_against_grid(saved, &scan, &reloc) else {
         return Vec::new();
     };

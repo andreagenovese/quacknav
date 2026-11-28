@@ -118,6 +118,12 @@ pub(super) fn confirmed_within_or(robot: &Arc<Mutex<Robot>>, seconds: f64, stop:
             tracing::info!(steps, refusals, "homecoming: confirmed");
             return true;
         }
+        // Stand after stand, nothing the duck saw is anywhere on the map:
+        // more walking and looking will not find a pose on it.
+        if off_map(robot) {
+            tracing::warn!(steps, "homecoming: the duck stands where the map has nothing; the search ends");
+            return false;
+        }
         // Look: the freest bearing within the sweep, the trail counted as
         // an obstacle.
         let (cliff, now) = {
@@ -133,7 +139,7 @@ pub(super) fn confirmed_within_or(robot: &Arc<Mutex<Robot>>, seconds: f64, stop:
         // backing turn pinned it there for nine minutes.
         if !scanned
             && let Some(look) = seen.as_ref()
-            && (look.ahead < STRAIGHT_ENOUGH_M || full_scan())
+            && (if walk_first() { look.free < LEG_MIN_FREE_M } else { look.ahead < STRAIGHT_ENOUGH_M } || full_scan())
         {
             scanned = true;
             match scan_around(robot, look.clone(), &trail, frames0) {
@@ -338,8 +344,9 @@ const LOOK_CONE_RAD: f64 = 1.4;
 const TRAIL_AHEAD_M: f64 = 1.2;
 /// Room ahead beyond which a look does not turn the duck at all.
 const STRAIGHT_ENOUGH_M: f64 = 1.0;
-/// A way this clear ends the scan of the horizon early.
-const SCAN_ENOUGH_M: f64 = 1.5;
+/// A way this clear ends the scan of the horizon early. 0.8 m, not 1.5 m:
+/// on the twin it found carries 15 s sooner and 9 more falls of 48, none wrong.
+const SCAN_ENOUGH_M: f64 = 0.8;
 
 #[derive(Clone)]
 struct Look {
@@ -538,6 +545,13 @@ fn confirmed_since(robot: &Arc<Mutex<Robot>>, frames0: u64) -> bool {
     })
 }
 
+/// Whether maploc says the duck stands where the map has nothing (see
+/// `maploc::mapper::Mapper::off_map`).
+pub(super) fn off_map(robot: &Arc<Mutex<Robot>>) -> bool {
+    let robot = robot.lock().expect("robot poisoned");
+    robot.places.map.as_ref().is_some_and(|map| map.snapshot().latest.as_ref().is_some_and(|f| f.off_map))
+}
+
 /// The scan of the whole horizon; `None` when maploc confirms the pose on
 /// the way — asked at every quarter turn: confirmed at the first of four,
 /// the rest of the scan, the turn back and a leg ran 43 s on a pose
@@ -548,6 +562,21 @@ fn confirmed_since(robot: &Arc<Mutex<Robot>>, frames0: u64) -> bool {
 /// default): only when boxed in, and cut short at the first clear way.
 fn full_scan() -> bool {
     std::env::var("QK_SEARCH_FULL_SCAN").is_ok_and(|v| v == "1")
+}
+
+/// `QK_SEARCH_WALK_FIRST=1`: the search's first look turns the horizon
+/// only when its cone shows no leg's worth of floor (0.45 m); by default
+/// it does whenever there is no metre straight ahead. Lost on its map the
+/// duck is believed only once it has walked 15 cm (the grid filter's
+/// rule), and the four stands of the scan are stands on one spot.
+fn walk_first() -> bool {
+    std::env::var("QK_SEARCH_WALK_FIRST").is_ok_and(|v| v == "1")
+}
+
+/// `QK_SEARCH_SCAN_ENOUGH_M=<m>`: the free floor a quarter of the scan
+/// must show to end the scan there (default 0.8; 1.5 as before).
+fn scan_enough_m() -> f64 {
+    std::env::var("QK_SEARCH_SCAN_ENOUGH_M").ok().and_then(|v| v.parse().ok()).unwrap_or(SCAN_ENOUGH_M)
 }
 
 fn scan_around(robot: &Arc<Mutex<Robot>>, first: Look, trail: &[(f64, f64)], frames0: u64) -> Option<Look> {
@@ -580,7 +609,7 @@ fn scan_around(robot: &Arc<Mutex<Robot>>, first: Look, trail: &[(f64, f64)], fra
                 ahead_m = format!("{:.2}", look.ahead),
                 "homecoming: scan"
             );
-            let enough = look.free >= SCAN_ENOUGH_M;
+            let enough = look.free >= scan_enough_m();
             looks.push((heading, look));
             // A way this clear is worth more than the rest of the horizon
             // (the corridor: the first quarter turn shows it, the other

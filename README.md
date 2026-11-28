@@ -199,7 +199,11 @@ shape of it:
   a fall is found the same way: the `go_to` is no longer refused. A place
   is believed only once spots apart agree on it, and a fallen duck lifted
   away by hand counts as carried (2026-11-18, twin A/B over 36 trials a
-  side: wrong poses 2 → 0).
+  side: wrong poses 2 → 0). Since 2026-11-23 the answer after a carry or a
+  fall comes from a filter over the whole map, fed by every stand and
+  every second of walking (twin A/B, 144 trials a side: right 104 → 115,
+  wrong 4 → 0, found after a carry in 86 s against 164;
+  [results](docs/results.md)).
 - **Things on the floor**: a 7 cm cube beside a blind leg is seen and
   gone round; under ~9 cm the sensor's own floor threshold loses it
   while walking.

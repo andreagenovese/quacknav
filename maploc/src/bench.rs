@@ -156,6 +156,39 @@ pub fn replay_loading(
                     }
                 }
             }
+            // `MAPLOC_LAB=<prefix>` with `MAPLOC_LAB_FROM=<t_s>`: the bench for
+            // offline relocalization prototypes — the map as it stood at
+            // that time (`<prefix>.map.json`, once) and every frame of the
+            // run (`<prefix>.frames.jsonl`: time, tracked
+            // pose, raw odometry, still, tracking, hits x y z in the levelled
+            // body frame). The mapper itself stops relocalizing from then on
+            // (see `Mapper::absorb_window`), so the map stays the cut's.
+            if let (Some(prefix), Some(from)) = (std::env::var("MAPLOC_LAB").ok(), crate::mapper::lab_from()) {
+                use std::io::Write as _;
+                thread_local! { static MAP_DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+                if t >= from && !MAP_DONE.get() {
+                    MAP_DONE.set(true);
+                    if let Some(g) = mapper.slam().render() {
+                        let c = *g.cfg();
+                        let log: Vec<String> = g.log_raw().iter().map(|v| v.to_string()).collect();
+                        let _ = std::fs::write(
+                            format!("{prefix}.map.json"),
+                            format!("{{\"t\":{t:.2},\"cell\":{},\"x0\":{},\"y0\":{},\"w\":{},\"h\":{},\"log\":[{}]}}", c.cell, c.x_range.0, c.y_range.0, g.width(), g.height(), log.join(",")),
+                        );
+                    }
+                }
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(format!("{prefix}.frames.jsonl"))
+                {
+                    let p = mapper.slam().tracked();
+                    let o = mapper.last_odom().unwrap_or((0.0, 0.0, 0.0));
+                    let hits: Vec<String> = flat.rays.iter().filter(|r| r.hit).map(|r| format!("[{:.3},{:.3},{:.3}]", r.to[0], r.to[1], r.to[2])).collect();
+                    let _ = writeln!(
+                        f,
+                        "{{\"t\":{t:.3},\"pose\":[{:.4},{:.4},{:.5}],\"odom\":[{:.4},{:.4},{:.5}],\"still\":{},\"tracking\":{},\"hits\":[{}]}}",
+                        p.0, p.1, p.2, o.0, o.1, o.2, mapper.still(), mapper.tracking(), hits.join(",")
+                    );
+                }
+            }
             mapper.frame(t, scan);
         }
     };
@@ -179,13 +212,18 @@ pub fn replay_loading(
             v.into()
         })
         .unwrap_or_default();
+    // Live, the host tells the mapper every tick whether a hand holds the
+    // duck (and whether it lies down), so a hold of two seconds is believed
+    // (`Mapper::set_held`); replayed only at its transitions a long carry
+    // stayed doubted. `None` until the first event: nothing to repeat.
+    let mut held_now: Option<bool> = None;
     for record in records {
         let t = record.ts_us() as f32 / 1e6;
         while events.front().is_some_and(|(at, _)| *at <= epoch_s + f64::from(t)) {
             let (_, what) = events.pop_front().expect("front seen");
             match what.as_str() {
-                "held" => mapper.set_held(true, false, t, &mut notes),
-                "released" => mapper.set_held(false, false, t, &mut notes),
+                "held" => held_now = Some(true),
+                "released" => held_now = Some(false),
                 "engaged" => mapper.set_engaged(true),
                 "idle" => mapper.set_engaged(false),
                 _ => {}
@@ -207,6 +245,13 @@ pub fn replay_loading(
             }
             Record::Odom(o) => {
                 out.odom += 1;
+                if let Some(held) = held_now {
+                    // Down as live: tilted more than ~30° off upright.
+                    let g = o.gravity;
+                    let norm = (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).sqrt();
+                    let down = norm > 0.0 && g[2] / norm > -0.85;
+                    mapper.set_held(held, down, t, &mut notes);
+                }
                 mapper.observe(
                     t,
                     MapperSample { odom: (o.odom_x, o.odom_y, o.odom_yaw), moving: o.moving, sitting: o.sitting, fallen: o.fallen },
