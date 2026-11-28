@@ -13,6 +13,16 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Added
 
+- **A twin comparison with Pollen's own mapper and explorer.**
+  `scripts/twin/pollen/run1.sh` runs a house from nothing on daemon 0.21.1
+  with both mappers beside each other on the same motion (our maploc and
+  Pollen's mapd) and one driver, our explorer or Pollen's autod, and
+  scores both maps and both trajectories the same way, each aligned to
+  the world by its own trajectory. Four new twin houses: Pollen's two
+  test rooms (`pollen_vslam`, `pollen_salotto`) and two that neither side
+  tuned on (`casa_nuova_l`, `casa_nuova_open`); a box may now be a
+  cylinder or raised, like a table top.
+
 - **Pollen's real recordings, replayed through our mapper.**
   `maploc/examples/truth_export` (feature `kinematics`) turns a recorded
   session into the poses Pollen's ground-truth scorer reads, and

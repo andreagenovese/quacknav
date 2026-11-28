@@ -15,6 +15,17 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Aggiunto
 
+- **Un confronto sul gemello col mapper e l'esploratore di Pollen.**
+  `scripts/twin/pollen/run1.sh` fa girare una casa da zero sul demone
+  0.21.1 con i due mapper uno accanto all'altro sullo stesso movimento (il
+  nostro maploc e il mapd di Pollen) e un solo guidatore, il nostro
+  esploratore o l'autod di Pollen, e valuta le due mappe e le due
+  traiettorie allo stesso modo, ciascuna allineata al mondo dalla propria
+  traiettoria. Quattro case nuove sul gemello: le due stanze di prova di
+  Pollen (`pollen_vslam`, `pollen_salotto`) e due su cui nessuno dei due
+  ha tarato (`casa_nuova_l`, `casa_nuova_open`); una scatola ora può
+  essere un cilindro o sollevata, come il piano di un tavolo.
+
 - **Le registrazioni reali di Pollen, ripassate nel nostro mapper.**
   `maploc/examples/truth_export` (feature `kinematics`) trasforma una
   sessione registrata nelle pose che legge lo strumento di Pollen per la
