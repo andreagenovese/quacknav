@@ -1963,8 +1963,13 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   (passi di 2°) appena 0,95 della credenza sta in una finestra; un filtro
   nato a freddo chiede 0,95 della credenza per un verdetto, non 0,9. Costo
   sul Mac: 60–250 ms a sosta (23–25 ms con la direzione), memoria di picco
-  114 → 318 MB a passi di 2° prima dei passi più larghi; non misurato sulla
-  papera. Sulle registrazioni reali con la direzione buttata via
+  114 → 318 MB a passi di 2° prima dei passi più larghi, entrambi con le
+  celle da 2,5 cm del gruppo di laboratorio. Con le celle da 5 cm dei
+  default (2026-11-28, 6 trasporti reali, la direzione buttata via, tutto
+  il processo di ripasso): una sosta 3,7–6,2 ms in media e 33–76 ms al
+  peggio (le prime soste, con ancora tutte le direzioni), contro 2,8–3,8 e
+  4–7 ms senza; memoria di picco 76–128 MB contro 18–42 MB. Non ancora
+  misurato sulla papera (la papera arriva a dicembre o gennaio). Sulle registrazioni reali con la direzione buttata via
   (`MAPLOC_DEBUG_NO_HEADING=1`, 72 trasporti): le ricerche vecchie da sole
   5 giuste, 3 sbagliate; il filtro a freddo 20 giuste, 3 sbagliate, le
   stesse tre che sbaglia ogni ricerca (a 0,9 della credenza: 22 giuste, 8

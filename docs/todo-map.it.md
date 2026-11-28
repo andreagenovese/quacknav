@@ -5014,7 +5014,10 @@ usa ([control-contract.it.md](control-contract.it.md); studio, "Decisione
         spento). Mac 60–250 ms a sosta; gemello 24/24 giuste contro 20/24,
         mediana 69 s contro 137 s; registrazioni reali 20 giuste contro 5
         (2026-11-26).
-  - [ ] Il suo costo sulla CPU della papera, poi acceso di default.
+  - [ ] Il suo costo sulla CPU della papera, poi acceso di default. Sul
+        Mac con le celle da 5 cm: 3,7–6,2 ms a sosta, al peggio 33–76 ms,
+        76–128 MB (2026-11-28); un ripasso pronto di 6 trasporti reali
+        aspetta la papera (dicembre o gennaio).
   - [x] Il conto "fuori mappa" su quello, misurato sulle registrazioni
         reali con la mappa cancellata e la direzione buttata via: debole, 6
         su 36 dopo circa 230 s, 2 pose false.

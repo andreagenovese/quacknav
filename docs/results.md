@@ -1830,8 +1830,13 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   narrows to the usual ±14° (2° steps) once 0.95 of the belief lies in one
   window; a filter born cold asks 0.95 of the belief for a verdict, not
   0.9. Cost on the Mac: 60–250 ms a stand (23–25 ms with a heading), peak
-  memory 114 → 318 MB at 2° steps before the coarser steps; not measured
-  on the duck. On the real recordings with the heading thrown away
+  memory 114 → 318 MB at 2° steps before the coarser steps, both with
+  the lab set's 2.5 cm cells. On the defaults' 5 cm cells (2026-11-28, 6
+  real carries, the heading thrown away, the whole replay process): a
+  stand 3.7–6.2 ms on average and 33–76 ms at worst (the first stands,
+  every direction still held), against 2.8–3.8 and 4–7 ms without it;
+  peak memory 76–128 MB against 18–42 MB. Not measured on the duck yet
+  (the duck arrives in December or January). On the real recordings with the heading thrown away
   (`MAPLOC_DEBUG_NO_HEADING=1`, 72 carries): the older searches alone 5
   right, 3 wrong; the cold filter 20 right, 3 wrong, the same three every
   search gets wrong (at 0.9 of the belief: 22 right, 8 wrong). With the map

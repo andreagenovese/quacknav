@@ -4668,7 +4668,10 @@ The rest is deferred, unchanged as the plan:
         belief picks one, then ±14° (`MAPLOC_GRID_FILTER_COLD=1`, off).
         Mac 60–250 ms a stand; twin 24/24 right vs 20/24, median 69 s vs
         137 s; real recordings 20 right vs 5 (2026-11-26).
-  - [ ] Its cost on the duck's CPU, then on by default.
+  - [ ] Its cost on the duck's CPU, then on by default. On the Mac with
+        the 5 cm cells: 3.7–6.2 ms a stand, worst 33–76 ms, 76–128 MB
+        (2026-11-28); a ready replay of 6 real carries waits for the duck
+        (December or January).
   - [x] The off-map count on it, measured on the real recordings with the
         map erased and with the heading thrown away: weak, 6 of 36 after
         about 230 s, 2 false poses.
