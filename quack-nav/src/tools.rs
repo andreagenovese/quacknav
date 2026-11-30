@@ -1222,6 +1222,9 @@ pub fn handles(name: &str) -> bool {
 /// out of the catalogue (a client's, not an agent's), and keys the
 /// catalogue keeps from agents (a session's bookkeeping, the steering's
 /// fine knobs). [`unknown_args`] accepts these too.
+/// What `robot.map_load` says while the pose on the loaded map waits.
+pub const LOADED_POSE_HINT: &str = "the position on this map is not confirmed yet: standing still where the map can see, the duck may confirm it on its own; otherwise the next robot.go_to or exploration first walks and looks until it finds where it is, then sets out";
+
 const UNLISTED_ARGS: [(&str, &[&str]); 5] = [
     ("robot.move", &["vx", "vy", "vyaw", "duration_s", "hold"]),
     ("robot.map_adopt", &["name", "x", "y", "yaw"]),
@@ -1322,6 +1325,13 @@ pub fn execute(name: &str, args: &Value, robot: &mut Robot) -> Result<Value, Str
                 if let Some(frozen) = freeze_if_done(robot, n) {
                     loaded["frozen"] = json!(frozen);
                 }
+            }
+            // Loading a map does not move the duck (it does not wander on
+            // its own, see `crate::relocate`): the reply says the position
+            // waits, and what finds it.
+            if robot.places.registry.vouch_pose().is_err() {
+                loaded["position_known"] = json!(false);
+                loaded["hint"] = json!(LOADED_POSE_HINT);
             }
             Ok(loaded)
         }
@@ -3054,6 +3064,8 @@ mod move_guard_tests {
 
         let r = execute("robot.map_load", &json!({"name": "open_house"}), &mut robot).unwrap();
         assert!(r.get("frozen").is_none(), "{r}");
+        assert_eq!(r["position_known"], false, "a loaded map's pose waits, and the reply says so: {r}");
+        assert_eq!(r["hint"], LOADED_POSE_HINT, "{r}");
         assert!(freezes(&asked).is_empty());
 
         let r = execute("robot.map_load", &json!({"name": "done_house"}), &mut robot).unwrap();

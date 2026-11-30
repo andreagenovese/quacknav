@@ -59,7 +59,11 @@ carta, mai su una papera fisica; i dettagli sono in
   `robot.map_explore` mentre un lavoro è in corso dice `started: false` e
   perché, e una mappa nuova chiesta in quel momento viene rifiutata con il
   modo di fermare prima il lavoro: rispondeva solo `running: true`, letto
-  come partito.
+  come partito. `robot.map_load` dice `position_known: false` e cosa
+  trova la posizione (stare ferma, o il prossimo `go_to` o la prossima
+  esplorazione, che prima camminano e guardano): caricare non muove
+  niente, e la vecchia risposta si leggeva come una papera che sapeva già
+  dove si trova.
 
 - **Quel che il ToF vede sopra 0,40 m non entra più nella mappa, e una
   papera trasportata cerca vicino alla direzione del giroscopio.** Tre

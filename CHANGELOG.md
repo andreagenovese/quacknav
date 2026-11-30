@@ -54,6 +54,10 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   `robot.map_explore` while a job runs says `started: false` and why, and
   a fresh map asked for then is refused with the way to stop the job
   first: it answered a bare `running: true`, read as started.
+  `robot.map_load` says `position_known: false` and what finds the
+  position (standing still, or the next `go_to` or exploration, which
+  walk and look first): loading moves nothing, and the old answer read as
+  a duck that already knew where it was.
 
 - **What the ToF sees above 0.40 m no longer goes in the map, and a
   carried duck searches near the gyro's heading.** Three knobs on by
