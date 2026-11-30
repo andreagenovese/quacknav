@@ -57,7 +57,10 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   `robot.map_load` says `position_known: false` and what finds the
   position (standing still, or the next `go_to` or exploration, which
   walk and look first): loading moves nothing, and the old answer read as
-  a duck that already knew where it was.
+  a duck that already knew where it was. A `go_to` asked right after a
+  load finds the position first: the map frame in hand was still the old
+  map's, and the journey walked 300 s on its pose while the mapper
+  searched.
 
 - **What the ToF sees above 0.40 m no longer goes in the map, and a
   carried duck searches near the gyro's heading.** Three knobs on by

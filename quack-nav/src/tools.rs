@@ -1007,6 +1007,26 @@ mod tests {
         assert!(listed["places"][0]["distance_m"].is_null());
     }
 
+    /// Right after a saved map is loaded, the frame in hand is the old
+    /// map's: the pose waits for a frame drawn after the load, and a
+    /// journey asked meanwhile finds it first (`go_to`'s `lost`).
+    #[test]
+    fn a_loaded_map_holds_the_pose_pending_until_a_frame_after_it() {
+        let mut places = mapped(frame(1, 0.0, 0.0, true, false));
+        execute_places("robot.where_am_i", &json!({}), &mut places).unwrap();
+        assert!(!places.registry.pose_pending(), "no map loaded: nothing pending");
+        places.map_loaded("casa");
+        assert!(places.registry.pose_pending(), "loaded, nothing seen since");
+        for seq in [2, 3] {
+            places.map.as_ref().unwrap().push(MapEvent::Frame(Box::new(frame(seq, 0.0, 0.0, true, false))));
+        }
+        execute_places("robot.where_am_i", &json!({}), &mut places).unwrap();
+        assert!(!places.registry.pose_pending(), "a trusted pose drawn after the load confirms it");
+        // A fresh map is no saved map's: nothing to find there.
+        places.map_started_afresh();
+        assert!(!places.registry.pose_pending());
+    }
+
     #[test]
     fn a_place_says_which_map_it_is_on_and_go_to_says_why_not() {
         let mut robot = Robot { control: None, places: mapped(frame(1, 0.0, 0.0, true, false)) };
@@ -2032,7 +2052,7 @@ fn go_to(robot: &mut Robot, args: &Value) -> Result<Value, String> {
     // fall, a sit, a loss): found first (see `relocate`), not refused —
     // refused, nobody walked it and it never found itself (findme A/B,
     // 2026-11-09).
-    let lost = snapshot.trusted_pose().is_none() && relocate_when_lost();
+    let lost = (snapshot.trusted_pose().is_none() || robot.places.registry.pose_pending()) && relocate_when_lost();
     let untrusted = (frame.untrusted || lost) && !frame.seated && !vouched;
     if snapshot.trusted_pose().is_none() && !untrusted && !vouched {
         return Err(if frame.seated {

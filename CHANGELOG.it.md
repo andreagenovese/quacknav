@@ -63,7 +63,9 @@ carta, mai su una papera fisica; i dettagli sono in
   trova la posizione (stare ferma, o il prossimo `go_to` o la prossima
   esplorazione, che prima camminano e guardano): caricare non muove
   niente, e la vecchia risposta si leggeva come una papera che sapeva già
-  dove si trova.
+  dove si trova. Un `go_to` chiesto subito dopo un caricamento trova
+  prima la posizione: la mappa in mano era ancora quella vecchia, e il
+  viaggio camminava 300 s sulla sua posa mentre la mappa cercava.
 
 - **Quel che il ToF vede sopra 0,40 m non entra più nella mappa, e una
   papera trasportata cerca vicino alla direzione del giroscopio.** Tre
