@@ -2492,7 +2492,16 @@ impl Mapper {
                         self.seed_near_shadow = near_shadow;
                     }
                     (implied, Verdict::Unjudgeable) => {
-                        self.seed_agreed = 0;
+                        // `MAPLOC_SEED_UNJUDGED_NEUTRAL=1`: a window the map
+                        // cannot judge says nothing, for or against; the run
+                        // of agreeing windows waits through it. Reset, the
+                        // run never reached two on a woken duck whose windows
+                        // alternate judged and too thin (casa_comune wakes,
+                        // 2026-11-30: confirmed, unjudgeable, confirmed, ...
+                        // for 900 s on a right seed).
+                        if !seed_unjudged_neutral() {
+                            self.seed_agreed = 0;
+                        }
                         self.unjudged += 1;
                         // Never at a boot on a saved map: the seed there
                         // is the pose the session was saved at, and one
@@ -5762,6 +5771,12 @@ const SHADOW_WIDE_MARGIN: f32 = 0.8;
 const SHADOW_WIDE_ASKS: u32 = 4;
 const SHADOW_MIN_OVERLAP: f32 = 0.5;
 const SHADOW_AGREE_M: f32 = 0.30;
+fn seed_unjudged_neutral() -> bool {
+    std::env::var("MAPLOC_SEED_UNJUDGED_NEUTRAL").is_ok_and(|v| v == "1")
+}
+fn shadow_min_judged() -> f32 {
+    std::env::var("MAPLOC_SHADOW_MIN_JUDGED").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0)
+}
 fn shadow_asks() -> u32 {
     std::env::var("MAPLOC_SHADOW_ASKS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
 }
@@ -5819,7 +5834,17 @@ impl Shadow {
             return None;
         };
         let margin = found.get(1).map_or(1.0, |n| best.score / n.score.max(1e-6));
-        let fits = best.score <= SHADOW_MAX_SCORE && best.overlap >= SHADOW_MIN_OVERLAP;
+        // The overlap is a share: a duck whose search walks it past a
+        // small saved map (a house a session into its exploration) sees
+        // the right fit's share fall under the bar while the walls it
+        // judges stay as many (casa_comune wakes, 2026-11-30: 106 judged
+        // cells at 0.78, 133 at 0.39, the fit unmoved). With
+        // `MAPLOC_SHADOW_MIN_JUDGED` > 0, that many judged wall cells pass
+        // as well as the share.
+        let judged = best.overlap * cells as f32;
+        let min_judged = shadow_min_judged();
+        let fits = best.score <= SHADOW_MAX_SCORE
+            && (best.overlap >= SHADOW_MIN_OVERLAP || (min_judged > 0.0 && judged >= min_judged));
         let wide = fits && margin <= SHADOW_WIDE_MARGIN;
         let tight = fits && margin <= SHADOW_MAX_MARGIN;
         let same = self.prev.is_some_and(|(p, c)| (p.0 - best.pose.0).hypot(p.1 - best.pose.1) <= SHADOW_AGREE_M && cells >= c);
