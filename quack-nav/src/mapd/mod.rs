@@ -1078,6 +1078,16 @@ fn log_note(note: Note) {
         Note::ShadowSeedRefuted => {
             tracing::info!("maploc: a window refuted the walk's pose; searching on");
         }
+        Note::RelocalizeFenced { pose, shadow, distance_m } => {
+            tracing::info!(
+                x = format!("{:.2}", pose.0),
+                y = format!("{:.2}", pose.1),
+                shadow_x = format!("{:.2}", shadow.0),
+                shadow_y = format!("{:.2}", shadow.1),
+                distance_m = format!("{distance_m:.2}"),
+                "maploc: a search's place refused — metres from where the walk's fit put the duck"
+            );
+        }
         Note::RelocalizeCandidateJudged { pose, verdict, mean_residual_m, n_observed, n_beams, chord_m } => {
             tracing::info!(
                 x = format!("{:.2}", pose.0),
