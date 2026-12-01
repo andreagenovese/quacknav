@@ -413,6 +413,22 @@ fn saved_names(dir: &Path) -> Vec<String> {
 
 /// Where one named map is kept. The name has already been checked
 /// ([`wire::valid_name`]), so it cannot climb out of the directory.
+/// Where the duck stands on a map about to be loaded, from where the live
+/// map sits on it — `None` unless the fit is clear (the shadow's gates:
+/// residual, overlap, and the runner-up well behind). `MAPLOC_LOAD_SEED=0`
+/// turns it off.
+fn load_seed(mapper: &Mapper, loaded: &mut Slam) -> Option<(f32, f32, f32)> {
+    if std::env::var("MAPLOC_LOAD_SEED").is_ok_and(|v| v == "0") {
+        return None;
+    }
+    let live = mapper.slam().render()?;
+    let mut saved = loaded.render()?;
+    let found = maploc::align::match_maps(&live, &mut saved, &maploc::align::AlignConfig::default());
+    let best = found.first()?;
+    let margin = found.get(1).map(|next| best.score / next.score.max(1e-6)).unwrap_or(0.0);
+    (best.score <= 0.16 && best.overlap >= 0.5 && margin <= 0.5).then(|| maploc::pose_graph::compose(best.pose, mapper.slam().tracked()))
+}
+
 fn map_file(map_path: &Path, name: &str) -> PathBuf {
     maps_dir(map_path).join(format!("{name}.session"))
 }
@@ -692,9 +708,30 @@ fn worker(
                         if fresh_since_boot {
                             session.tracked = maploc::pose_graph::compose(session.tracked, mapper.slam().tracked());
                         }
+                        let mut slam = Slam::from_session(SlamConfig::default(), session);
+                        // A duck that knows where it is on the live map was
+                        // not moved by the load: where the live map sits on
+                        // the loaded one carries its pose there, and that
+                        // is the seed — judged as ever, so a duck the map
+                        // contradicts searches on. The session's own saved
+                        // pose is where it stood when the file was written,
+                        // and the search took 100-160 s on the twin from it
+                        // (tools_test, 2026-11-30).
+                        let seed = (!fresh_since_boot && mapper.tracking()).then(|| load_seed(&mapper, &mut slam)).flatten();
+                        if let Some(seed) = seed {
+                            tracing::info!(
+                                x = format!("{:.2}", seed.0),
+                                y = format!("{:.2}", seed.1),
+                                "maploc: the live map sits on the loaded one; the pose there is the seed"
+                            );
+                            slam.set_tracked(seed);
+                        }
                         fresh_since_boot = false;
-                        mapper =
-                            Mapper::resumed_lost(mapper_config(config), Slam::from_session(SlamConfig::default(), session));
+                        mapper = if seed.is_some() {
+                            Mapper::resumed_lost_vouched(mapper_config(config), slam)
+                        } else {
+                            Mapper::resumed_lost(mapper_config(config), slam)
+                        };
                         known_pose = None;
                         band = load_band(&path);
                         band_library = Some(path.clone());

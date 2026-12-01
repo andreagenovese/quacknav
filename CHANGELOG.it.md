@@ -65,7 +65,13 @@ carta, mai su una papera fisica; i dettagli sono in
   niente, e la vecchia risposta si leggeva come una papera che sapeva già
   dove si trova. Un `go_to` chiesto subito dopo un caricamento trova
   prima la posizione: la mappa in mano era ancora quella vecchia, e il
-  viaggio camminava 300 s sulla sua posa mentre la mappa cercava.
+  viaggio camminava 300 s sulla sua posa mentre la mappa cercava. Una
+  papera che sa dove si trova quando si carica una mappa tiene quel posto
+  come prima ipotesi: dove la mappa attiva cade su quella caricata vi
+  porta la sua posa, e due finestre la confermano (sul twin: 6 s invece
+  di 100–237 s dalla posa salvata nel file); una papera spostata nel
+  frattempo se la vede bocciare dalle finestre e cerca come prima
+  (`MAPLOC_LOAD_SEED=0` la spegne).
 
 - **Quel che il ToF vede sopra 0,40 m non entra più nella mappa, e una
   papera trasportata cerca vicino alla direzione del giroscopio.** Tre

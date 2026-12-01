@@ -1238,6 +1238,18 @@ impl Mapper {
         mapper
     }
 
+    /// As [`Mapper::resumed_lost`], the slam's pose the seed, its
+    /// uniqueness vouched for by a whole-map fit that put it there (where
+    /// the live map sat on the loaded one): two windows and the valley test
+    /// are still asked, not the one-window uniqueness test, which refused a
+    /// right seed for 237 s in casa_comune's look-alike rooms (tools_test,
+    /// 2026-12-01).
+    pub fn resumed_lost_vouched(cfg: MapperConfig, slam: Slam) -> Self {
+        let mut mapper = Self::resumed_lost(cfg, slam);
+        mapper.seed_near_shadow = true;
+        mapper
+    }
+
     /// The pose is nobody's to vouch for: search the whole map as at a
     /// boot on it. The two settings that make a kidnap recoverable are
     /// wrong here. `hard_lost_search_radius_m` keeps the search near where

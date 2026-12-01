@@ -60,7 +60,12 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   a duck that already knew where it was. A `go_to` asked right after a
   load finds the position first: the map frame in hand was still the old
   map's, and the journey walked 300 s on its pose while the mapper
-  searched.
+  searched. A duck that knows where it is when a map is loaded keeps
+  that place as its first guess: where the live map sits on the loaded
+  one carries its pose there, and two windows confirm it (the twin: 6 s
+  instead of 100–237 s from the pose saved in the file); a duck moved
+  meanwhile sees the windows refute it and searches as before
+  (`MAPLOC_LOAD_SEED=0` turns it off).
 
 - **What the ToF sees above 0.40 m no longer goes in the map, and a
   carried duck searches near the gyro's heading.** Three knobs on by
