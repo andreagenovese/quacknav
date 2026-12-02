@@ -290,6 +290,60 @@ pub fn score_pose_rays(
     )
 }
 
+/// How many of a scan's beams, at `pose`, pass through a confident wall
+/// of the map (a cell above `see_through_fp`) before their endpoint, out
+/// of the beams the map can judge (endpoint in a cell it has an opinion
+/// on, or a ray that crossed). The last two cells before the endpoint are
+/// the endpoint's own wall and exempt, as in [`score_pose_rays`]. A pose
+/// in the wrong room fits its beams' ENDPOINTS to whatever walls are near
+/// them; its rays cross the walls between.
+pub fn rays_through_walls(
+    grid: &mut OccupancyGrid,
+    scan: &Scan,
+    pose: (f32, f32, f32),
+    observed_fp: i16,
+    see_through_fp: i16,
+) -> (u32, u32) {
+    let cfg_g = *grid.cfg();
+    let (w, h) = (grid.width(), grid.height());
+    let (cell, x_min, y_min) = (cfg_g.cell, cfg_g.x_range.0, cfg_g.y_range.0);
+    let log = grid.log_raw();
+    let (sy, cy) = pose.2.sin_cos();
+    let (mut crossed_n, mut judged) = (0u32, 0u32);
+    for &((obx, oby), (bx, by)) in &scan.beams {
+        let ex = pose.0 + cy * bx - sy * by;
+        let ey = pose.1 + sy * bx + cy * by;
+        let j = ((ex - x_min) / cell).floor() as i32;
+        let i = ((ey - y_min) / cell).floor() as i32;
+        if i < 0 || j < 0 || (i as usize) >= h || (j as usize) >= w {
+            continue;
+        }
+        let ox = pose.0 + cy * obx - sy * oby;
+        let oy = pose.1 + sy * obx + cy * oby;
+        let oj = ((ox - x_min) / cell).floor() as i32;
+        let oi = ((oy - y_min) / cell).floor() as i32;
+        let mut crossed = false;
+        crate::grid::bresenham(oi, oj, i, j, |ci, cj, _at_end| {
+            if crossed || ci < 0 || cj < 0 || (ci as usize) >= h || (cj as usize) >= w {
+                return;
+            }
+            if (ci - i).abs() <= 2 && (cj - j).abs() <= 2 {
+                return;
+            }
+            if log[(ci as usize) * w + (cj as usize)] > see_through_fp {
+                crossed = true;
+            }
+        });
+        if crossed {
+            crossed_n += 1;
+            judged += 1;
+        } else if log[(i as usize) * w + (j as usize)].abs() >= observed_fp {
+            judged += 1;
+        }
+    }
+    (crossed_n, judged)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn score_pose_with(
     grid: &mut OccupancyGrid,

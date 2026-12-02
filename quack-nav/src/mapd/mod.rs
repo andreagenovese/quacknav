@@ -1063,6 +1063,15 @@ fn log_note(note: Note) {
                 "maploc: the walk's fits agree; the pose they give awaits the windows"
             );
         }
+        Note::RelocalizeRayRefused { pose, crossed, judged } => {
+            tracing::info!(
+                x = format!("{:.2}", pose.0),
+                y = format!("{:.2}", pose.1),
+                crossed,
+                judged,
+                "maploc: a place refused — the window's rays would pass through the map's walls"
+            );
+        }
         Note::ShadowSeedRefuted => {
             tracing::info!("maploc: a window refuted the walk's pose; searching on");
         }
