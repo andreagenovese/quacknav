@@ -106,7 +106,9 @@ qualunque cosa parli il socket:
   era fermata la precedente e salva la mappa alla fine. Dopo la carica
   successiva la papera ritrova la mappa, ritrova se stessa su di essa e
   continua (`[homecoming] resume_explore`), finché non resta niente di grande
-  — allora la casa è completa.
+  — allora la casa è completa. Svegliata dove la mappa non ha niente (una
+  stanza mai mappata), lo dice e chiede di essere riportata nella parte
+  mappata della casa.
 - **"A che punto è la mappa?"** `robot.map_status` → `house.percent_mapped`,
   le sessioni fatte, completa o no.
 - **"Esplorazione completata."** L'utente chiude la mappa com'è

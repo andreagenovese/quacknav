@@ -489,6 +489,17 @@
    "doc": "`MAPLOC_LAB_FROM=<t_s>`: from then on no relocalization is accepted and `bench::replay` dumps the map and the frames (`MAPLOC_LAB`), for offline prototypes that need the map as the kidnap found it."
   },
   {
+   "name": "MAPLOC_LOAD_SEED",
+   "group": "MAPLOC",
+   "read_as": "a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "quack-nav/src/mapd/mod.rs"
+   ],
+   "doc": "`MAPLOC_LOAD_SEED=0` turns it off."
+  },
+  {
    "name": "MAPLOC_LOCAL_AFTER_BOOT",
    "group": "MAPLOC",
    "read_as": "on unless 0",
@@ -587,6 +598,39 @@
     "maploc/src/mapper.rs"
    ],
    "doc": ""
+  },
+  {
+   "name": "MAPLOC_RAY_OFF_MAP",
+   "group": "MAPLOC",
+   "read_as": "number (default 3.0)",
+   "type": "number",
+   "default": "3.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_RAY_OFF_MAP=<n>` (3; 0 never): with the ray test on, this many places refused by it in one lost spell, none taken, say the duck is off its map."
+  },
+  {
+   "name": "MAPLOC_RAY_OFF_MAP_S",
+   "group": "MAPLOC",
+   "read_as": "number (default 150.0)",
+   "type": "number",
+   "default": "150.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_RAY_OFF_MAP_S=<s>` (150): and the first of those refusals at least this long ago."
+  },
+  {
+   "name": "MAPLOC_RAY_REFUSE",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.6)",
+   "type": "number",
+   "default": "0.6",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_RAY_REFUSE=<fraction>` (0.6; 0 turns it off): a relocalization is refused when at least this fraction of its window's judged beams pass through a confident wall of the map before their endpoint (and at least [`RA…"
   },
   {
    "name": "MAPLOC_REPLAY_EVENTS",

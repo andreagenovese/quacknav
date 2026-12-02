@@ -618,7 +618,7 @@ pub enum Note {
     ShadowSeedRefuted,
     /// A relocalization refused because too many of the window's rays
     /// pass through confident walls of the map on their way to the place
-    /// (`MAPLOC_RAY_REFUSE`): `crossed` of the `judged` beams.
+    /// (`MAPLOC_RAY_REFUSE`, on by default): `crossed` of the `judged` beams.
     RelocalizeRayRefused { pose: Pose2, crossed: u32, judged: u32 },
     /// Lost on a map, `refusals` places were refused this spell because
     /// their rays crossed the map's walls, and none was taken: the duck
@@ -1184,16 +1184,17 @@ fn resid_score_mode() -> u32 {
     std::env::var("MAPLOC_RESID_SCORE").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
-/// `MAPLOC_RAY_REFUSE=<fraction>` (off at 0): a relocalization is refused
+/// `MAPLOC_RAY_REFUSE=<fraction>` (0.6; 0 turns it off): a relocalization is refused
 /// when at least this fraction of its window's judged beams pass through a
 /// confident wall of the map before their endpoint (and at least
 /// [`RAY_REFUSE_MIN_JUDGED`] beams were judged). The endpoint judge alone
 /// confirmed a duck woken in a room the map never saw (casa_comune's den,
 /// twin, 2026-12-02) in cluttered places elsewhere, where every endpoint is
 /// near some wall: 76-84 % of the den's rays crossed the map's walls there,
-/// 10-17 % at the right poses of the same run.
+/// 10-17 % at the right poses of the same run. Real carries' right fixes
+/// reach 42-55 % (the real map's doubled walls), hence 0.6.
 fn ray_refuse_frac() -> f32 {
-    envf32("MAPLOC_RAY_REFUSE", 0.0)
+    envf32("MAPLOC_RAY_REFUSE", 0.6)
 }
 const RAY_REFUSE_MIN_JUDGED: u32 = 20;
 /// `MAPLOC_RAY_OFF_MAP=<n>` (3; 0 never): with the ray test on, this many

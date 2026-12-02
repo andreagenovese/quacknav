@@ -73,6 +73,26 @@ carta, mai su una papera fisica; i dettagli sono in
   frattempo se la vede bocciare dalle finestre e cerca come prima
   (`MAPLOC_LOAD_SEED=0` la spegne).
 
+- **Svegliata dove la sua mappa non ha niente, la papera lo dice e si
+  ferma** (trovato sul twin `casa_comune`, 2026-12-02: uno studio che la
+  mappa non ha mai visto, dietro una porta troppo stretta per passarci).
+  La ricerca giudicava un posto da dove FINISCONO i raggi: in un punto
+  ingombro della mappa ogni punto d'arrivo è vicino a qualche muro, e le
+  scansioni dello studio venivano confermate a 7–14 m, in cucina, in una
+  camera, vicino ai divani. Ora un posto è rifiutato quando il 60 % o più
+  dei raggi che la mappa può giudicare attraverserebbe uno dei suoi muri
+  sicuri lungo la strada (`MAPLOC_RAY_REFUSE`, 0 lo spegne), e tre posti
+  rifiutati in una ricerca, il primo 150 s prima, nessuno accettato,
+  dicono che la papera è fuori dalla sua mappa (`MAPLOC_RAY_OFF_MAP`,
+  `MAPLOC_RAY_OFF_MAP_S`): la ricerca dell'avvio si ferma dicendo che non
+  è su questa mappa, e gli strumenti chiedono di riportarla. Sul twin, 12
+  risvegli: nello studio 3 su 3 lo dicono (dopo 244–448 s; prima, 2 pose
+  sbagliate e una ricerca di 16 minuti), in 9 stanze mappate 9 su 9 si
+  ritrovano giuste, nessun posto rifiutato. I trasporti reali di Pollen
+  (72): invariati. Il giudizio della ricerca sui punti d'arrivo resta com'era;
+  una frazione più severa rifiutava posizioni giuste reali, la cui mappa
+  ha muri doppi (il 42–55 % dei loro raggi ne "attraversa" uno).
+
 - **Quel che il ToF vede sopra 0,40 m non entra più nella mappa, e una
   papera trasportata cerca vicino alla direzione del giroscopio.** Tre
   manopole accese di default: `MAPLOC_TOF_CEILING` 0,40 m,

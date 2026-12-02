@@ -67,6 +67,24 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   meanwhile sees the windows refute it and searches as before
   (`MAPLOC_LOAD_SEED=0` turns it off).
 
+- **Woken where its map has nothing, the duck says so and stands down**
+  (found on the twin's `casa_comune`, 2026-12-02: a den the map never saw,
+  behind a door too narrow to walk). The search judged a place by where
+  its beams END: in a cluttered spot of the map every endpoint is near
+  some wall, and the den's scans were confirmed 7–14 m away, in the
+  kitchen, a bedroom, by the sofas. A place is now refused when 60 % or
+  more of the beams the map can judge would pass through one of its
+  confident walls on the way (`MAPLOC_RAY_REFUSE`, 0 turns it off), and
+  three refused places in one search, the first 150 s before, none taken,
+  say the duck is off its map (`MAPLOC_RAY_OFF_MAP`,
+  `MAPLOC_RAY_OFF_MAP_S`): the boot's search stands down saying it is not
+  on this map, and the tools ask to carry it back. On the twin, 12 wakes:
+  in the den 3 of 3 say so (after 244–448 s; before, 2 wrong poses and one
+  16-minute search), in 9 mapped rooms 9 of 9 found right, none refused.
+  Pollen's real carries (72): unchanged. The search's own endpoint judge
+  is as it was; a stricter fraction refused right real fixes, whose map
+  has doubled walls (42–55 % of their rays "cross" one).
+
 - **What the ToF sees above 0.40 m no longer goes in the map, and a
   carried duck searches near the gyro's heading.** Three knobs on by
   default: `MAPLOC_TOF_CEILING` 0.40 m, `MAPLOC_TOF_FLOOR_SLOPE` 0.03,
