@@ -437,7 +437,7 @@ fn map_status(places: &mut Places) -> Result<Value, String> {
     } else if let Some(own) = own.as_deref() {
         own
     } else if frame.off_map {
-        "the duck is lost and sees nothing its map holds: it stands in a room, or a part of one, that is not on this map"
+        crate::relocate::OFF_MAP_HERE
     } else if frame.untrusted {
         "the duck may have been moved while it rested: the next go_to (or exploration) first walks and looks until it finds where it is, then sets out"
     } else if !frame.tracking {
@@ -636,6 +636,7 @@ fn locate(places: &mut Places) -> Result<Fix, NoFix> {
         None if frame.seated => Err(NoFix::Untrusted(
             "the duck is seated or fallen; it cannot tell where it is until it stands".into(),
         )),
+        None if frame.off_map => Err(NoFix::Untrusted(crate::relocate::OFF_MAP_HERE.into())),
         None => Err(NoFix::Untrusted(
             "the duck is not sure of its position yet: it is still matching what it sees \
              against the map (let it stand still and look around)"
