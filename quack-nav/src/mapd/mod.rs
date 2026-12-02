@@ -1063,6 +1063,9 @@ fn log_note(note: Note) {
                 "maploc: the walk's fits agree; the pose they give awaits the windows"
             );
         }
+        Note::OffMapByRays { refusals } => {
+            tracing::warn!(refusals, "maploc: off the map — every place the search proposed has the window's rays through the map's walls");
+        }
         Note::RelocalizeRayRefused { pose, crossed, judged } => {
             tracing::info!(
                 x = format!("{:.2}", pose.0),

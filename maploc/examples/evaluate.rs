@@ -353,6 +353,7 @@ fn main() {
                 Note::ShadowSeed { .. } => "shadow_seed",
                 Note::ShadowSeedRefuted => "shadow_refuted",
                 Note::RelocalizeRayRefused { .. } => "reloc_ray_refused",
+                Note::OffMapByRays { .. } => "off_map_rays",
                 Note::RestBegan { .. } => "rest_began",
                 Note::RestWatched(_) => "rest_watched",
                 Note::RestEnded { .. } => "rest_ended",
@@ -567,6 +568,7 @@ fn main() {
                     println!("[{t:7.1}s] shadow: seed ({:.2}, {:.2}, {:.0}°)", pose.0, pose.1, pose.2.to_degrees());
                 }
                 Note::ShadowSeedRefuted => println!("[{t:7.1}s] shadow: seed refuted"),
+                Note::OffMapByRays { refusals } => println!("[{t:7.1}s] OFF-MAP: {refusals} places refused by their rays"),
                 Note::RelocalizeRayRefused { pose, crossed, judged } => println!(
                     "[{t:7.1}s] RAY-REFUSED ({:.2}, {:.2}): {crossed} of {judged} rays through the map's walls",
                     pose.0, pose.1
