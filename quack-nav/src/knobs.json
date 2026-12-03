@@ -743,6 +743,17 @@
    "doc": "At boot the seed is the pose the session ended at, and a duck switched on in another room that looks the same agrees with it in one window: the agreement has to be unique before it is believed."
   },
   {
+   "name": "MAPLOC_SEED_UNJUDGED_NEUTRAL",
+   "group": "MAPLOC",
+   "read_as": "on unless 0",
+   "type": "switch",
+   "default": "1",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_SEED_UNJUDGED_NEUTRAL` (on; `0` turns it off): a window the map cannot judge leaves the soft seed's run of agreeing windows as it was."
+  },
+  {
    "name": "MAPLOC_SHADOW",
    "group": "MAPLOC",
    "read_as": "on unless 0",
@@ -787,6 +798,28 @@
    "doc": "How often the shadow asks, how many answers in a row must agree, and what an answer must be (the homecoming's adoption rule, see quack-nav's `HomecomingConfig`, measured on 27 replayed wakes: 626 of 655 right answers pas…"
   },
   {
+   "name": "MAPLOC_SHADOW_FENCE_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 1.0)",
+   "type": "number",
+   "default": "1.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_SHADOW_FENCE_M=<m>` (1.0; 0 turns it off): a search's relocalization this far or more from where the walk's fit put the duck, carried by the odometry since, plus `MAPLOC_SHADOW_FENCE_PER_M` of the chord walked si…"
+  },
+  {
+   "name": "MAPLOC_SHADOW_FENCE_PER_M",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.1)",
+   "type": "number",
+   "default": "0.1",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "0 turns it off): a search's relocalization this far or more from where the walk's fit put the duck, carried by the odometry since, plus `MAPLOC_SHADOW_FENCE_PER_M` of the chord walked since, is refused."
+  },
+  {
    "name": "MAPLOC_SHADOW_GYRO_DEG",
    "group": "MAPLOC",
    "read_as": "number (unset: none)",
@@ -796,6 +829,17 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "`MAPLOC_SHADOW_GYRO_DEG=<half width>`: after a carry the gyro has kept the heading, so the fit's turn is known — the lost mapper's heading against the shadow's at its start."
+  },
+  {
+   "name": "MAPLOC_SHADOW_MIN_JUDGED",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.0)",
+   "type": "number",
+   "default": "0.0",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "With `MAPLOC_SHADOW_MIN_JUDGED` > 0, that many judged wall cells pass as well as the share."
   },
   {
    "name": "MAPLOC_SHADOW_TRUST",

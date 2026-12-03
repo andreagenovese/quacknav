@@ -2085,6 +2085,48 @@ Con il filtro senza direzione acceso un risveglio nello studio prende
 ancora una posa sbagliata (i suoi raggi attraversavano il 44 %). Test:
 maploc 112, quack-nav 134 passano.
 
+### Una papera svegliata tiene il posto che la camminata ha trovato (dal 2026-11-30 al 2026-12-03)
+
+Svegliata su una mappa salvata, la papera cammina e adatta la camminata
+alla mappa (l'ombra); in casa_comune quell'adattamento era giusto in 73
+risvegli su 73 (entro 0,35 m), eppure le finestre lo smentivano o la
+ricerca confermava posti a metri di distanza.
+
+- **La finestra neutra.** Una finestra che la mappa non sa giudicare
+  (troppo pochi raggi su muri mappati) azzerava la serie di finestre
+  concordi; in casa_comune si alternavano confermata / non giudicabile su un
+  posto giusto per 900 s. `MAPLOC_SEED_UNJUDGED_NEUTRAL` lascia la serie
+  com'era. A/B sul twin, 36 risvegli per braccio: trovati 25 → 31.
+- **Il recinto.** 50 delle 59 rilocalizzazioni sbagliate nei log del twin
+  stavano a più di 1 m dalla posa dell'ombra, contro 1 su 2652 giuste. Un
+  posto della ricerca più lontano di `MAPLOC_SHADOW_FENCE_M` (1.0) più 0,1 m
+  per metro camminato viene rifiutato. A/B sopra la finestra neutra: 31 → 34
+  su 36, 0 sbagliati in entrambi; i 78 posti rifiutati erano tutti sbagliati
+  (da 1,1 a 12,4 m).
+- **Con la prova dei raggi.** Il recinto prendeva un posto dello studio prima
+  che i raggi lo contassero e un risveglio fuori mappa perdeva il suo "fuori
+  mappa"; ora la prova dei raggi viene prima. Offline i casi dello studio sono
+  identici alla sola prova dei raggi, tre risvegli mappati migliorano e i 72
+  trasporti reali non cambiano.
+- **Non tenuti:** rifare del posto del recinto il seme quando rifiuta (34 su
+  36 in entrambi i bracci, più un errore di 0,9 m) e una sovrapposizione più
+  bassa per l'adattamento dell'ombra (nessun guadagno nei replay). Né, per il
+  filtro a freddo nello studio non mappato, una soglia dei raggi più severa
+  per un posto riproposto: il filtro ha preso un altro sosia, con 0 raggi su
+  423 attraverso un muro.
+
+| twin, entrambi accesi vs spenti (un solo programma) | spenti | accesi |
+|---|---|---|
+| ritrovarsi, 24 prove (trasporto, caduta, caduta + trasporto) | 18 giuste, 1 sbagliata | 19 giuste, 0 sbagliate, 1 trasporto non notato |
+| risvegli su mappe salvate, 9 | 7 trovati, 0 sbagliati | 7 trovati, 0 sbagliati |
+| viaggi, 48 | 48 arrivati, 1 caduta | 48 arrivati, 2 cadute |
+
+Il recinto è scattato in un solo risveglio, 67 volte, ogni posto a 6–7 m
+dalla verità mentre l'ombra ne stava a 0,05 m; quel risveglio si è comunque
+arreso, in entrambi i bracci. Recinto e prova dei raggi non sono mai scattati
+nelle prove di ritrovarsi e nei viaggi, quindi lì le differenze sono rumore
+del twin. Test: maploc 112, quack-nav 134 passano.
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen non ci ritroviamo dopo un
