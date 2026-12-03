@@ -226,7 +226,9 @@ breve:
   da ogni secondo di cammino (A/B sul gemello, 144 prove per parte: giuste
   104 → 115, sbagliate 4 → 0, ritrovata dopo un trasporto in 86 s contro
   164; [risultati](docs/results.it.md)).
-- **Contro il mapper di Pollen**: avanti nei confronti sul gemello e su 72
+- **Contro il mapper di Pollen**: sul gemello (2026-11-14, una prova per
+  casa) il nostro ha esplorato di più in 6 case su 7 senza cadute, dove
+  `autod` è caduto due volte; avanti su 72
   sequestri tagliati dalle registrazioni reali di Pollen (57 ritrovati
   contro 50); indietro su quelle registrazioni ripassate per intero
   (2026-12-04, salone_jj s2 e s3): trasporti reali ritrovati 1 su 10

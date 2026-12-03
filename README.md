@@ -206,7 +206,9 @@ shape of it:
   every second of walking (twin A/B, 144 trials a side: right 104 → 115,
   wrong 4 → 0, found after a carry in 86 s against 164;
   [results](docs/results.md)).
-- **Against Pollen's own mapper**: ahead on the twin's comparisons and on
+- **Against Pollen's own mapper**: on the twin (2026-11-14, one run per
+  house) ours explored more in 6 of 7 houses with no fall, where `autod`
+  fell twice; ahead on
   72 kidnaps cut out of Pollen's real recordings (57 found against 50);
   behind on those recordings replayed whole (2026-12-04, salone_jj s2 and
   s3): real carries found 1 of 10 against 5, stops 3.6 / 8.3 cm median
