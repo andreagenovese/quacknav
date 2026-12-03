@@ -1790,6 +1790,11 @@ vista unita delle ultime soste che combacia lì entro 4 cm
   episodio per episodio prima e dopo (non passano dalla proiezione del
   mapper).
 
+  Questi 72 casi segnano la papera come impegnata e partono da una mappa
+  già disegnata: misurano la ricerca, non una sessione intera. Le stesse
+  due sessioni ripassate per intero ritrovano 1 trasporto reale su 10
+  contro i 5 di Pollen (2026-12-04, sotto e Limiti noti).
+
   Sul gemello (2026-11-27, viewer acceso, demone 0.17.6 + set v8, BAM,
   rilevatore di sollevamento acceso), i default di ora contro quelli di
   prima:
@@ -2127,23 +2132,73 @@ arreso, in entrambi i bracci. Recinto e prova dei raggi non sono mai scattati
 nelle prove di ritrovarsi e nei viaggi, quindi lì le differenze sono rumore
 del twin. Test: maploc 112, quack-nav 134 passano.
 
+### Le registrazioni reali di Pollen, di nuovo a sessioni intere (2026-12-04)
+
+`main` (af20009), salone_jj s2 e s3 ripassate per intero con `truth_export`
+con gli eventi di sollevamento di Pollen e `MIN_WINDOW_BEAMS=25`, valutate
+dal `mtruth` di Pollen contro la verità a terra della loro telecamera;
+giusta = entro 15 cm.
+
+| sessioni intere, s2 + s3 | quack-nav `main` | il maploc 0.21.1 di Pollen |
+|---|---|---|
+| trasporti reali ritrovati | 1/10 (s2 1/5, s3 0/5), 0 sbagliati | 5/10 (s2 2/5, s3 3/5), 0 sbagliati |
+| soste, errore mediano, s2 / s3 | 3,6 / 8,3 cm | 2,8 / 5,5 cm |
+| muri della mappa entro 5 cm (precisione), s2 / s3 | 0,61 / 0,48 | 0,80 / 0,71 |
+
+Con i soli default (senza `MIN_WINDOW_BEAMS`) i trasporti sono gli stessi,
+1/10, e le soste 3,5 / 8,4 cm. Anche i ripassi del 17 e del 19 novembre
+davano 0–1 su 10: non è una regressione, il distacco non si è mai chiuso.
+I 72 sequestri qui sopra (57 contro 50) e queste sessioni intere non
+concordano per due ragioni:
+
+- **Nessuna ricerca senza un lavoro.** Dopo un trasporto a cui crede, il
+  nostro mapper cerca solo mentre un lavoro di quack-navd guida il corpo
+  (`Mapper::set_engaged`). È voluto: la papera non vaga da sola, ed è il
+  ritorno a casa dell'host a farla camminare mentre cerca. Le sessioni di
+  Pollen sono guidate da una persona col pad, senza alcun lavoro: dopo il
+  primo trasporto non parte più nessuna ricerca, e ogni trasporto
+  successivo conta come già persa. I casi di sequestro segnano la papera
+  come impegnata, quindi lì cerca.
+- **Un trasporto breve è solo un dubbio.** Un sollevamento è creduto dopo
+  2 s di presa (`MAPLOC_PICKED_UP_HELD_S`; Pollen ci crede dopo 1 s). In s3
+  a 309 s la papera è tenuta 1,5 s e portata 1,25 m: un dubbio, non un
+  trasporto creduto. Le finestre dopo non concordano con la mappa di 0,37 e
+  0,23 m in media e ci vengono comunque scritte: lì la mappa è disegnata
+  1,1 m più in là.
+
+Offline, le due cose cambiate da sole e insieme (una ricerca dopo un
+trasporto creduto senza lavoro; un sollevamento creduto dopo 1 s di presa):
+
+| | trasporti reali ritrovati, s2 + s3 | soste s3, mediana |
+|---|---|---|
+| `main` | 1/10 (1 + 0), 0 sbagliati | 8,3 cm |
+| la ricerca senza lavoro, da sola | 1/10, 2 posti sbagliati in s3 | |
+| il sollevamento dopo 1 s, da solo | 1/10 | |
+| entrambe | 4/10 (1 + 3), 0 sbagliati | 8,0 cm |
+| il maploc 0.21.1 di Pollen | 5/10 (2 + 3), 0 sbagliati | 5,5 cm |
+
+Solo due sessioni: una diagnosi, non una taratura. Un ramo con entrambe
+dietro manopole è in prova sul gemello; nessuna delle due è un default.
+
 ## Limiti noti
 
-- **Sulle registrazioni reali di Pollen non ci ritroviamo dopo un
-  trasporto** (2026-11-15, salone_jj s2 e s3 con la loro verità a terra): il
-  maploc di Pollen si è ritrovato dopo 5 trasporti su 10, il nostro dopo
-  nessuno. Ogni ricerca dopo il trasporto ha il bacino migliore e il secondo
-  entro 1–2 cm di residuo e viene rifiutata come non unica, perché la nostra
-  mappa della stanza vera non è abbastanza pulita: muri doppi a circa 25 cm,
-  soste in s3 a 10–17 cm, peggio della sola odometria (Pollen 5,5 cm). Il
-  gemello non lo mostra. Non ancora capito: cambiare i tempi della testa
-  (5–220 ms) sposta s3 senza una tendenza, e due sessioni sono troppo poche
-  per regolare.
-  Dal 2026-11-23, con le manopole di mappa regolate per la stanza vera (non
-  di default) e il filtro a griglia, si ritrovano 53 di 72 sequestri
-  tagliati dalle stesse due sessioni contro i 50 di Pollen (sopra); i loro
-  10 trasporti reali non sono rimisurati, e i soli default disegnano ancora
-  quella mappa.
+- **Sulle registrazioni reali di Pollen ci ritroviamo dopo 1 trasporto su
+  10, Pollen dopo 5** (rimisurato il 2026-12-04, salone_jj s2 e s3
+  ripassate per intero, `main` af20009, valutate dal `mtruth` di Pollen):
+  nessuna posa sbagliata da nessuna delle due parti; soste a 3,6 / 8,3 cm
+  di mediana contro i 2,8 / 5,5 di Pollen; muri della mappa entro 5 cm
+  0,61 / 0,48 contro 0,80 / 0,71. I 72 sequestri tagliati dalle stesse
+  sessioni (57 ritrovati contro 50, sopra) segnano la papera come impegnata
+  e partono da una mappa già disegnata: misurano la ricerca, non una
+  sessione intera. Due cause trovate il 2026-12-04 (sopra): senza un lavoro
+  di quack-navd che guida il corpo, come nelle sessioni di Pollen guidate
+  col pad, dopo un trasporto creduto non parte nessuna ricerca; e un
+  trasporto tenuto meno di 2 s è solo un dubbio, così le finestre dopo
+  finiscono nella mappa 1,1 m più in là. Cambiate tutte e due insieme,
+  offline si ritrovano 4 su 10, su due sessioni; su un ramo dietro
+  manopole, non di default. Visto la prima volta il 2026-11-15 (0 su 10,
+  attribuito allora alla nostra mappa: muri doppi a circa 25 cm); i ripassi
+  del 17 e del 19 novembre davano 0–1 su 10. Il gemello non lo mostra.
 
 - **Il sensore non vede il pavimento più vicino di 0,4–0,6 m**
   (2026-10-27): la sua riga più bassa cade a 0,60 m a −3°, 0,52 a −6°,

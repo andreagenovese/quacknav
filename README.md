@@ -206,6 +206,13 @@ shape of it:
   every second of walking (twin A/B, 144 trials a side: right 104 → 115,
   wrong 4 → 0, found after a carry in 86 s against 164;
   [results](docs/results.md)).
+- **Against Pollen's own mapper**: ahead on the twin's comparisons and on
+  72 kidnaps cut out of Pollen's real recordings (57 found against 50);
+  behind on those recordings replayed whole (2026-12-04, salone_jj s2 and
+  s3): real carries found 1 of 10 against 5, stops 3.6 / 8.3 cm median
+  against 2.8 / 5.5, map walls within 5 cm 0.61 / 0.48 against 0.80 /
+  0.71. Why, and what is being tried: the known limits in
+  [docs/results.md](docs/results.md).
 - **Things on the floor**: a 7 cm cube beside a blind leg is seen and
   gone round; under ~9 cm the sensor's own floor threshold loses it
   while walking.

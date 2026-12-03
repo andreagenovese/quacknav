@@ -1671,6 +1671,11 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
   seeds) and the 600-seed shields are identical per episode before and
   after (they do not run the mapper's projection).
 
+  These 72 cases mark the duck engaged and start from a map already drawn:
+  they measure the search, not a whole session. The same two sessions
+  replayed whole find 1 real carry of 10 against Pollen's 5 (2026-12-04,
+  below and Known limits).
+
   On the twin (2026-11-27, viewer on, daemon 0.17.6 + set v8, BAM, the
   pick-up detector on), the defaults now against the defaults before:
 
@@ -1982,21 +1987,67 @@ both arms. The fence and the ray test never fired in the find-yourself
 trials and the journeys, so their differences are the twin's noise. Tests:
 maploc 112, quack-nav 134 pass.
 
+### Pollen's real recordings, whole sessions again (2026-12-04)
+
+`main` (af20009), salone_jj s2 and s3 replayed whole through `truth_export`
+with Pollen's pick-up events and `MIN_WINDOW_BEAMS=25`, scored by Pollen's
+`mtruth` against their camera's ground truth; right = within 15 cm.
+
+| whole sessions, s2 + s3 | quack-nav `main` | Pollen's maploc 0.21.1 |
+|---|---|---|
+| real carries found | 1/10 (s2 1/5, s3 0/5), 0 wrong | 5/10 (s2 2/5, s3 3/5), 0 wrong |
+| stops, median error, s2 / s3 | 3.6 / 8.3 cm | 2.8 / 5.5 cm |
+| map walls within 5 cm (precision), s2 / s3 | 0.61 / 0.48 | 0.80 / 0.71 |
+
+On the plain defaults (no `MIN_WINDOW_BEAMS`) the carries are the same,
+1/10, and the stops 3.5 / 8.4 cm. The replays of 17 and 19 November gave
+0–1 of 10 too: not a regression, the gap never closed. The 72 kidnaps
+above (57 against 50) and these whole sessions disagree for two reasons:
+
+- **No search without a job.** After a carry it believes, our mapper
+  searches only while a quack-navd job drives the body
+  (`Mapper::set_engaged`). That is by design: the duck does not wander on
+  its own, and the host's homecoming walks it while it searches. Pollen's
+  sessions are driven by a person with the pad, with no job: after the
+  first carry no search ever runs, and every later carry counts as already
+  lost. The kidnap cases mark the duck engaged, so there it searches.
+- **A short carry is only doubted.** A pick-up is believed after 2 s held
+  (`MAPLOC_PICKED_UP_HELD_S`; Pollen believes one after 1 s). In s3 at
+  309 s the duck is held 1.5 s and carried 1.25 m: doubted, not believed.
+  The windows after it disagree with the map by 0.37 and 0.23 m on average
+  and are still inked into it: the map is drawn 1.1 m off there.
+
+Offline, the two changed alone and together (a search after a believed
+carry with no job; a pick-up believed after 1 s held):
+
+| | real carries found, s2 + s3 | stops s3, median |
+|---|---|---|
+| `main` | 1/10 (1 + 0), 0 wrong | 8.3 cm |
+| the search with no job, alone | 1/10, 2 wrong places in s3 | |
+| a pick-up after 1 s, alone | 1/10 | |
+| both | 4/10 (1 + 3), 0 wrong | 8.0 cm |
+| Pollen's maploc 0.21.1 | 5/10 (2 + 3), 0 wrong | 5.5 cm |
+
+Two sessions only: a diagnosis, not a tuning. A branch with both behind
+knobs is being tried on the twin; neither is a default.
+
 ## Known limits
 
-- **On Pollen's real recordings we do not find ourselves after a carry**
-  (2026-11-15, salone_jj s2 and s3 with their ground truth): Pollen's maploc
-  found itself after 5 of 10 carries, ours after none. Every search after the
-  carry has its best and second basin within 1–2 cm of residual and is
-  refused as not unique, because our map of the real room is not clean
-  enough: walls doubled about 25 cm apart, stops in s3 at 10–17 cm, worse
-  than the odometry alone (Pollen 5.5 cm). The twin does not show it. Not
-  yet understood: changing the head's timing (5–220 ms) moves s3 without a
-  trend, and two sessions are too few to tune on.
-  Since 2026-11-23, with map knobs set for the real room (not defaults) and
-  the grid filter, 53 of 72 kidnaps cut out of the same two sessions are
-  found against Pollen's 50 (above); their 10 real carries are not
-  remeasured, and the plain defaults still draw that map.
+- **On Pollen's real recordings we find ourselves after 1 carry of 10,
+  Pollen after 5** (remeasured 2026-12-04, salone_jj s2 and s3 replayed
+  whole, `main` af20009, scored by Pollen's `mtruth`): none wrong on either
+  side; stops 3.6 / 8.3 cm median against Pollen's 2.8 / 5.5; map walls
+  within 5 cm 0.61 / 0.48 against 0.80 / 0.71. The 72 kidnaps cut out of
+  the same sessions (57 found against 50, above) mark the duck engaged and
+  start from a map already drawn: they measure the search, not a whole
+  session. Two causes found on 2026-12-04 (above): with no quack-navd job
+  driving the body, as in Pollen's pad-driven sessions, no search runs
+  after a believed carry; and a carry held under 2 s is only doubted, so
+  the windows after it are inked into the map 1.1 m off. Both changed
+  together found 4 of 10 offline, on two sessions; on a branch behind
+  knobs, not a default. First seen 2026-11-15 (0 of 10, put down then to
+  our map: walls doubled about 25 cm apart); the replays of 17 and 19
+  November gave 0–1 of 10. The twin does not show it.
 
 - **The sensor cannot see the floor nearer than 0.4–0.6 m** (2026-10-27):
   its nearest row lands 0.60 m out at −3°, 0.52 at −6°, 0.42 at the
