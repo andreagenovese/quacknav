@@ -626,6 +626,11 @@ pub enum Note {
     /// (`MAPLOC_RAY_OFF_MAP`; see [`Mapper::off_map`]). The search goes on;
     /// a pose found later takes it back.
     OffMapByRays { refusals: u32 },
+    /// A search's relocalization refused: it puts the duck `distance_m`
+    /// from where the walk's fit put it this lost spell, carried by the
+    /// odometry since, farther than the fence allows
+    /// (`MAPLOC_SHADOW_FENCE_M`).
+    RelocalizeFenced { pose: Pose2, shadow: Pose2, distance_m: f32 },
     /// A pending candidate a window did not confirm, and dropped: `verdict`
     /// "unjudgeable", "ambiguous" or "refuted"; the window's residual and
     /// beams at the pose, and the travel since nomination.
@@ -887,6 +892,11 @@ pub struct Mapper {
     /// The soft seed came from this window's basins near a refuted shadow
     /// seed (`seed_near`).
     seed_near_shadow: bool,
+    /// Where the walk's fit last put the duck this lost spell and the
+    /// odometry then (`MAPLOC_SHADOW_FENCE_M`): outlives a window's
+    /// refusal of the seed, cleared by a relocalization, a new spell, a
+    /// fall or a sit.
+    shadow_fence: Option<(Pose2, Pose2)>,
     /// The map as it stood when the current stand began — what the
     /// watchdog judges the stand's windows against. Judging against the
     /// LIVE map lets a kidnapped stand vouch for itself: its first window
@@ -1342,6 +1352,7 @@ impl Mapper {
     /// A fresh shadow map of the walk from here (see [`Shadow`]), asked
     /// against the map as it stands now.
     fn begin_shadow(&mut self, shadow_cfg: MapperConfig) {
+        self.shadow_fence = None;
         if let Some(saved) = self.slam.render() {
             let mut fresh = Mapper::new(shadow_cfg, Slam::new(crate::pipeline::SlamConfig::default()));
             fresh.is_shadow = true;
@@ -1471,6 +1482,7 @@ impl Mapper {
             shadow: None,
             seed_from_map: false,
             seed_near_shadow: false,
+            shadow_fence: None,
             stand_grid: None,
             roll: WindowAccumulator::new(rolling),
             roll_at: 0.0,
@@ -1876,6 +1888,7 @@ impl Mapper {
                 self.soft_seed = Some((pose, self.slam.tracked()));
                 self.seed_agreed = 0;
                 self.seed_from_map = true;
+                self.shadow_fence = Some((pose, self.slam.tracked()));
                 notes.push(Note::ShadowSeed { pose });
                 // `MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several
                 // stops agreeing, apart along a walk — believed as it stands,
@@ -1967,8 +1980,10 @@ impl Mapper {
         // (measured — field test five's second carry).
         if sample.fallen || sample.sitting {
             // A fall or a sit may carry the duck: what was refused where it
-            // stood says nothing of where it will stand.
+            // stood says nothing of where it will stand, nor does the walk's
+            // fit say where it is.
             (self.ray_refusals, self.ray_off, self.ray_first_at) = (0, false, None);
+            self.shadow_fence = None;
         }
         if sample.fallen {
             self.after_fall = true;
@@ -2178,7 +2193,7 @@ impl Mapper {
             // Where the duck is now: the stop's place, carried by the
             // odometry since the stop began.
             let pose = compose(best, between(at, self.slam.tracked()));
-            if self.ray_refused(&mut grid, &scan, pose, t_s, notes) {
+            if self.ray_refused(&mut grid, &scan, pose, t_s, notes) || self.fenced(pose, notes) {
                 return;
             }
             self.resume_at(&mut grid, pose, &scan, t_s);
@@ -2291,7 +2306,7 @@ impl Mapper {
         // since the stand began.
         let pose = compose(place, between(at, self.slam.tracked()));
         let scan = Scan { beams: composite.iter().map(|&e| ((0.0, 0.0), e)).collect() };
-        if self.ray_refused(&mut grid, &scan, pose, t_s, notes) {
+        if self.ray_refused(&mut grid, &scan, pose, t_s, notes) || self.fenced(pose, notes) {
             return;
         }
         self.resume_at(&mut grid, pose, &scan, t_s);
@@ -2492,7 +2507,16 @@ impl Mapper {
                         self.seed_near_shadow = near_shadow;
                     }
                     (implied, Verdict::Unjudgeable) => {
-                        self.seed_agreed = 0;
+                        // `MAPLOC_SEED_UNJUDGED_NEUTRAL` (on): a window the map
+                        // cannot judge says nothing, for or against; the run
+                        // of agreeing windows waits through it. Reset, the
+                        // run never reached two on a woken duck whose windows
+                        // alternate judged and too thin (casa_comune wakes,
+                        // 2026-11-30: confirmed, unjudgeable, confirmed, ...
+                        // for 900 s on a right seed).
+                        if !seed_unjudged_neutral() {
+                            self.seed_agreed = 0;
+                        }
                         self.unjudged += 1;
                         // Never at a boot on a saved map: the seed there
                         // is the pose the session was saved at, and one
@@ -2567,7 +2591,10 @@ impl Mapper {
                     // pose on it: dropped, and the search goes on until a
                     // window sees what pins the pose down.
                 } else if self.ray_refused(&mut grid, composite, pose, t_s, notes) {
-                    // Its rays cross the map's walls: dropped.
+                    // Its rays cross the map's walls: dropped (first, so a
+                    // place off the map counts towards saying so).
+                } else if self.fenced(pose, notes) {
+                    // Metres from where the walk's fit put the duck: dropped.
                 } else if self.booting && chord < confirm_travel_m() {
                     self.pending_reloc = Some((cand, then));
                     notes.push(Note::RelocalizeCandidate {
@@ -2837,6 +2864,7 @@ impl Mapper {
                     if let Some(h) = by_fit
                         && self.pending_reloc.is_none()
                         && !self.ray_refused(&mut grid, composite, h.pose, t_s, notes)
+                        && !self.fenced(h.pose, notes)
                     {
                         let pose = h.pose;
                         self.resume_at(&mut grid, pose, composite, t_s);
@@ -2850,6 +2878,7 @@ impl Mapper {
                         && h.travel >= hypothesis_travel_m()
                         && self.hypotheses.get(1).is_none_or(|o| h.hits >= o.hits + lead)
                         && !self.ray_refused(&mut grid, composite, h.pose, t_s, notes)
+                        && !self.fenced(h.pose, notes)
                     {
                         let pose = h.pose;
                         // After a carry, at the gyro's heading, two looks from
@@ -2895,6 +2924,7 @@ impl Mapper {
                 let basins = searched.as_ref().map(|r| r.basins.iter().map(|b| b.0).collect()).unwrap_or_default();
                 if let Some(pose) = self.triangulate(&mut grid, now, &probe, basins, t_s)
                     && !self.ray_refused(&mut grid, composite, pose, t_s, notes)
+                    && !self.fenced(pose, notes)
                 {
                     self.resume_at(&mut grid, pose, composite, t_s);
                     notes.push(Note::Relocalized { pose, mean_residual_m: 0.0 });
@@ -3514,6 +3544,24 @@ impl Mapper {
         true
     }
 
+    /// A search's relocalization outside the shadow's fence (see
+    /// [`shadow_fence_m`]): refused, noted, and the spell goes on.
+    fn fenced(&self, pose: Pose2, notes: &mut Vec<Note>) -> bool {
+        let base = shadow_fence_m();
+        let Some((place, then)) = self.shadow_fence.filter(|_| base > 0.0) else {
+            return false;
+        };
+        let now = self.slam.tracked();
+        let shadow = compose(place, between(then, now));
+        let chord = (now.0 - then.0).hypot(now.1 - then.1);
+        let distance_m = (pose.0 - shadow.0).hypot(pose.1 - shadow.1);
+        if distance_m <= base + envf32("MAPLOC_SHADOW_FENCE_PER_M", 0.1) * chord {
+            return false;
+        }
+        notes.push(Note::RelocalizeFenced { pose, shadow, distance_m });
+        true
+    }
+
     fn resume_at(&mut self, grid: &mut OccupancyGrid, pose: Pose2, composite: &Scan, t_s: f32) {
         self.looks.clear();
         self.gf = None;
@@ -3559,6 +3607,7 @@ impl Mapper {
         self.soft_seed = None;
         self.shadow = None;
         self.seed_from_map = false;
+        self.shadow_fence = None;
         self.pending_reloc = None;
         self.last_search = None;
         self.lost_windows = 0;
@@ -5762,6 +5811,30 @@ const SHADOW_WIDE_MARGIN: f32 = 0.8;
 const SHADOW_WIDE_ASKS: u32 = 4;
 const SHADOW_MIN_OVERLAP: f32 = 0.5;
 const SHADOW_AGREE_M: f32 = 0.30;
+/// `MAPLOC_SHADOW_FENCE_M=<m>` (1.0; 0 turns it off): a search's relocalization this
+/// far or more from where the walk's fit put the duck, carried by the
+/// odometry since, plus `MAPLOC_SHADOW_FENCE_PER_M` of the chord walked
+/// since, is refused. Twin logs, 2026-11-30: every shadow seed of a woken
+/// duck was right (73 of 73 within 0.35 m), windows refuted right ones,
+/// and the windows' searches then confirmed places metres away — 50 of
+/// 59 wrong relocalizations sat more than 1 m from the spell's shadow
+/// pose, against 1 of 2652 right ones (a carry the fall rule now clears).
+/// Twin A/B at 1.0 m (2026-12-01, 36 wakes per arm): found 31 -> 34, 0 wrong
+/// in both, the 78 places refused all wrong (1.1-12.4 m off); real carries
+/// (KID k2, k3) identical. On by default at 1.0 m.
+fn shadow_fence_m() -> f32 {
+    envf32("MAPLOC_SHADOW_FENCE_M", 1.0)
+}
+
+/// `MAPLOC_SEED_UNJUDGED_NEUTRAL` (on; `0` turns it off): a window the map
+/// cannot judge leaves the soft seed's run of agreeing windows as it was.
+/// Twin A/B (2026-11-30, 36 wakes per arm): found 25 -> 31.
+fn seed_unjudged_neutral() -> bool {
+    std::env::var("MAPLOC_SEED_UNJUDGED_NEUTRAL").map_or(true, |v| v != "0")
+}
+fn shadow_min_judged() -> f32 {
+    std::env::var("MAPLOC_SHADOW_MIN_JUDGED").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0)
+}
 fn shadow_asks() -> u32 {
     std::env::var("MAPLOC_SHADOW_ASKS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
 }
@@ -5819,7 +5892,17 @@ impl Shadow {
             return None;
         };
         let margin = found.get(1).map_or(1.0, |n| best.score / n.score.max(1e-6));
-        let fits = best.score <= SHADOW_MAX_SCORE && best.overlap >= SHADOW_MIN_OVERLAP;
+        // The overlap is a share: a duck whose search walks it past a
+        // small saved map (a house a session into its exploration) sees
+        // the right fit's share fall under the bar while the walls it
+        // judges stay as many (casa_comune wakes, 2026-11-30: 106 judged
+        // cells at 0.78, 133 at 0.39, the fit unmoved). With
+        // `MAPLOC_SHADOW_MIN_JUDGED` > 0, that many judged wall cells pass
+        // as well as the share.
+        let judged = best.overlap * cells as f32;
+        let min_judged = shadow_min_judged();
+        let fits = best.score <= SHADOW_MAX_SCORE
+            && (best.overlap >= SHADOW_MIN_OVERLAP || (min_judged > 0.0 && judged >= min_judged));
         let wide = fits && margin <= SHADOW_WIDE_MARGIN;
         let tight = fits && margin <= SHADOW_MAX_MARGIN;
         let same = self.prev.is_some_and(|(p, c)| (p.0 - best.pose.0).hypot(p.1 - best.pose.1) <= SHADOW_AGREE_M && cells >= c);

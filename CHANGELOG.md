@@ -43,6 +43,20 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Changed
 
+- **A woken duck keeps the place its walk found** (twin, 2026-11-30 to
+  2026-12-03). While it searches, a place the windows' search proposes more
+  than 1 m (plus 0.1 m per metre walked) from where the walk's fit put the
+  duck is refused (`MAPLOC_SHADOW_FENCE_M`, 1.0; 0 turns it off): on the
+  twin's logs 50 of 59 wrong relocalizations sat that far, against 1 of
+  2652 right ones. And a window the map cannot judge no longer resets the
+  run of windows confirming the place (`MAPLOC_SEED_UNJUDGED_NEUTRAL`, on;
+  `0` turns it off): on casa_comune they alternated confirmed and
+  unjudgeable on a right place for 900 s and the duck gave up. The ray test
+  runs first, so a place off the map still counts towards saying so. Twin
+  A/B, wakes on saved maps: found 25 → 31 → 34 of 36, 0 wrong; the full
+  bench (find-yourself, wakes, journeys) shows no loss. Real carries
+  unchanged.
+
 - **Honest answers to whoever drives the duck** (found on the twin's
   `casa_comune`, 2026-11-28). A call that names an argument its tool does
   not take is refused (`INVALID_PARAMS`, naming the key and what the tool

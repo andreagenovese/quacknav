@@ -1943,6 +1943,45 @@ the den, 2 mapped controls), the cold filter off and on: in the den
 With the cold filter on one den wake still took a wrong pose (its rays
 crossed 44 %). Tests: maploc 112, quack-nav 134 pass.
 
+### A woken duck keeps the place its walk found (2026-11-30 to 2026-12-03)
+
+Woken on a saved map, the duck walks and fits its walk to the map (the
+shadow); on casa_comune that fit was right in 73 of 73 wakes (within
+0.35 m), yet the windows refuted it or the search confirmed places metres
+away.
+
+- **The neutral window.** A window the map cannot judge (too few beams on
+  mapped walls) reset the run of agreeing windows; on casa_comune they
+  alternated confirmed / unjudgeable on a right place for 900 s.
+  `MAPLOC_SEED_UNJUDGED_NEUTRAL` leaves the run as it was. Twin A/B, 36
+  wakes per arm: found 25 → 31.
+- **The fence.** 50 of 59 wrong relocalizations in the twin's logs sat more
+  than 1 m from the spell's shadow pose, 1 of 2652 right ones. A search's
+  place farther than `MAPLOC_SHADOW_FENCE_M` (1.0) plus 0.1 m per metre
+  walked is refused. A/B on top of the neutral window: 31 → 34 of 36,
+  0 wrong in both; the 78 refused places were all wrong (1.1–12.4 m off).
+- **With the ray test.** The fence first took a den place before its rays
+  were counted and one unmapped wake lost its "off the map"; the ray test
+  now runs first. Offline the den cases are identical to the ray test
+  alone, three mapped wakes gain, and the 72 real carries are unchanged.
+- **Not kept:** making the fence's place the seed again when it refuses
+  (34 of 36 in both arms, plus one 0.9 m error) and a lower overlap for the
+  shadow's fit (no gain on replays). Nor, for the cold filter in the
+  unmapped den, a stricter ray bar for a place proposed again: the filter
+  then took another lookalike, one with 0 of 423 rays crossing a wall.
+
+| twin, both on vs both off (one binary) | off | on |
+|---|---|---|
+| find-yourself, 24 trials (carry, fall, fall + carry) | 18 right, 1 wrong | 19 right, 0 wrong, 1 carry unnoticed |
+| wakes on saved maps, 9 | 7 found, 0 wrong | 7 found, 0 wrong |
+| journeys, 48 | 48 arrived, 1 fall | 48 arrived, 2 falls |
+
+The fence fired in one wake only, 67 times, every place 6–7 m from the
+truth while the shadow stood 0.05 m from it; that wake still gave up, in
+both arms. The fence and the ray test never fired in the find-yourself
+trials and the journeys, so their differences are the twin's noise. Tests:
+maploc 112, quack-nav 134 pass.
+
 ## Known limits
 
 - **On Pollen's real recordings we do not find ourselves after a carry**

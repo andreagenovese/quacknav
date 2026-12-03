@@ -354,6 +354,7 @@ fn main() {
                 Note::ShadowSeedRefuted => "shadow_refuted",
                 Note::RelocalizeRayRefused { .. } => "reloc_ray_refused",
                 Note::OffMapByRays { .. } => "off_map_rays",
+                Note::RelocalizeFenced { .. } => "reloc_fenced",
                 Note::RestBegan { .. } => "rest_began",
                 Note::RestWatched(_) => "rest_watched",
                 Note::RestEnded { .. } => "rest_ended",
@@ -572,6 +573,10 @@ fn main() {
                 Note::RelocalizeRayRefused { pose, crossed, judged } => println!(
                     "[{t:7.1}s] RAY-REFUSED ({:.2}, {:.2}): {crossed} of {judged} rays through the map's walls",
                     pose.0, pose.1
+                ),
+                Note::RelocalizeFenced { pose, shadow, distance_m } => println!(
+                    "[{t:7.1}s] FENCED ({:.2}, {:.2}): {distance_m:.2} m from the shadow's ({:.2}, {:.2})",
+                    pose.0, pose.1, shadow.0, shadow.1
                 ),
                 Note::TrackingCorrected {
                     dx,

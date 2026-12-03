@@ -47,6 +47,21 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Modificato
 
+- **Una papera svegliata tiene il posto che la camminata ha trovato**
+  (twin, dal 2026-11-30 al 2026-12-03). Mentre cerca, un posto proposto
+  dalla ricerca delle finestre a più di 1 m (più 0,1 m per metro camminato)
+  da dove l'adattamento della camminata ha messo la papera viene rifiutato
+  (`MAPLOC_SHADOW_FENCE_M`, 1.0; 0 lo spegne): nei log del twin 50 delle 59
+  rilocalizzazioni sbagliate stavano così lontane, contro 1 su 2652 giuste.
+  E una finestra che la mappa non sa giudicare non azzera più la serie di
+  finestre che confermano il posto (`MAPLOC_SEED_UNJUDGED_NEUTRAL`, acceso;
+  `0` lo spegne): in casa_comune si alternavano confermata e non
+  giudicabile su un posto giusto per 900 s e la papera si arrendeva. La
+  prova dei raggi viene prima, così un posto fuori mappa conta ancora per
+  dirlo. A/B sul twin, risvegli su mappe salvate: trovati 25 → 31 → 34 su
+  36, 0 sbagliati; il banco completo (ritrovarsi, risvegli, viaggi) non
+  mostra perdite. Trasporti reali invariati.
+
 - **Risposte oneste a chi comanda la papera** (trovate sul twin in
   `casa_comune`, 2026-11-28). Una chiamata con un argomento che lo
   strumento non prende viene rifiutata (`INVALID_PARAMS`, con la chiave e
