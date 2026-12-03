@@ -2023,8 +2023,8 @@ carry with no job; a pick-up believed after 1 s held):
 | | real carries found, s2 + s3 | stops s3, median |
 |---|---|---|
 | `main` | 1/10 (1 + 0), 0 wrong | 8.3 cm |
-| the search with no job, alone | 1/10, 2 wrong places in s3 | |
-| a pick-up after 1 s, alone | 1/10 | |
+| the search with no job, alone | 1/10 (1 + 0), 2 wrong places in s3 | 28.5 cm |
+| a pick-up after 1 s, alone | 1/10 (1 + 0), 0 wrong | 8.3 cm |
 | both | 4/10 (1 + 3), 0 wrong | 8.0 cm |
 | Pollen's maploc 0.21.1 | 5/10 (2 + 3), 0 wrong | 5.5 cm |
 

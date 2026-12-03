@@ -2172,8 +2172,8 @@ trasporto creduto senza lavoro; un sollevamento creduto dopo 1 s di presa):
 | | trasporti reali ritrovati, s2 + s3 | soste s3, mediana |
 |---|---|---|
 | `main` | 1/10 (1 + 0), 0 sbagliati | 8,3 cm |
-| la ricerca senza lavoro, da sola | 1/10, 2 posti sbagliati in s3 | |
-| il sollevamento dopo 1 s, da solo | 1/10 | |
+| la ricerca senza lavoro, da sola | 1/10 (1 + 0), 2 posti sbagliati in s3 | 28,5 cm |
+| il sollevamento dopo 1 s, da solo | 1/10 (1 + 0), 0 sbagliati | 8,3 cm |
 | entrambe | 4/10 (1 + 3), 0 sbagliati | 8,0 cm |
 | il maploc 0.21.1 di Pollen | 5/10 (2 + 3), 0 sbagliati | 5,5 cm |
 
