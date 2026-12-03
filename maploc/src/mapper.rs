@@ -2193,7 +2193,7 @@ impl Mapper {
             // Where the duck is now: the stop's place, carried by the
             // odometry since the stop began.
             let pose = compose(best, between(at, self.slam.tracked()));
-            if self.fenced(pose, notes) || self.ray_refused(&mut grid, &scan, pose, t_s, notes) {
+            if self.ray_refused(&mut grid, &scan, pose, t_s, notes) || self.fenced(pose, notes) {
                 return;
             }
             self.resume_at(&mut grid, pose, &scan, t_s);
@@ -2306,7 +2306,7 @@ impl Mapper {
         // since the stand began.
         let pose = compose(place, between(at, self.slam.tracked()));
         let scan = Scan { beams: composite.iter().map(|&e| ((0.0, 0.0), e)).collect() };
-        if self.fenced(pose, notes) || self.ray_refused(&mut grid, &scan, pose, t_s, notes) {
+        if self.ray_refused(&mut grid, &scan, pose, t_s, notes) || self.fenced(pose, notes) {
             return;
         }
         self.resume_at(&mut grid, pose, &scan, t_s);
@@ -2590,10 +2590,11 @@ impl Mapper {
                     // Agreement along a valley is agreement with every
                     // pose on it: dropped, and the search goes on until a
                     // window sees what pins the pose down.
+                } else if self.ray_refused(&mut grid, composite, pose, t_s, notes) {
+                    // Its rays cross the map's walls: dropped (first, so a
+                    // place off the map counts towards saying so).
                 } else if self.fenced(pose, notes) {
                     // Metres from where the walk's fit put the duck: dropped.
-                } else if self.ray_refused(&mut grid, composite, pose, t_s, notes) {
-                    // Its rays cross the map's walls: dropped.
                 } else if self.booting && chord < confirm_travel_m() {
                     self.pending_reloc = Some((cand, then));
                     notes.push(Note::RelocalizeCandidate {
@@ -2862,8 +2863,8 @@ impl Mapper {
                     };
                     if let Some(h) = by_fit
                         && self.pending_reloc.is_none()
-                        && !self.fenced(h.pose, notes)
                         && !self.ray_refused(&mut grid, composite, h.pose, t_s, notes)
+                        && !self.fenced(h.pose, notes)
                     {
                         let pose = h.pose;
                         self.resume_at(&mut grid, pose, composite, t_s);
@@ -2876,8 +2877,8 @@ impl Mapper {
                         && h.hits >= self.cfg.relocalize_agree_windows
                         && h.travel >= hypothesis_travel_m()
                         && self.hypotheses.get(1).is_none_or(|o| h.hits >= o.hits + lead)
-                        && !self.fenced(h.pose, notes)
                         && !self.ray_refused(&mut grid, composite, h.pose, t_s, notes)
+                        && !self.fenced(h.pose, notes)
                     {
                         let pose = h.pose;
                         // After a carry, at the gyro's heading, two looks from
@@ -2922,8 +2923,8 @@ impl Mapper {
             if triangulate_on() {
                 let basins = searched.as_ref().map(|r| r.basins.iter().map(|b| b.0).collect()).unwrap_or_default();
                 if let Some(pose) = self.triangulate(&mut grid, now, &probe, basins, t_s)
-                    && !self.fenced(pose, notes)
                     && !self.ray_refused(&mut grid, composite, pose, t_s, notes)
+                    && !self.fenced(pose, notes)
                 {
                     self.resume_at(&mut grid, pose, composite, t_s);
                     notes.push(Note::Relocalized { pose, mean_residual_m: 0.0 });
