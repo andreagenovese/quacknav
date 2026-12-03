@@ -492,6 +492,30 @@ impl Registry {
         Ok(())
     }
 
+    /// Whether a pose may be told as known (`robot.where_am_i`): the map it
+    /// is on decided ([`Self::can_teach`]) and a trusted pose seen on it
+    /// since it became the live one. At boot the map lane's first frames
+    /// track a blank map the homecoming has not judged yet: a pose near
+    /// (0, 0) there is not where the duck is (casa_comune, 2026-11-28).
+    /// A saved map was just loaded or adopted and no frame drawn since has
+    /// shown a trusted pose on it: the frame in hand may still be the old
+    /// map's, and a journey must find the pose first (tools_test, the twin,
+    /// 2026-11-30: a go_to two seconds after robot.map_load walked 300 s on
+    /// the old frame's pose while the mapper searched).
+    pub fn pose_pending(&self) -> bool {
+        self.asked_at.is_some() && !self.confirmed && self.file.live_name.is_some()
+    }
+
+    pub fn vouch_pose(&self) -> Result<(), String> {
+        self.can_teach()?;
+        if !self.confirmed {
+            return Err("the duck is still finding itself on its map: the position it has is not confirmed yet \
+                        (let it stand still and look around)"
+                .into());
+        }
+        Ok(())
+    }
+
     /// Whether a place can be taught now: the live map must be known.
     pub fn can_teach(&self) -> Result<(), String> {
         if self.live.is_none() {

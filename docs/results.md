@@ -1905,6 +1905,44 @@ stands 15 cm apart, and the last stands' joined view fitting there to 4 cm
 - Bench (560) and 600-seed shields (12,600): identical (`rl_eval` does not
   run the mapper). Tests: 287 pass.
 
+### Woken where the map has nothing: rays through walls (2026-12-02)
+
+casa_comune's den (4.2 × 3.2 m, empty) is behind a door the duck does not
+walk through, so the map never saw it. Five wakes on the frozen map (3 in
+the den, 2 mapped controls), the cold filter off and on: in the den
+2 wrong poses and one 16-minute search with it off, 3 wrong with it on
+(7–14 m away), never "off the map"; the controls right.
+
+- **Not lookalike rooms.** The den's ranges, traced in the scene's own
+  geometry over the full circle within 3 m, agree with the place the duck
+  believed in 10–22 % of the directions. The wrong places are all cluttered
+  (bedroom 3's closet, the kitchen island, the sofas).
+- **The judge reads endpoints only.** At the believed pose 45–73 % of the
+  den's beam endpoints lie within 5 cm of some map wall; 76–84 % of its
+  rays (12–20 % in the two cold-off cases) cross a map wall before
+  arriving, against 10–17 % at the right poses. The windows after a wrong
+  confirmation then scored 0.000 against the map.
+- **The ray test** (`maploc::relocalize::rays_through_walls`) refuses any
+  relocalization whose window has `MAPLOC_RAY_REFUSE` or more of its judged
+  beams crossing a confident wall (two-cell grace at the endpoint). It was
+  measured off in September (a right real fix refused on doubled walls):
+  here, offline, at 0.35 two right real fixes were delayed about 74 s
+  (their rays crossed 42–55 %); at 0.6 the 72 real carries and the twin's
+  25 replayed mapped wakes are identical to off, and 2 of 3 cold-filter
+  den errors are stopped.
+- **Off the map.** Three places refused in one lost spell, none taken,
+  set `off_map`. On the twin the first version said it in bedroom 1 after
+  89 s (three lookalikes refused in 20 s before the right place came);
+  hence the first refusal must be 150 s old.
+
+| twin, casa_comune, cold filter off, ray test on | wakes | right | wrong | off the map |
+|---|---|---|---|---|
+| den (unmapped) | 3 | — | 0 | 3 (244–448 s) |
+| mapped rooms (9 spots) | 9 | 9 (78–168 s) | 0 | 0 |
+
+With the cold filter on one den wake still took a wrong pose (its rays
+crossed 44 %). Tests: maploc 112, quack-nav 134 pass.
+
 ## Known limits
 
 - **On Pollen's real recordings we do not find ourselves after a carry**

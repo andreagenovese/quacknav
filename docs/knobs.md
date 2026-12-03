@@ -117,6 +117,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_ISLAND_WINDOWS` | number (default 0) | `maploc/src/mapper.rs` | `MAPLOC_ISLAND_WINDOWS`: see `Mapper::island_scan`. |
 | `MAPLOC_LAB` | a value | `maploc/src/bench.rs` | `MAPLOC_LAB=<prefix>` with `MAPLOC_LAB_FROM=<t_s>`: the bench for offline relocalization prototypes — the map as it stood at that time (`<prefix>.map.json`, once) and every frame of the run (`<prefix>.frames.jsonl`: time… |
 | `MAPLOC_LAB_FROM` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_LAB_FROM=<t_s>`: from then on no relocalization is accepted and `bench::replay` dumps the map and the frames (`MAPLOC_LAB`), for offline prototypes that need the map as the kidnap found it. |
+| `MAPLOC_LOAD_SEED` | a value | `quack-nav/src/mapd/mod.rs` | `MAPLOC_LOAD_SEED=0` turns it off. |
 | `MAPLOC_LOCAL_AFTER_BOOT` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_LOCAL_AFTER_BOOT=0`: every loss on a resumed map searches the whole map with every hypothesis, as before 2026-09-28. |
 | `MAPLOC_LOOP_CAP_YAW` | number (default 0.07) | `maploc/src/loop_closer.rs` | `MAPLOC_LOOP_CAP_YAW` overrides it, for measuring on the twin. |
 | `MAPLOC_LOOP_DEBUG` | on only if 1 | `maploc/src/loop_closer.rs` | `MAPLOC_LOOP_DEBUG=1`: one line per accepted closure on stderr — the submaps, the correction it asks for, the match's residual and beams, the witnesses' spread — to tell the closures that turn a map wrong. |
@@ -128,6 +129,9 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_PROBE_FILE` | a value; set = on (any value) | `maploc/src/mapper.rs` | `MAPLOC_PROBE_FILE=<file>` (lines: `t id x y x y ...`, points in the body frame): while lost, each scan is searched for in the map as its time comes, at the carried heading, and the answer printed — a bench for the searc… |
 | `MAPLOC_PROBE_MAX_RESID` | number (unset: none) | `maploc/src/mapper.rs` |  |
 | `MAPLOC_RAW` | set = on (any value) | `maploc/examples/replay.rs` |  |
+| `MAPLOC_RAY_OFF_MAP` | number (default 3.0) | `maploc/src/mapper.rs` | `MAPLOC_RAY_OFF_MAP=<n>` (3; 0 never): with the ray test on, this many places refused by it in one lost spell, none taken, say the duck is off its map. |
+| `MAPLOC_RAY_OFF_MAP_S` | number (default 150.0) | `maploc/src/mapper.rs` | `MAPLOC_RAY_OFF_MAP_S=<s>` (150): and the first of those refusals at least this long ago. |
+| `MAPLOC_RAY_REFUSE` | number (default 0.6) | `maploc/src/mapper.rs` | `MAPLOC_RAY_REFUSE=<fraction>` (0.6; 0 turns it off): a relocalization is refused when at least this fraction of its window's judged beams pass through a confident wall of the map before their endpoint (and at least [`RA… |
 | `MAPLOC_REPLAY_EVENTS` | a value | `maploc/src/bench.rs` | `MAPLOC_REPLAY_EVENTS=<file>`: what the host told the mapper live and the recording does not hold, replayed at its Unix time — lines "<unix_s> held\|released\|engaged\|idle" (a hand's pick-up as robotd's detector reported i… |
 | `MAPLOC_RESID_ACCEPT` | on only if 1 | `maploc/src/mapper.rs` | `MAPLOC_RESID_ACCEPT=1`: after a carry, judge hypotheses by their mean fit over the windows, not by their hit count (see the boot search). |
 | `MAPLOC_RESID_MARGIN` | number (default 0.03) | `maploc/src/mapper.rs` | `MAPLOC_RESID_MARGIN` (metres, 0.03): how much worse every judged rival must fit than the best for the best to be believed. |

@@ -616,6 +616,16 @@ pub enum Note {
     ShadowSeed { pose: Pose2 },
     /// A window refuted that seed.
     ShadowSeedRefuted,
+    /// A relocalization refused because too many of the window's rays
+    /// pass through confident walls of the map on their way to the place
+    /// (`MAPLOC_RAY_REFUSE`, on by default): `crossed` of the `judged` beams.
+    RelocalizeRayRefused { pose: Pose2, crossed: u32, judged: u32 },
+    /// Lost on a map, `refusals` places were refused this spell because
+    /// their rays crossed the map's walls, and none was taken: the duck
+    /// stands where the map has nothing like what it sees
+    /// (`MAPLOC_RAY_OFF_MAP`; see [`Mapper::off_map`]). The search goes on;
+    /// a pose found later takes it back.
+    OffMapByRays { refusals: u32 },
     /// A pending candidate a window did not confirm, and dropped: `verdict`
     /// "unjudgeable", "ambiguous" or "refuted"; the window's residual and
     /// beams at the pose, and the travel since nomination.
@@ -806,6 +816,13 @@ pub struct Mapper {
     /// map, and whether they are enough to say so (see [`Mapper::off_map`]).
     off_run: u32,
     off_map: bool,
+    /// Places refused this lost spell because the window's rays crossed
+    /// the map's walls (`MAPLOC_RAY_REFUSE`), and whether they are enough
+    /// to say the duck is off its map (`MAPLOC_RAY_OFF_MAP`).
+    ray_refusals: u32,
+    ray_off: bool,
+    /// When the first of them was refused (`MAPLOC_RAY_OFF_MAP_S`).
+    ray_first_at: Option<f32>,
     /// This mapper is another's shadow map (see [`Shadow`]).
     is_shadow: bool,
     walk: Option<StopBuilder>,
@@ -1167,6 +1184,36 @@ fn resid_score_mode() -> u32 {
     std::env::var("MAPLOC_RESID_SCORE").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
+/// `MAPLOC_RAY_REFUSE=<fraction>` (0.6; 0 turns it off): a relocalization is refused
+/// when at least this fraction of its window's judged beams pass through a
+/// confident wall of the map before their endpoint (and at least
+/// [`RAY_REFUSE_MIN_JUDGED`] beams were judged). The endpoint judge alone
+/// confirmed a duck woken in a room the map never saw (casa_comune's den,
+/// twin, 2026-12-02) in cluttered places elsewhere, where every endpoint is
+/// near some wall: 76-84 % of the den's rays crossed the map's walls there,
+/// 10-17 % at the right poses of the same run. Real carries' right fixes
+/// reach 42-55 % (the real map's doubled walls), hence 0.6.
+fn ray_refuse_frac() -> f32 {
+    envf32("MAPLOC_RAY_REFUSE", 0.6)
+}
+const RAY_REFUSE_MIN_JUDGED: u32 = 20;
+/// `MAPLOC_RAY_OFF_MAP=<n>` (3; 0 never): with the ray test on, this many
+/// places refused by it in one lost spell, none taken, say the duck is off
+/// its map. Offline at `MAPLOC_RAY_REFUSE=0.6` (2026-12-02): no place
+/// refused on the twin's 25 wakes in mapped rooms nor on 72 real carries;
+/// 1-67 per wake in casa_comune's den.
+fn ray_off_map_after() -> u32 {
+    envf32("MAPLOC_RAY_OFF_MAP", 3.0) as u32
+}
+/// `MAPLOC_RAY_OFF_MAP_S=<s>` (150): and the first of those refusals at
+/// least this long ago. In a mapped room the search's first proposals are
+/// often lookalikes elsewhere, refused by their rays before the right
+/// place comes: the twin's bedroom1 wake (2026-12-02) had three refused in
+/// 20 s, 89 s after waking, and said "off the map" at once.
+fn ray_off_map_s() -> f32 {
+    envf32("MAPLOC_RAY_OFF_MAP_S", 150.0)
+}
+
 fn resid_see_through_fp() -> i16 {
     std::env::var("MAPLOC_RESID_SEE_THROUGH").ok().and_then(|v| v.parse().ok()).unwrap_or(300)
 }
@@ -1235,6 +1282,18 @@ impl Mapper {
     pub fn resumed_lost(cfg: MapperConfig, slam: Slam) -> Self {
         let mut mapper = Self::new(cfg, slam);
         mapper.search_afresh();
+        mapper
+    }
+
+    /// As [`Mapper::resumed_lost`], the slam's pose the seed, its
+    /// uniqueness vouched for by a whole-map fit that put it there (where
+    /// the live map sat on the loaded one): two windows and the valley test
+    /// are still asked, not the one-window uniqueness test, which refused a
+    /// right seed for 237 s in casa_comune's look-alike rooms (tools_test,
+    /// 2026-12-01).
+    pub fn resumed_lost_vouched(cfg: MapperConfig, slam: Slam) -> Self {
+        let mut mapper = Self::resumed_lost(cfg, slam);
+        mapper.seed_near_shadow = true;
         mapper
     }
 
@@ -1385,6 +1444,9 @@ impl Mapper {
             gf: None,
             off_run: 0,
             off_map: false,
+            ray_refusals: 0,
+            ray_off: false,
+            ray_first_at: None,
             is_shadow: false,
             walk: None,
             gf_held_since: None,
@@ -1510,6 +1572,7 @@ impl Mapper {
                     f.restart();
                 }
                 (self.off_run, self.off_map) = (0, false);
+                (self.ray_refusals, self.ray_off, self.ray_first_at) = (0, false, None);
             }
             self.looks.clear();
         }
@@ -1612,7 +1675,7 @@ impl Mapper {
     /// found or a hand carries the duck on. The search itself goes on:
     /// what to do about it is the host's to decide.
     pub fn off_map(&self) -> bool {
-        self.off_map
+        self.off_map || self.ray_off
     }
     /// Is the pose being searched for right now? Lost, and not merely
     /// untrusted with nothing asking (the host sweeps the head for it).
@@ -1821,6 +1884,7 @@ impl Mapper {
                 if std::env::var("MAPLOC_SHADOW_TRUST").is_ok_and(|v| v == "1")
                     && let Some((_, composite)) = self.last_window.clone()
                     && let Some(mut grid) = self.slam.render()
+                    && !self.ray_refused(&mut grid, &composite, pose, t_s, notes)
                 {
                     self.soft_seed = None;
                     self.seed_from_map = false;
@@ -1901,6 +1965,11 @@ impl Mapper {
         // BEFORE the carry, and letting it count as the seed's first
         // agreement handed a real kidnap half its confirmation for free
         // (measured — field test five's second carry).
+        if sample.fallen || sample.sitting {
+            // A fall or a sit may carry the duck: what was refused where it
+            // stood says nothing of where it will stand.
+            (self.ray_refusals, self.ray_off, self.ray_first_at) = (0, false, None);
+        }
         if sample.fallen {
             self.after_fall = true;
             self.fall_near = true;
@@ -2109,6 +2178,9 @@ impl Mapper {
             // Where the duck is now: the stop's place, carried by the
             // odometry since the stop began.
             let pose = compose(best, between(at, self.slam.tracked()));
+            if self.ray_refused(&mut grid, &scan, pose, t_s, notes) {
+                return;
+            }
             self.resume_at(&mut grid, pose, &scan, t_s);
             notes.push(Note::Relocalized { pose, mean_residual_m: resid });
         }
@@ -2219,6 +2291,9 @@ impl Mapper {
         // since the stand began.
         let pose = compose(place, between(at, self.slam.tracked()));
         let scan = Scan { beams: composite.iter().map(|&e| ((0.0, 0.0), e)).collect() };
+        if self.ray_refused(&mut grid, &scan, pose, t_s, notes) {
+            return;
+        }
         self.resume_at(&mut grid, pose, &scan, t_s);
         notes.push(Note::Relocalized { pose, mean_residual_m: resid });
     }
@@ -2370,7 +2445,7 @@ impl Mapper {
                             let probe = composite.decimated(self.cfg.relocalize_max_beams);
                             !self.valley_blocks(&mut grid, &probe, pose, now, notes)
                         });
-                        if self.seed_agreed >= 2 && unique {
+                        if self.seed_agreed >= 2 && unique && !self.ray_refused(&mut grid, composite, pose, t_s, notes) {
                             self.resume_at(&mut grid, pose, composite, t_s);
                             notes.push(Note::Relocalized {
                                 pose,
@@ -2491,6 +2566,8 @@ impl Mapper {
                     // Agreement along a valley is agreement with every
                     // pose on it: dropped, and the search goes on until a
                     // window sees what pins the pose down.
+                } else if self.ray_refused(&mut grid, composite, pose, t_s, notes) {
+                    // Its rays cross the map's walls: dropped.
                 } else if self.booting && chord < confirm_travel_m() {
                     self.pending_reloc = Some((cand, then));
                     notes.push(Note::RelocalizeCandidate {
@@ -2759,6 +2836,7 @@ impl Mapper {
                     };
                     if let Some(h) = by_fit
                         && self.pending_reloc.is_none()
+                        && !self.ray_refused(&mut grid, composite, h.pose, t_s, notes)
                     {
                         let pose = h.pose;
                         self.resume_at(&mut grid, pose, composite, t_s);
@@ -2771,6 +2849,7 @@ impl Mapper {
                         && h.hits >= self.cfg.relocalize_agree_windows
                         && h.travel >= hypothesis_travel_m()
                         && self.hypotheses.get(1).is_none_or(|o| h.hits >= o.hits + lead)
+                        && !self.ray_refused(&mut grid, composite, h.pose, t_s, notes)
                     {
                         let pose = h.pose;
                         // After a carry, at the gyro's heading, two looks from
@@ -2814,7 +2893,9 @@ impl Mapper {
             });
             if triangulate_on() {
                 let basins = searched.as_ref().map(|r| r.basins.iter().map(|b| b.0).collect()).unwrap_or_default();
-                if let Some(pose) = self.triangulate(&mut grid, now, &probe, basins, t_s) {
+                if let Some(pose) = self.triangulate(&mut grid, now, &probe, basins, t_s)
+                    && !self.ray_refused(&mut grid, composite, pose, t_s, notes)
+                {
                     self.resume_at(&mut grid, pose, composite, t_s);
                     notes.push(Note::Relocalized { pose, mean_residual_m: 0.0 });
                     return;
@@ -3410,10 +3491,34 @@ impl Mapper {
         Some(best)
     }
 
+    /// A relocalization whose window's rays cross the map's walls (see
+    /// [`ray_refuse_frac`]): refused, noted, and the search goes on.
+    fn ray_refused(&mut self, grid: &mut OccupancyGrid, scan: &Scan, pose: Pose2, t_s: f32, notes: &mut Vec<Note>) -> bool {
+        let frac = ray_refuse_frac();
+        if frac <= 0.0 {
+            return false;
+        }
+        let (crossed, judged) =
+            crate::relocalize::rays_through_walls(grid, scan, pose, self.cfg.watchdog.observed_fp, resid_see_through_fp());
+        if judged < RAY_REFUSE_MIN_JUDGED || (crossed as f32) < frac * judged as f32 {
+            return false;
+        }
+        notes.push(Note::RelocalizeRayRefused { pose, crossed, judged });
+        self.ray_refusals += 1;
+        let first = *self.ray_first_at.get_or_insert(t_s);
+        let enough = ray_off_map_after();
+        if enough > 0 && self.ray_refusals >= enough && t_s - first >= ray_off_map_s() && !self.ray_off {
+            self.ray_off = true;
+            notes.push(Note::OffMapByRays { refusals: self.ray_refusals });
+        }
+        true
+    }
+
     fn resume_at(&mut self, grid: &mut OccupancyGrid, pose: Pose2, composite: &Scan, t_s: f32) {
         self.looks.clear();
         self.gf = None;
         (self.off_run, self.off_map) = (0, false);
+        (self.ray_refusals, self.ray_off, self.ray_first_at) = (0, false, None);
         self.walk = None;
         // What the confirming window alone says of the pose: the search's
         // odometry since boot vouches for nothing. What it cannot see is

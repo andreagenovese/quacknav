@@ -43,6 +43,48 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Changed
 
+- **Honest answers to whoever drives the duck** (found on the twin's
+  `casa_comune`, 2026-11-28). A call that names an argument its tool does
+  not take is refused (`INVALID_PARAMS`, naming the key and what the tool
+  takes) instead of being ignored: `robot.move` with `walk_s` — the key of
+  `robot.map_step` — walked 0 s and answered done. `robot.where_am_i`
+  says `known: false` until the map the duck is on is decided and a pose
+  is confirmed on it: in the first seconds after a boot it gave a pose
+  near (0, 0) on the blank map the homecoming had not judged yet.
+  `robot.map_explore` while a job runs says `started: false` and why, and
+  a fresh map asked for then is refused with the way to stop the job
+  first: it answered a bare `running: true`, read as started.
+  `robot.map_load` says `position_known: false` and what finds the
+  position (standing still, or the next `go_to` or exploration, which
+  walk and look first): loading moves nothing, and the old answer read as
+  a duck that already knew where it was. A `go_to` asked right after a
+  load finds the position first: the map frame in hand was still the old
+  map's, and the journey walked 300 s on its pose while the mapper
+  searched. A duck that knows where it is when a map is loaded keeps
+  that place as its first guess: where the live map sits on the loaded
+  one carries its pose there, and two windows confirm it (the twin: 6 s
+  instead of 100–237 s from the pose saved in the file); a duck moved
+  meanwhile sees the windows refute it and searches as before
+  (`MAPLOC_LOAD_SEED=0` turns it off).
+
+- **Woken where its map has nothing, the duck says so and stands down**
+  (found on the twin's `casa_comune`, 2026-12-02: a den the map never saw,
+  behind a door too narrow to walk). The search judged a place by where
+  its beams END: in a cluttered spot of the map every endpoint is near
+  some wall, and the den's scans were confirmed 7–14 m away, in the
+  kitchen, a bedroom, by the sofas. A place is now refused when 60 % or
+  more of the beams the map can judge would pass through one of its
+  confident walls on the way (`MAPLOC_RAY_REFUSE`, 0 turns it off), and
+  three refused places in one search, the first 150 s before, none taken,
+  say the duck is off its map (`MAPLOC_RAY_OFF_MAP`,
+  `MAPLOC_RAY_OFF_MAP_S`): the boot's search stands down saying it is not
+  on this map, and the tools ask to carry it back. On the twin, 12 wakes:
+  in the den 3 of 3 say so (after 244–448 s; before, 2 wrong poses and one
+  16-minute search), in 9 mapped rooms 9 of 9 found right, none refused.
+  Pollen's real carries (72): unchanged. The search's own endpoint judge
+  is as it was; a stricter fraction refused right real fixes, whose map
+  has doubled walls (42–55 % of their rays "cross" one).
+
 - **What the ToF sees above 0.40 m no longer goes in the map, and a
   carried duck searches near the gyro's heading.** Three knobs on by
   default: `MAPLOC_TOF_CEILING` 0.40 m, `MAPLOC_TOF_FLOOR_SLOPE` 0.03,

@@ -29,7 +29,12 @@ use crate::tools::{self, Robot};
 pub const REASON: &str = "the duck may have been moved: finding where it is first";
 
 /// Why a job failed when the search ended on maploc's "off the map".
-pub const OFF_MAP: &str = "the duck was moved to a place that is not on its map (another room, or a part never mapped); it did not walk toward the goal";
+pub const OFF_MAP: &str = "the duck stands in a place that is not on its map (another room, or a part never mapped or too narrow to walk into); it did not walk toward the goal and cannot find itself from here: carry it back into the mapped house";
+
+/// What the duck says of its position while it stands where its map has
+/// nothing: no search finds a pose there, and walking on finds no way out
+/// of a room it was carried into.
+pub const OFF_MAP_HERE: &str = "the duck stands in a place that is not on its map (another room, or a part never mapped or too narrow to walk into): it cannot find itself from here; carry it back into the mapped house";
 
 /// A job to start once the pose is confirmed: the tool call that asked for
 /// it, replayed then.

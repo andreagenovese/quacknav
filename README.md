@@ -98,6 +98,8 @@ that speaks the socket:
   last one stopped and saving the map at its end. After the next charge the
   duck finds the map, finds itself on it and explores on (`[homecoming]
   resume_explore`), until nothing large is left — then the house is done.
+  Woken where the map has nothing (a room never mapped), it says so and
+  asks to be carried back into the mapped house.
 - **"How far along is the map?"** `robot.map_status` → `house.percent_mapped`,
   the sessions so far, done or not.
 - **"Exploration complete."** The user closes the map as it is

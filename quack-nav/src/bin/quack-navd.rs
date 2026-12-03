@@ -184,6 +184,9 @@ impl Daemon {
         if !quack_nav::tools::handles(name) {
             return Err((code::METHOD_NOT_FOUND, format!("this daemon has no tool `{name}`")));
         }
+        if let Some(e) = quack_nav::tools::unknown_args(name, args) {
+            return Err((code::INVALID_PARAMS, e));
+        }
         let (verdict, ended) = self.owner.lock().expect("owner poisoned").check(conn, name, args, std::time::Instant::now());
         if let Some(l) = ended {
             self.lease_ended(&l, if quack_nav::lease::is_stop(name, args) { "a stop" } else { "its time ran out" });

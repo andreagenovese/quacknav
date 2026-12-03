@@ -47,6 +47,52 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Modificato
 
+- **Risposte oneste a chi comanda la papera** (trovate sul twin in
+  `casa_comune`, 2026-11-28). Una chiamata con un argomento che lo
+  strumento non prende viene rifiutata (`INVALID_PARAMS`, con la chiave e
+  quello che lo strumento prende) invece di essere ignorata: `robot.move`
+  con `walk_s` — la chiave di `robot.map_step` — camminava 0 s e
+  rispondeva fatto. `robot.where_am_i` dice `known: false` finché non è
+  deciso su quale mappa è la papera e la posa non è confermata lì: nei
+  primi secondi dopo l'accensione dava una posa vicino a (0, 0) sulla
+  mappa vuota che il ritorno a casa non aveva ancora giudicato.
+  `robot.map_explore` mentre un lavoro è in corso dice `started: false` e
+  perché, e una mappa nuova chiesta in quel momento viene rifiutata con il
+  modo di fermare prima il lavoro: rispondeva solo `running: true`, letto
+  come partito. `robot.map_load` dice `position_known: false` e cosa
+  trova la posizione (stare ferma, o il prossimo `go_to` o la prossima
+  esplorazione, che prima camminano e guardano): caricare non muove
+  niente, e la vecchia risposta si leggeva come una papera che sapeva già
+  dove si trova. Un `go_to` chiesto subito dopo un caricamento trova
+  prima la posizione: la mappa in mano era ancora quella vecchia, e il
+  viaggio camminava 300 s sulla sua posa mentre la mappa cercava. Una
+  papera che sa dove si trova quando si carica una mappa tiene quel posto
+  come prima ipotesi: dove la mappa attiva cade su quella caricata vi
+  porta la sua posa, e due finestre la confermano (sul twin: 6 s invece
+  di 100–237 s dalla posa salvata nel file); una papera spostata nel
+  frattempo se la vede bocciare dalle finestre e cerca come prima
+  (`MAPLOC_LOAD_SEED=0` la spegne).
+
+- **Svegliata dove la sua mappa non ha niente, la papera lo dice e si
+  ferma** (trovato sul twin `casa_comune`, 2026-12-02: uno studio che la
+  mappa non ha mai visto, dietro una porta troppo stretta per passarci).
+  La ricerca giudicava un posto da dove FINISCONO i raggi: in un punto
+  ingombro della mappa ogni punto d'arrivo è vicino a qualche muro, e le
+  scansioni dello studio venivano confermate a 7–14 m, in cucina, in una
+  camera, vicino ai divani. Ora un posto è rifiutato quando il 60 % o più
+  dei raggi che la mappa può giudicare attraverserebbe uno dei suoi muri
+  sicuri lungo la strada (`MAPLOC_RAY_REFUSE`, 0 lo spegne), e tre posti
+  rifiutati in una ricerca, il primo 150 s prima, nessuno accettato,
+  dicono che la papera è fuori dalla sua mappa (`MAPLOC_RAY_OFF_MAP`,
+  `MAPLOC_RAY_OFF_MAP_S`): la ricerca dell'avvio si ferma dicendo che non
+  è su questa mappa, e gli strumenti chiedono di riportarla. Sul twin, 12
+  risvegli: nello studio 3 su 3 lo dicono (dopo 244–448 s; prima, 2 pose
+  sbagliate e una ricerca di 16 minuti), in 9 stanze mappate 9 su 9 si
+  ritrovano giuste, nessun posto rifiutato. I trasporti reali di Pollen
+  (72): invariati. Il giudizio della ricerca sui punti d'arrivo resta com'era;
+  una frazione più severa rifiutava posizioni giuste reali, la cui mappa
+  ha muri doppi (il 42–55 % dei loro raggi ne "attraversa" uno).
+
 - **Quel che il ToF vede sopra 0,40 m non entra più nella mappa, e una
   papera trasportata cerca vicino alla direzione del giroscopio.** Tre
   manopole accese di default: `MAPLOC_TOF_CEILING` 0,40 m,

@@ -209,6 +209,8 @@ fn run(robot: &Arc<Mutex<Robot>>, cfg: &HomecomingConfig) {
                     if search(robot, cfg.boot_search_s * 3.0, WHY_BOOT) {
                         tracing::info!(map = newest, "homecoming: home — the pose is confirmed on the saved map");
                         resume_exploring(robot, cfg, &newest);
+                    } else if !held(robot) && off_map(robot) {
+                        tracing::warn!(map = newest, "homecoming: the duck woke where the saved map has nothing; standing down — it is not on this map");
                     } else if !held(robot) {
                         tracing::warn!(map = newest, "homecoming: no confirmation on the frozen map; standing down — the duck does not know where it is");
                     }

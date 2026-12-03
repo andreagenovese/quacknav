@@ -2042,6 +2042,49 @@ vista unita delle ultime soste che combacia lì entro 4 cm
 - Benchmark (560) e scudi a 600 semi (12.600): identici (`rl_eval` non fa
   girare il mapper). Test: 287 passano.
 
+### Svegliata dove la mappa non ha niente: raggi attraverso i muri (2026-12-02)
+
+Lo studio di casa_comune (4,2 × 3,2 m, vuoto) è dietro una porta che la
+papera non attraversa, quindi la mappa non l'ha mai visto. Cinque
+risvegli sulla mappa congelata (3 nello studio, 2 di controllo in punti
+mappati), filtro senza direzione spento e acceso: nello studio 2 pose
+sbagliate e una ricerca di 16 minuti con il filtro spento, 3 sbagliate con
+il filtro acceso (a 7–14 m), mai "fuori mappa"; i controlli giusti.
+
+- **Non stanze uguali.** Le distanze dello studio, tracciate nella
+  geometria della scena su tutto il giro entro 3 m, coincidono con quelle
+  del posto creduto nel 10–22 % delle direzioni. I posti sbagliati sono
+  tutti ingombri (l'armadio della camera 3, l'isola della cucina, i
+  divani).
+- **Il giudizio legge solo i punti d'arrivo.** Nella posa creduta il
+  45–73 % dei punti d'arrivo dei raggi dello studio sta entro 5 cm da un
+  muro della mappa; il 76–84 % dei raggi (12–20 % nei due casi a filtro
+  spento) attraversa un muro della mappa prima di arrivare, contro il
+  10–17 % nelle pose giuste. Le finestre dopo una conferma sbagliata
+  davano poi 0,000 contro la mappa.
+- **Il controllo sui raggi** (`maploc::relocalize::rays_through_walls`)
+  rifiuta ogni rilocalizzazione la cui finestra ha `MAPLOC_RAY_REFUSE` o
+  più dei raggi giudicati che attraversano un muro sicuro (due celle di
+  tolleranza al punto d'arrivo). A settembre era stato spento (una
+  posizione giusta reale rifiutata per i muri doppi): qui, offline, a 0,35
+  due posizioni giuste reali arrivavano circa 74 s dopo (i loro raggi
+  attraversavano il 42–55 %); a 0,6 i 72 trasporti reali e i 25 risvegli
+  mappati riprodotti del twin sono identici a spento, e 2 dei 3 errori
+  nello studio col filtro senza direzione sono fermati.
+- **Fuori mappa.** Tre posti rifiutati in una ricerca, nessuno accettato,
+  accendono `off_map`. Sul twin la prima versione lo diceva nella camera 1
+  dopo 89 s (tre posti simili rifiutati in 20 s prima che arrivasse quello
+  giusto); per questo il primo rifiuto deve avere almeno 150 s.
+
+| twin, casa_comune, filtro senza direzione spento, controllo sui raggi acceso | risvegli | giusti | sbagliati | fuori mappa |
+|---|---|---|---|---|
+| studio (non mappato) | 3 | — | 0 | 3 (244–448 s) |
+| stanze mappate (9 punti) | 9 | 9 (78–168 s) | 0 | 0 |
+
+Con il filtro senza direzione acceso un risveglio nello studio prende
+ancora una posa sbagliata (i suoi raggi attraversavano il 44 %). Test:
+maploc 112, quack-nav 134 passano.
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen non ci ritroviamo dopo un
