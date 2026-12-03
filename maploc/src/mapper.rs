@@ -2507,7 +2507,7 @@ impl Mapper {
                         self.seed_near_shadow = near_shadow;
                     }
                     (implied, Verdict::Unjudgeable) => {
-                        // `MAPLOC_SEED_UNJUDGED_NEUTRAL=1`: a window the map
+                        // `MAPLOC_SEED_UNJUDGED_NEUTRAL` (on): a window the map
                         // cannot judge says nothing, for or against; the run
                         // of agreeing windows waits through it. Reset, the
                         // run never reached two on a woken duck whose windows
@@ -5811,7 +5811,7 @@ const SHADOW_WIDE_MARGIN: f32 = 0.8;
 const SHADOW_WIDE_ASKS: u32 = 4;
 const SHADOW_MIN_OVERLAP: f32 = 0.5;
 const SHADOW_AGREE_M: f32 = 0.30;
-/// `MAPLOC_SHADOW_FENCE_M=<m>` (off at 0): a search's relocalization this
+/// `MAPLOC_SHADOW_FENCE_M=<m>` (1.0; 0 turns it off): a search's relocalization this
 /// far or more from where the walk's fit put the duck, carried by the
 /// odometry since, plus `MAPLOC_SHADOW_FENCE_PER_M` of the chord walked
 /// since, is refused. Twin logs, 2026-11-30: every shadow seed of a woken
@@ -5819,12 +5819,18 @@ const SHADOW_AGREE_M: f32 = 0.30;
 /// and the windows' searches then confirmed places metres away — 50 of
 /// 59 wrong relocalizations sat more than 1 m from the spell's shadow
 /// pose, against 1 of 2652 right ones (a carry the fall rule now clears).
+/// Twin A/B at 1.0 m (2026-12-01, 36 wakes per arm): found 31 -> 34, 0 wrong
+/// in both, the 78 places refused all wrong (1.1-12.4 m off); real carries
+/// (KID k2, k3) identical. On by default at 1.0 m.
 fn shadow_fence_m() -> f32 {
-    envf32("MAPLOC_SHADOW_FENCE_M", 0.0)
+    envf32("MAPLOC_SHADOW_FENCE_M", 1.0)
 }
 
+/// `MAPLOC_SEED_UNJUDGED_NEUTRAL` (on; `0` turns it off): a window the map
+/// cannot judge leaves the soft seed's run of agreeing windows as it was.
+/// Twin A/B (2026-11-30, 36 wakes per arm): found 25 -> 31.
 fn seed_unjudged_neutral() -> bool {
-    std::env::var("MAPLOC_SEED_UNJUDGED_NEUTRAL").is_ok_and(|v| v == "1")
+    std::env::var("MAPLOC_SEED_UNJUDGED_NEUTRAL").map_or(true, |v| v != "0")
 }
 fn shadow_min_judged() -> f32 {
     std::env::var("MAPLOC_SHADOW_MIN_JUDGED").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0)
