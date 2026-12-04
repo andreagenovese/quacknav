@@ -109,7 +109,7 @@ pub fn run(
                     }
                     let (state, reason) = job();
                     match state.as_str() {
-                        "running" | "relocalizing" | "searching" => seen_running = true,
+                        "running" | "relocalizing" | "searching" | "suspended" => seen_running = true,
                         "done" => break Outcome { index, tool: step.tool.clone(), ok: true, reason: reason.unwrap_or_else(|| "done".into()), result },
                         "failed" | "stopped" if seen_running || waited >= START_WAIT => {
                             break Outcome { index, tool: step.tool.clone(), ok: false, reason: reason.unwrap_or(state), result };

@@ -139,7 +139,7 @@ fn changes(seen: &mut Seen, facts: &Facts, now: Instant) -> Vec<(&'static str, V
     let state_changed = seen.state.as_deref() != Some(state.as_str());
     let goal_came = !state_changed && state == "running" && seen.goal.as_ref() != Some(&goal);
     let say = |out: &mut Vec<(&'static str, Value)>| {
-        out.push((topic::JOB, json!({"state": state, "kind": kind_of(job), "goal": goal, "reason": job.get("reason"), "self_started": job.get("self_started")})));
+        out.push((topic::JOB, json!({"state": state, "kind": kind_of(job), "goal": goal, "reason": job.get("reason"), "self_started": job.get("self_started"), "suspended": job.get("suspended")})));
     };
     if state_changed || goal_came {
         if state_changed {
@@ -181,7 +181,7 @@ fn changes(seen: &mut Seen, facts: &Facts, now: Instant) -> Vec<(&'static str, V
         }
         seen.tracking = Some(tracking);
         seen.untrusted = Some(untrusted);
-        let busy = matches!(state.as_str(), "running" | "relocalizing" | "searching");
+        let busy = matches!(state.as_str(), "running" | "relocalizing" | "searching" | "suspended");
         if seated && !seen.seated && busy {
             out.push((topic::FALL, json!({"pose": pose})));
         }
