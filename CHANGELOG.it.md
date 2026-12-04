@@ -13,6 +13,21 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ## [Unreleased]
 
+### Misurato
+
+- **Le registrazioni reali di Pollen, rimisurate a sessioni intere**
+  (2026-12-04, `main` af20009, salone_jj s2 e s3, valutate dal `mtruth` di
+  Pollen): trasporti reali ritrovati 1 su 10 contro i 5 del maploc di
+  Pollen, nessuno sbagliato; soste a 3,6 / 8,3 cm di mediana contro 2,8 /
+  5,5; muri della mappa entro 5 cm 0,61 / 0,48 contro 0,80 / 0,71. Ancora
+  indietro; i 72 sequestri (57 contro 50) segnano la papera come impegnata
+  e misurano solo la ricerca. Due cause trovate: nessuna ricerca dopo un
+  trasporto creduto senza un lavoro di quack-navd (le sessioni di Pollen
+  sono guidate col pad), e un sollevamento tenuto meno di 2 s resta un
+  dubbio, con le sue finestre scritte 1,1 m più in là. Cambiate entrambe
+  offline: 4 su 10; su un ramo, non di default. Limiti noti in
+  [docs/results.it.md](docs/results.it.md).
+
 ### Aggiunto
 
 - **Un confronto sul gemello col mapper e l'esploratore di Pollen.**
