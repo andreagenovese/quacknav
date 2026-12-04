@@ -1020,23 +1020,31 @@ fn hypothesis_travel_m() -> f32 {
 /// falls the near search used to find (8 of 12) went unfound (3 of 12).
 const FALL_PATIENCE: u32 = 4;
 
-/// Held this long while down, it is a hand, not the stand-up (see
+/// Held this long, it is a hand, not the stand-up or a walking pulse (see
 /// `Mapper::set_held`): the twin, 2026-11-09, the stand-up read as held
-/// for about a second, the shortest hand carry for three.
-const HELD_BELIEVED_S: f32 = 2.0;
+/// for about a second, the shortest hand carry for three. 2.0 until
+/// 2026-12-04; 1.0 as Pollen's own mapper: on Pollen's real recordings
+/// (salone_jj s2 + s3, with the search below) carries found 1 → 4 of 10,
+/// none wrong, and the twin's A/B (CR, 2026-12-04) lost nothing: after
+/// a fall or a carry 20 of 24 found against 19, journeys 48/48 both,
+/// wakes 17/19 both.
+const HELD_BELIEVED_S: f32 = 1.0;
 
 /// `MAPLOC_PICKED_UP_HELD_S=<s>`: how long "held" must last before a
 /// pick-up is believed ([`HELD_BELIEVED_S`]); 0 believes one on its feet
 /// at once, as before 2026-11-10.
-/// `MAPLOC_UNTRUSTED_WALK_SEARCH=1`: an untrusted pose (see
-/// `Mapper::distrust`) is searched for once the body walks, a job asking
-/// or not; `2`: at once, standing too. Off by default: only a job's walk
-/// searches.
+/// `MAPLOC_UNTRUSTED_WALK_SEARCH`: an untrusted pose (see
+/// `Mapper::distrust`) is searched for with no job asking — `2` (the
+/// default since 2026-12-04) at once, the duck still standing where it
+/// was set down; `1` only once the body walks (someone else drives it: the
+/// pad, an app); `0` only while a job walks, as before. Pollen's real
+/// recordings were carried and walked by the pad with no job, and the
+/// search never ran on them.
 fn untrusted_walk_search() -> bool {
-    std::env::var("MAPLOC_UNTRUSTED_WALK_SEARCH").is_ok_and(|v| v == "1" || v == "2")
+    std::env::var("MAPLOC_UNTRUSTED_WALK_SEARCH").map_or(true, |v| v == "1" || v == "2")
 }
 fn untrusted_search_at_once() -> bool {
-    std::env::var("MAPLOC_UNTRUSTED_WALK_SEARCH").is_ok_and(|v| v == "2")
+    std::env::var("MAPLOC_UNTRUSTED_WALK_SEARCH").map_or(true, |v| v == "2")
 }
 
 fn held_believed_s() -> f32 {
@@ -1421,8 +1429,8 @@ impl Mapper {
             self.carried_heading = false;
         }
         self.untrusted = true;
-        // `MAPLOC_UNTRUSTED_WALK_SEARCH=2`: searched for at once, the duck
-        // still standing where it was set down.
+        // `MAPLOC_UNTRUSTED_WALK_SEARCH=2` (the default): searched for at
+        // once, the duck still standing where it was set down.
         self.walk_asks = untrusted_search_at_once();
         notes.push(Note::Untrusted);
     }
@@ -4572,13 +4580,14 @@ mod tests {
 
     /// A duck carried while it rests feels nothing odometry can tell: the
     /// watch sees the map contradict the carried pose, asks the next window
-    /// at once, and two in a row make the pose untrusted. Nothing is
-    /// searched while no job asks — the duck does not wander, and the head
-    /// stays still — and once one does, the search is the boot's: here the
-    /// duck was set back where it stood, and "not moved", its first
-    /// hypothesis, is confirmed.
+    /// at once, and two in a row make the pose untrusted. No job asks, and
+    /// the search runs all the same (`MAPLOC_UNTRUSTED_WALK_SEARCH=2`, the
+    /// default): the legs stay still — the duck does not wander — the
+    /// windows come from where it stands, and the search is the boot's:
+    /// here the duck was set back where it stood, and "not moved", its
+    /// first hypothesis, is confirmed.
     #[test]
-    fn a_carry_at_rest_is_untrusted_until_a_job_finds_it() {
+    fn a_carry_at_rest_is_untrusted_then_searched_for_with_no_job() {
         let (mut mapper, mut t, mut notes) = mapped_room();
         older_searches(&mut mapper);
         let here = |_: f32| (0.0, 0.0, 0.0);
@@ -4593,17 +4602,10 @@ mod tests {
         assert_eq!(verdicts, vec![Watch::Contradicts, Watch::Contradicts], "two in a row, the second at once");
         assert!(notes.iter().any(|n| matches!(n, Note::RestEnded { why: "doubt", .. })));
         assert!(!mapper.tracking() && !mapper.resting());
-        // No job: nothing searched, nothing resumed, however long.
+        // No job: searched for at once, and set back where it stood it is
+        // found, trusted again, never resumed unverified.
+        assert!(mapper.searching() && mapper.wants_frames(t));
         notes.clear();
-        let windows = mapper.windows();
-        stand_until(&mut mapper, &mut t, 120.0, here, |_| carried, &mut notes, |_, _| false);
-        assert!(!mapper.searching() && !mapper.wants_frames(t));
-        assert!(mapper.untrusted() && !mapper.tracking());
-        assert_eq!(mapper.windows(), windows);
-        assert!(!notes.iter().any(|n| matches!(n, Note::ResumedUnverified { .. } | Note::Relocalized { .. } | Note::RelocalizeCandidate { .. })), "{notes:?}");
-        // Set back where it stood, and a job asks: found, trusted again.
-        mapper.set_engaged(true);
-        assert!(mapper.searching());
         let found = stand_until(&mut mapper, &mut t, 60.0, here, here, &mut notes, |m, _| m.tracking());
         assert!(found, "{notes:?}");
         assert!(!mapper.untrusted());
