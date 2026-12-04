@@ -11,6 +11,19 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ## [Unreleased]
 
+### Measured
+
+- **Pollen's real recordings, whole sessions remeasured** (2026-12-04,
+  `main` af20009, salone_jj s2 and s3, scored by Pollen's `mtruth`): real
+  carries found 1 of 10 against Pollen's maploc's 5, none wrong; stops
+  3.6 / 8.3 cm median against 2.8 / 5.5; map walls within 5 cm 0.61 / 0.48
+  against 0.80 / 0.71. Still behind; the 72 kidnaps (57 against 50) mark
+  the duck engaged and measure the search alone. Two causes found: no
+  search after a believed carry without a quack-navd job (Pollen's
+  sessions are pad-driven), and a pick-up held under 2 s only doubted, its
+  windows inked 1.1 m off. Both changed offline: 4 of 10; on a branch,
+  not a default. Known limits in [docs/results.md](docs/results.md).
+
 ### Added
 
 - **A twin comparison with Pollen's own mapper and explorer.**
