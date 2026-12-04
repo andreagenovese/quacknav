@@ -135,6 +135,10 @@ const ACT_STEP: &str = "nav.act.skill";
 /// twist slot keeps a command 500 ms (its deadman) — an older walk left in
 /// it would drive the body again the moment the skill ends.
 const ACT_SETTLE_MS: u64 = 600;
+/// How soon after `sit_toggle` is asked the sit must begin to count as
+/// ours (robotd starts it on its next tick; the label reads `sit` within
+/// about a second on the twin).
+const SIT_EXPECT_S: f64 = 5.0;
 
 /// The catalogue: the navigation's tools and the acting ones.
 fn catalog() -> Value {
@@ -229,6 +233,10 @@ impl Daemon {
         let Some((_, length)) = skills.iter().find(|(n, _)| n == skill).cloned() else {
             return Err(format!("no skill `{skill}` on this duck (it has: {})", skills.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", ")));
         };
+        // A sit of ours is no carry: the pose is kept through it.
+        if skill == "sit_toggle" {
+            quack_nav::mapd::expect_sit(SIT_EXPECT_S);
+        }
         let (cliff, map) = {
             let mut robot = self.robot.lock().expect("robot poisoned");
             let r = quack_duck::body::request(&mut robot.control, &duck_ipc_proto::Call::RobotDo(duck_ipc_proto::DoParams { skill: skill.to_string() }))?;

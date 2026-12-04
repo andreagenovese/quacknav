@@ -91,6 +91,13 @@ pub trait Body {
         let _ = secs;
         Err("no head to pose".into())
     }
+    /// A body left sitting by a skill (robotd's policy label `sit`, not a
+    /// fall): stood up with `sit_toggle`, watched until it walks or stands
+    /// again. True when it rose. A job resumed after a suspension needs its
+    /// legs, and a sit does not end by itself as a fall's get-up does.
+    fn rise_if_sitting(&mut self) -> bool {
+        false
+    }
     /// The newest map frame, if any.
     fn frame(&self) -> Option<MapFrame>;
     /// Whether the map's pose can be planned on (tracking, not seated).
@@ -125,6 +132,34 @@ impl Body for Robot {
     fn stop(&mut self) -> Result<(), String> {
         use duck_ipc_proto::{Call, MoveParams};
         quack_duck::body::notify(&mut self.control, &Call::RobotMove(MoveParams { vx: 0.0, vy: 0.0, vyaw: 0.0 }))
+    }
+    fn rise_if_sitting(&mut self) -> bool {
+        use duck_ipc_proto::{Call, DoParams};
+        let Some(cliff) = self.places.cliff.clone() else { return false };
+        if cliff.snapshot().policy.as_deref() != Some("sit") {
+            return false;
+        }
+        tracing::info!("the job resumes on a body left sitting: sit_toggle to stand it up");
+        match quack_duck::body::request(&mut self.control, &Call::RobotDo(DoParams { skill: "sit_toggle".into() })) {
+            Ok(r) if r.error.is_none() => {}
+            Ok(r) => {
+                tracing::warn!(error = ?r.error.map(|e| e.message), "robotd refused sit_toggle to stand the duck up");
+                return false;
+            }
+            Err(e) => {
+                tracing::warn!(e, "sit_toggle to stand the duck up was not sent");
+                return false;
+            }
+        }
+        let until = Instant::now() + RISE_WAIT;
+        while Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(200));
+            if cliff.snapshot().policy.as_deref().is_some_and(|l| l == "walk" || l == "stand") {
+                return true;
+            }
+        }
+        tracing::warn!("the duck did not stand up within {:?}", RISE_WAIT);
+        false
     }
     fn look_down(&mut self, secs: f64) -> Result<(), String> {
         use duck_ipc_proto::{Call, HeadParams, LookParams};
@@ -599,6 +634,10 @@ struct Suspension {
     /// The last one ended by a stop, not a resume: the job ends too.
     stopped: bool,
 }
+
+/// How long a body stood up after a sit has to walk or stand again
+/// ([`Body::rise_if_sitting`]); robotd's rise takes about 2–3 s.
+const RISE_WAIT: Duration = Duration::from_secs(10);
 
 /// What a leg of a suspended job answers: it did not walk, or stopped at
 /// once; the job replans from where the duck stands once resumed.
@@ -1941,6 +1980,9 @@ impl Job {
         }
         let held = now.1.saturating_sub(self.suspensions_seen.1);
         self.suspensions_seen = now;
+        if !handle.stop.load(Ordering::Relaxed) && robot.rise_if_sitting() {
+            tracing::info!("the duck stood up from the sit the suspension left it in");
+        }
         self.started += held;
         self.kept_route = None;
         self.lost_since = None;
