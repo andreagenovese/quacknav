@@ -21,8 +21,9 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   the duck engaged and measure the search alone. Two causes found: no
   search after a believed carry without a quack-navd job (Pollen's
   sessions are pad-driven), and a pick-up held under 2 s only doubted, its
-  windows inked 1.1 m off. Both changed offline: 4 of 10; on a branch,
-  not a default. Known limits in [docs/results.md](docs/results.md).
+  windows inked 1.1 m off. Both changed offline: 4 of 10; both on by
+  default now (Changed, below). Known limits in
+  [docs/results.md](docs/results.md).
 
 ### Added
 
@@ -55,6 +56,18 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   calls fallen at a trial's end is `down`, not `never`.
 
 ### Changed
+
+- **A carried duck searches for itself with no job asking, and a pick-up
+  is believed after 1 s held** (maploc, defaults; 2026-12-04). An
+  untrusted pose was searched for only while a quack-navd job walked:
+  driven by the pad or an app, or left standing, the duck never looked.
+  Now the search starts at once, the legs still and the head sweeping
+  (`MAPLOC_UNTRUSTED_WALK_SEARCH`: `2` the default, `1` once the body
+  walks, `0` as before). A pick-up on its feet or while down is believed
+  once held 1 s, as Pollen's mapper does (`MAPLOC_PICKED_UP_HELD_S`, was
+  2). Pollen's real sessions s2 + s3: carries found 1 → 4 of 10, none
+  wrong. Twin A/B: after a carry or a fall 20 of 24 against 19, journeys
+  48/48 both, wakes 17 of 19 both, no wrong pose on either side.
 
 - **A woken duck keeps the place its walk found** (twin, 2026-11-30 to
   2026-12-03). While it searches, a place the windows' search proposes more

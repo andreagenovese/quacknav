@@ -213,7 +213,8 @@ shape of it:
   behind on those recordings replayed whole (2026-12-04, salone_jj s2 and
   s3): real carries found 1 of 10 against 5, stops 3.6 / 8.3 cm median
   against 2.8 / 5.5, map walls within 5 cm 0.61 / 0.48 against 0.80 /
-  0.71. Why, and what is being tried: the known limits in
+  0.71. Two causes found; both fixed by default since 2026-12-04 (4 of 10
+  offline, the twin unchanged): the known limits in
   [docs/results.md](docs/results.md).
 - **Things on the floor**: a 7 cm cube beside a blind leg is seen and
   gone round; under ~9 cm the sensor's own floor threshold loses it

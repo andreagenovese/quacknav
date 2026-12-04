@@ -25,8 +25,8 @@ carta, mai su una papera fisica; i dettagli sono in
   trasporto creduto senza un lavoro di quack-navd (le sessioni di Pollen
   sono guidate col pad), e un sollevamento tenuto meno di 2 s resta un
   dubbio, con le sue finestre scritte 1,1 m più in là. Cambiate entrambe
-  offline: 4 su 10; su un ramo, non di default. Limiti noti in
-  [docs/results.it.md](docs/results.it.md).
+  offline: 4 su 10; ora entrambe di default (Cambiato, sotto). Limiti noti
+  in [docs/results.it.md](docs/results.it.md).
 
 ### Aggiunto
 
@@ -61,6 +61,19 @@ carta, mai su una papera fisica; i dettagli sono in
   dice ancora caduta alla fine di una prova è `down`, non `never`.
 
 ### Modificato
+
+- **Una papera trasportata si cerca senza che un lavoro lo chieda, e una
+  presa in mano è creduta dopo 1 s** (maploc, default; 2026-12-04). Una
+  posa non fidata veniva cercata solo mentre camminava un lavoro di
+  quack-navd: guidata col pad o da un'app, o lasciata ferma, la papera non
+  guardava mai. Ora la ricerca parte subito, le gambe ferme e la testa che
+  scorre (`MAPLOC_UNTRUSTED_WALK_SEARCH`: `2` il default, `1` appena il
+  corpo cammina, `0` come prima). Una presa in mano, in piedi o a terra, è
+  creduta dopo 1 s, come fa il mapper di Pollen
+  (`MAPLOC_PICKED_UP_HELD_S`, era 2). Sessioni reali di Pollen s2 + s3:
+  trasporti ritrovati da 1 a 4 su 10, nessuno sbagliato. A/B sul gemello:
+  dopo un trasporto o una caduta 20 su 24 contro 19, viaggi 48/48 in
+  entrambi, risvegli 17 su 19 in entrambi, nessuna posa sbagliata.
 
 - **Una papera svegliata tiene il posto che la camminata ha trovato**
   (twin, dal 2026-11-30 al 2026-12-03). Mentre cerca, un posto proposto

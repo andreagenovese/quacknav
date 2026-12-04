@@ -2028,8 +2028,24 @@ carry with no job; a pick-up believed after 1 s held):
 | both | 4/10 (1 + 3), 0 wrong | 8.0 cm |
 | Pollen's maploc 0.21.1 | 5/10 (2 + 3), 0 wrong | 5.5 cm |
 
-Two sessions only: a diagnosis, not a tuning. A branch with both behind
-knobs is being tried on the twin; neither is a default.
+Two sessions only: a diagnosis, not a tuning. Both are on by default
+since 2026-12-04 (`MAPLOC_UNTRUSTED_WALK_SEARCH=2`,
+`MAPLOC_PICKED_UP_HELD_S=1.0`), after a twin A/B that lost nothing
+(daemon 0.17.6 + set v8, BAM + backlash, the pick-up detector on, viewer
+on, two twins at a time, `main` af20009 against the same binary with both
+on):
+
+| | off (`main`) | on |
+|---|---|---|
+| finding itself after a carry, a fall or both, 24 trials | 19 right, 0 wrong, 1 carry unnoticed (1.9 m off) | 20 right, 0 wrong |
+| journeys, 48 (casa_ingombra, casa_arredata) | 48/48, 1 fall | 48/48, 0 falls |
+| wakes from home on a saved map, 19 (casa_comune, casa_ingombra) | 17 found, 0 wrong, 2 stood down | 17 found, 0 wrong, 2 stood down (one saying off its map, mapped there) |
+
+On the twin the search already ran with the findme bench's job, so the
+gain is not there to see; the two stand-downs per arm are `main`'s own
+(about one casa_comune wake in six from home, both arms). One visible
+change: an untrusted duck with no job now sweeps its head where it
+stands while it searches; its legs stay still.
 
 ## Known limits
 
@@ -2044,8 +2060,8 @@ knobs is being tried on the twin; neither is a default.
   driving the body, as in Pollen's pad-driven sessions, no search runs
   after a believed carry; and a carry held under 2 s is only doubted, so
   the windows after it are inked into the map 1.1 m off. Both changed
-  together found 4 of 10 offline, on two sessions; on a branch behind
-  knobs, not a default. First seen 2026-11-15 (0 of 10, put down then to
+  together found 4 of 10 offline, on two sessions, and are the default
+  since 2026-12-04 (above); still one carry behind Pollen. First seen 2026-11-15 (0 of 10, put down then to
   our map: walls doubled about 25 cm apart); the replays of 17 and 19
   November gave 0–1 of 10. The twin does not show it.
 
