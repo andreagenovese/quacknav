@@ -568,13 +568,13 @@
   {
    "name": "MAPLOC_PICKED_UP_HELD_S",
    "group": "MAPLOC",
-   "read_as": "number (default 2.0)",
+   "read_as": "number (default 1.0)",
    "type": "number",
-   "default": "2.0",
+   "default": "1.0",
    "where": [
     "maploc/src/mapper.rs"
    ],
-   "doc": "`MAPLOC_PICKED_UP_HELD_S=<s>`: how long \"held\" must last before a pick-up is believed ([`HELD_BELIEVED_S`]); 0 believes one on its feet at once, as before 2026-11-10."
+   "doc": "`MAPLOC_PICKED_UP_HELD_S=<s>`: how long \"held\" must last before a pick-up is believed ([`HELD_BELIEVED_S`]); 0 believes one on its feet at once, as before 2026-11-10; 2 as before 2026-12-04."
   },
   {
    "name": "MAPLOC_PROBE_FILE",
@@ -1195,6 +1195,22 @@
     "maploc/src/mapper.rs"
    ],
    "doc": "`MAPLOC_UNJUDGED_KEEPS=1`: see `Mapper::frame`'s candidate check."
+  },
+  {
+   "name": "MAPLOC_UNTRUSTED_WALK_SEARCH",
+   "group": "MAPLOC",
+   "read_as": "2 unless set (1: less, 0: off)",
+   "type": "choice",
+   "default": "2",
+   "options": [
+    "0",
+    "1",
+    "2"
+   ],
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_UNTRUSTED_WALK_SEARCH`: an untrusted pose (see `Mapper::distrust`) is searched for with no job asking — `2` (the default since 2026-12-04) at once, the duck still standing where it was set down; `1` only once the…"
   },
   {
    "name": "MAPLOC_VALLEY_CROSS",

@@ -1030,9 +1030,6 @@ const FALL_PATIENCE: u32 = 4;
 /// wakes 17/19 both.
 const HELD_BELIEVED_S: f32 = 1.0;
 
-/// `MAPLOC_PICKED_UP_HELD_S=<s>`: how long "held" must last before a
-/// pick-up is believed ([`HELD_BELIEVED_S`]); 0 believes one on its feet
-/// at once, as before 2026-11-10.
 /// `MAPLOC_UNTRUSTED_WALK_SEARCH`: an untrusted pose (see
 /// `Mapper::distrust`) is searched for with no job asking — `2` (the
 /// default since 2026-12-04) at once, the duck still standing where it
@@ -1047,6 +1044,9 @@ fn untrusted_search_at_once() -> bool {
     std::env::var("MAPLOC_UNTRUSTED_WALK_SEARCH").map_or(true, |v| v == "2")
 }
 
+/// `MAPLOC_PICKED_UP_HELD_S=<s>`: how long "held" must last before a
+/// pick-up is believed ([`HELD_BELIEVED_S`]); 0 believes one on its feet
+/// at once, as before 2026-11-10; 2 as before 2026-12-04.
 fn held_believed_s() -> f32 {
     std::env::var("MAPLOC_PICKED_UP_HELD_S").ok().and_then(|v| v.parse().ok()).unwrap_or(HELD_BELIEVED_S)
 }

@@ -2177,8 +2177,24 @@ trasporto creduto senza lavoro; un sollevamento creduto dopo 1 s di presa):
 | entrambe | 4/10 (1 + 3), 0 sbagliati | 8,0 cm |
 | il maploc 0.21.1 di Pollen | 5/10 (2 + 3), 0 sbagliati | 5,5 cm |
 
-Solo due sessioni: una diagnosi, non una taratura. Un ramo con entrambe
-dietro manopole è in prova sul gemello; nessuna delle due è un default.
+Solo due sessioni: una diagnosi, non una taratura. Entrambe sono di
+default dal 2026-12-04 (`MAPLOC_UNTRUSTED_WALK_SEARCH=2`,
+`MAPLOC_PICKED_UP_HELD_S=1.0`), dopo un A/B sul gemello che non ha perso
+niente (demone 0.17.6 + set v8, BAM + gioco, il rilevatore di prese
+acceso, viewer acceso, due gemelli alla volta, `main` af20009 contro lo
+stesso binario con entrambe accese):
+
+| | spente (`main`) | accese |
+|---|---|---|
+| ritrovarsi dopo un trasporto, una caduta o entrambi, 24 prove | 19 giuste, 0 sbagliate, 1 trasporto non notato (1,9 m) | 20 giuste, 0 sbagliate |
+| viaggi, 48 (casa_ingombra, casa_arredata) | 48/48, 1 caduta | 48/48, 0 cadute |
+| risvegli da casa su una mappa salvata, 19 (casa_comune, casa_ingombra) | 17 ritrovati, 0 sbagliati, 2 rinunce | 17 ritrovati, 0 sbagliati, 2 rinunce (una dicendo fuori mappa, lì mappato) |
+
+Sul gemello la ricerca partiva già col lavoro del banco di prova, quindi
+lì il guadagno non si vede; le due rinunce per braccio sono di `main`
+(circa un risveglio da casa su sei in casa_comune, in tutti e due i
+bracci). Un cambiamento visibile: una papera non fidata e senza lavoro
+ora muove la testa dove sta mentre cerca; le gambe restano ferme.
 
 ## Limiti noti
 
@@ -2195,8 +2211,8 @@ dietro manopole è in prova sul gemello; nessuna delle due è un default.
   col pad, dopo un trasporto creduto non parte nessuna ricerca; e un
   trasporto tenuto meno di 2 s è solo un dubbio, così le finestre dopo
   finiscono nella mappa 1,1 m più in là. Cambiate tutte e due insieme,
-  offline si ritrovano 4 su 10, su due sessioni; su un ramo dietro
-  manopole, non di default. Visto la prima volta il 2026-11-15 (0 su 10,
+  offline si ritrovano 4 su 10, su due sessioni, e sono di default dal
+  2026-12-04 (sopra); ancora un trasporto dietro Pollen. Visto la prima volta il 2026-11-15 (0 su 10,
   attribuito allora alla nostra mappa: muri doppi a circa 25 cm); i ripassi
   del 17 e del 19 novembre davano 0–1 su 10. Il gemello non lo mostra.
 

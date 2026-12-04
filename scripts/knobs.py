@@ -77,6 +77,8 @@ def semantics(fn, stmt, before):
                     return f"number (default {d}, after conversion)"
             return f"number (default {d})"
         return "number (unset: none)"
+    if re.search(r"\.map_or\(\s*true\b", stmt) and '"2"' in stmt:
+        return "2 unless set (1: less, 0: off)"
     if re.search(r'!=\s*"0"', stmt):
         return "on unless 0"
     m = re.search(r'\.map\(\|\w+\|\s*\w+\s*==\s*"1"\)\s*\.unwrap_or\(', stmt)
@@ -239,6 +241,7 @@ HOW_IT = {
     "on unless 0": "accesa salvo 0",
     "on only if 1": "accesa solo con 1",
     "on only if 1 (2: more)": "accesa con 1 (2: di più)",
+    "2 unless set (1: less, 0: off)": "2 se non impostata (1: meno, 0: spenta)",
     "set = on (any value)": "presente = accesa (qualsiasi valore)",
     "a path, or a value": "un percorso, o un valore",
     "a value": "un valore",
@@ -324,6 +327,8 @@ def typed(hows):
             return {"type": "switch", "default": None, "unset": h.split(", else ", 1)[1]}
         if h == "on unless 0":
             return {"type": "switch", "default": "1"}
+        if h == "2 unless set (1: less, 0: off)":
+            return {"type": "choice", "default": "2", "options": ["0", "1", "2"]}
         if h == "on only if 1 (2: more)":
             return {"type": "choice", "default": "0", "options": ["0", "1", "2"]}
         if h.startswith("on only if 1"):

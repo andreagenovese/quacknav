@@ -125,7 +125,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_MULTI_HYP` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_MULTI_HYP=0` turns the multi-hypothesis boot search off, for measuring against the single-best agreement it replaces. |
 | `MAPLOC_PICKED_UP` | on unless 0 | `quack-nav/src/mapd/feed.rs` | `MAPLOC_PICKED_UP=0`: a pick-up does not reach the mapper (see the module doc). |
 | `MAPLOC_PICKED_UP_DOWN` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`). |
-| `MAPLOC_PICKED_UP_HELD_S` | number (default 2.0) | `maploc/src/mapper.rs` | `MAPLOC_PICKED_UP_HELD_S=<s>`: how long "held" must last before a pick-up is believed ([`HELD_BELIEVED_S`]); 0 believes one on its feet at once, as before 2026-11-10. |
+| `MAPLOC_PICKED_UP_HELD_S` | number (default 1.0) | `maploc/src/mapper.rs` | `MAPLOC_PICKED_UP_HELD_S=<s>`: how long "held" must last before a pick-up is believed ([`HELD_BELIEVED_S`]); 0 believes one on its feet at once, as before 2026-11-10; 2 as before 2026-12-04. |
 | `MAPLOC_PROBE_FILE` | a value; set = on (any value) | `maploc/src/mapper.rs` | `MAPLOC_PROBE_FILE=<file>` (lines: `t id x y x y ...`, points in the body frame): while lost, each scan is searched for in the map as its time comes, at the carried heading, and the answer printed — a bench for the searc… |
 | `MAPLOC_PROBE_MAX_RESID` | number (unset: none) | `maploc/src/mapper.rs` |  |
 | `MAPLOC_RAW` | set = on (any value) | `maploc/examples/replay.rs` |  |
@@ -183,6 +183,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_TRI_SPACING_M` | number (default 0.25) | `maploc/src/mapper.rs` | `MAPLOC_TRI_SPACING_M`: how far apart, by odometry, the three looks. |
 | `MAPLOC_TRI_SPOTS` | number (default 3) | `maploc/src/mapper.rs` | `MAPLOC_TRI_SPOTS`: the most looks, apart, asked of a place (three at least before any is believed). |
 | `MAPLOC_UNJUDGED_KEEPS` | on only if 1 | `maploc/src/mapper.rs` | `MAPLOC_UNJUDGED_KEEPS=1`: see `Mapper::frame`'s candidate check. |
+| `MAPLOC_UNTRUSTED_WALK_SEARCH` | 2 unless set (1: less, 0: off) | `maploc/src/mapper.rs` | `MAPLOC_UNTRUSTED_WALK_SEARCH`: an untrusted pose (see `Mapper::distrust`) is searched for with no job asking — `2` (the default since 2026-12-04) at once, the duck still standing where it was set down; `1` only once the… |
 | `MAPLOC_VALLEY_CROSS` | on unless 0 | `maploc/src/mapper.rs` | Two valleys that cross resolve each other (see `Mapper::valley_blocks`); `MAPLOC_VALLEY_CROSS=0` for the valley test alone. |
 | `MAPLOC_VERBOSE` | set = on (any value) | `maploc/examples/replay.rs` |  |
 | `MAPLOC_WATCHDOG_RESCUE` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_WATCHDOG_RESCUE=0`: the watchdog judges a window at the carried pose alone, as before 2026-09-28. |

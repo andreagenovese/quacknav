@@ -233,8 +233,9 @@ breve:
   contro 50); indietro su quelle registrazioni ripassate per intero
   (2026-12-04, salone_jj s2 e s3): trasporti reali ritrovati 1 su 10
   contro 5, soste a 3,6 / 8,3 cm di mediana contro 2,8 / 5,5, muri della
-  mappa entro 5 cm 0,61 / 0,48 contro 0,80 / 0,71. Perché, e cosa si sta
-  provando: i limiti noti in [docs/results.it.md](docs/results.it.md).
+  mappa entro 5 cm 0,61 / 0,48 contro 0,80 / 0,71. Due cause trovate,
+  corrette di default dal 2026-12-04 (4 su 10 offline, il gemello
+  invariato): i limiti noti in [docs/results.it.md](docs/results.it.md).
 - **Cose per terra**: un cubetto di 7 cm accanto a una gamba cieca
   viene visto e aggirato; sotto i ~9 cm la soglia del pavimento del
   sensore lo perde mentre cammina.
