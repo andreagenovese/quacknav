@@ -81,6 +81,10 @@ fn main() -> anyhow::Result<()> {
         let busy = explore.clone();
         quack_nav::autonomy::spawn(&config.robotd_socket, move || busy.busy());
     }
+    // Another client on the body (a pad, an app, a skill asked of robotd
+    // directly): the running job yields and resumes after (see
+    // `quack_nav::others`).
+    quack_nav::others::spawn(&config.robotd_socket, explore.clone());
     let shutdown = Shutdown { mapper: mapper.clone(), explore, sockets: vec![config.maploc.socket.clone(), config.socket.clone()] };
     if mapper.is_some() {
         save_on_signal(shutdown.clone())?;
@@ -237,6 +241,11 @@ impl Daemon {
         if skill == "sit_toggle" {
             quack_nav::mapd::expect_sit(SIT_EXPECT_S);
         }
+        quack_nav::others::acting(|| self.run_skill(skill, length))
+    }
+
+    /// [`Self::do_skill`]'s request and watch: the labels it shows are ours.
+    fn run_skill(&self, skill: &str, length: Option<f64>) -> Result<Value, String> {
         let (cliff, map) = {
             let mut robot = self.robot.lock().expect("robot poisoned");
             let r = quack_duck::body::request(&mut robot.control, &duck_ipc_proto::Call::RobotDo(duck_ipc_proto::DoParams { skill: skill.to_string() }))?;

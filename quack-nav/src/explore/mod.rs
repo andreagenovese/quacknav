@@ -134,32 +134,35 @@ impl Body for Robot {
         quack_duck::body::notify(&mut self.control, &Call::RobotMove(MoveParams { vx: 0.0, vy: 0.0, vyaw: 0.0 }))
     }
     fn rise_if_sitting(&mut self) -> bool {
-        use duck_ipc_proto::{Call, DoParams};
-        let Some(cliff) = self.places.cliff.clone() else { return false };
-        if cliff.snapshot().policy.as_deref() != Some("sit") {
-            return false;
-        }
-        tracing::info!("the job resumes on a body left sitting: sit_toggle to stand it up");
-        match quack_duck::body::request(&mut self.control, &Call::RobotDo(DoParams { skill: "sit_toggle".into() })) {
-            Ok(r) if r.error.is_none() => {}
-            Ok(r) => {
-                tracing::warn!(error = ?r.error.map(|e| e.message), "robotd refused sit_toggle to stand the duck up");
+        // A skill of ours: its labels are not another client's (see `others`).
+        crate::others::acting(|| {
+            use duck_ipc_proto::{Call, DoParams};
+            let Some(cliff) = self.places.cliff.clone() else { return false };
+            if cliff.snapshot().policy.as_deref() != Some("sit") {
                 return false;
             }
-            Err(e) => {
-                tracing::warn!(e, "sit_toggle to stand the duck up was not sent");
-                return false;
+            tracing::info!("the job resumes on a body left sitting: sit_toggle to stand it up");
+            match quack_duck::body::request(&mut self.control, &Call::RobotDo(DoParams { skill: "sit_toggle".into() })) {
+                Ok(r) if r.error.is_none() => {}
+                Ok(r) => {
+                    tracing::warn!(error = ?r.error.map(|e| e.message), "robotd refused sit_toggle to stand the duck up");
+                    return false;
+                }
+                Err(e) => {
+                    tracing::warn!(e, "sit_toggle to stand the duck up was not sent");
+                    return false;
+                }
             }
-        }
-        let until = Instant::now() + RISE_WAIT;
-        while Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(200));
-            if cliff.snapshot().policy.as_deref().is_some_and(|l| l == "walk" || l == "stand") {
-                return true;
+            let until = Instant::now() + RISE_WAIT;
+            while Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(200));
+                if cliff.snapshot().policy.as_deref().is_some_and(|l| l == "walk" || l == "stand") {
+                    return true;
+                }
             }
-        }
-        tracing::warn!("the duck did not stand up within {:?}", RISE_WAIT);
-        false
+            tracing::warn!("the duck did not stand up within {:?}", RISE_WAIT);
+            false
+        })
     }
     fn look_down(&mut self, secs: f64) -> Result<(), String> {
         use duck_ipc_proto::{Call, HeadParams, LookParams};
@@ -1179,6 +1182,11 @@ impl ExploreHandle {
     }
 
     /// Whether the job is held still right now.
+    /// `holder` holds the job suspended now.
+    pub fn holds(&self, holder: &str) -> bool {
+        self.suspension.lock().expect("suspension poisoned").holders.iter().any(|(who, _)| who == holder)
+    }
+
     pub fn is_suspended(&self) -> bool {
         self.suspension.lock().expect("suspension poisoned").since.is_some()
     }

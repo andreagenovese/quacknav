@@ -72,6 +72,8 @@ Every knob needs that restart: the environment is read at the process's start.
 | `QK_TURN_IN_PLACE` | on unless 0 | `quack-nav/src/explore/gait.rs` | `QK_TURN_IN_PLACE=0` turns the old way (kick, then yaw) everywhere. |
 | `QK_TURN_STOP` | 1 on, 0 off, else the caller's default | `quack-nav/src/explore/gait.rs` | `QK_TURN_STOP=0`: no stop sent at a turn in place's end, as before — the last command left in robotd, which holds it to its deadman (500 ms): at set v8's 65°/s, 33° of turn more. |
 | `QK_WALL_MARGIN_M` | number (default 0.18) | `quack-nav/src/tools.rs` |  |
+| `QK_YIELD` | a value | `quack-nav/src/others.rs` | A running job yields to another client on the body (a pad, an app, a skill asked of robotd directly); `off`: it does not, both drive. |
+| `QK_YIELD_QUIET_S` | number (default 3.0) | `quack-nav/src/others.rs` | Seconds with nothing foreign seen before a job that yielded resumes. |
 | `MAPLOC_CARRIED_ACCEPT` | on only if 1 | `maploc/src/mapper.rs` | At boot, how far the body must have moved between the window that nominated a candidate and the one that confirms it. |
 | `MAPLOC_CARRIED_ACCEPT_LEAD` | number (default 99) | `maploc/src/mapper.rs` | `MAPLOC_CARRIED_ACCEPT_LEAD` (99 by default: no rival at all): hits the carried hypothesis must lead its runner-up by to be believed. |
 | `MAPLOC_CARRIED_AFTER` | number (default 6) | `maploc/src/mapper.rs` | `MAPLOC_CARRIED_AFTER=n`: the windows that refute the carried pose before the search widens (see `MapperConfig::carried_after_windows`); 0 keeps the search near and the give-up, as before 2026-11-09. |

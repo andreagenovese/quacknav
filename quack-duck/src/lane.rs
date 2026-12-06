@@ -44,6 +44,47 @@ pub fn set_client(name: &'static str) {
     let _ = CLIENT.set(name);
 }
 
+/// The twists this process sent lately, newest last: a state frame's
+/// `move.requested` is ours when it is one of them, another client's when
+/// it is none (`robot.state.move.source` says so only from API v60, and not
+/// for an anonymous client such as a pad).
+static SENT: std::sync::Mutex<std::collections::VecDeque<([f64; 3], std::time::Instant)>> =
+    std::sync::Mutex::new(std::collections::VecDeque::new());
+
+/// How long a sent twist is remembered: a state frame is a few ticks old,
+/// and a twist held to the deadman is still in the slot half a second on.
+pub const SENT_MEMORY: Duration = Duration::from_millis(1500);
+
+fn remember(call: &proto::Call) {
+    if let proto::Call::RobotMove(p) = call {
+        let now = std::time::Instant::now();
+        let mut sent = SENT.lock().expect("sent twists poisoned");
+        while sent.front().is_some_and(|(_, at)| now.duration_since(*at) > SENT_MEMORY) {
+            sent.pop_front();
+        }
+        sent.push_back(([p.vx, p.vy, p.vyaw], now));
+    }
+}
+
+/// `twist` is one this process sent within [`SENT_MEMORY`] (to a
+/// millimetre a second: the wire carries it as text).
+pub fn sent_lately(twist: [f64; 3]) -> bool {
+    let now = std::time::Instant::now();
+    SENT.lock()
+        .expect("sent twists poisoned")
+        .iter()
+        .any(|(t, at)| now.duration_since(*at) <= SENT_MEMORY && t.iter().zip(twist).all(|(a, b)| (a - b).abs() < 1e-3))
+}
+
+/// A non-zero twist was sent within `within`: this process drives.
+pub fn driving_lately(within: Duration) -> bool {
+    let now = std::time::Instant::now();
+    SENT.lock()
+        .expect("sent twists poisoned")
+        .iter()
+        .any(|(t, at)| now.duration_since(*at) <= within && t.iter().any(|v| v.abs() > 1e-3))
+}
+
 /// The request lane: discrete intents and queries. Never subscribed, so
 /// every incoming line is a response to something we asked.
 pub struct Control {
@@ -72,6 +113,7 @@ impl Control {
 
     /// Send a continuous intent: no id, no reply, nothing to wait for.
     pub fn notify(&mut self, call: &proto::Call) -> std::io::Result<()> {
+        remember(call);
         write_line(&mut self.writer, &proto::Request::notify(call))
     }
 
@@ -79,6 +121,7 @@ impl Control {
     pub fn request(&mut self, call: &proto::Call) -> anyhow::Result<proto::Response> {
         let id = proto::Id::Number(self.next_id);
         self.next_id += 1;
+        remember(call);
         write_line(&mut self.writer, &proto::Request::call(id.clone(), call))?;
         self.answer(id)
     }

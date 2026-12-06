@@ -47,6 +47,7 @@ pub mod lease;
 pub mod ledger;
 pub mod map;
 pub mod oracle;
+pub mod others;
 pub mod mapd;
 pub mod passage;
 pub mod places;
