@@ -636,6 +636,9 @@ struct Suspension {
     ended: u32,
     /// The last one ended by a stop, not a resume: the job ends too.
     stopped: bool,
+    /// A suspension ended and the body may have been left sitting: the
+    /// job's next leg stands it up first, wherever in a step it resumes.
+    rise_owed: bool,
 }
 
 /// How long a body stood up after a sit has to walk or stand again
@@ -1158,9 +1161,16 @@ impl ExploreHandle {
         {
             s.total += t.elapsed();
             s.ended += 1;
+            s.rise_owed = true;
             tracing::info!(holder, held_s = format!("{:.1}", t.elapsed().as_secs_f64()), "the job resumes from where the duck stands");
         }
         true
+    }
+
+    /// A suspension ended since the last ask: stand a sitting body up
+    /// before the job's next leg (once).
+    pub fn take_rise_owed(&self) -> bool {
+        std::mem::take(&mut self.suspension.lock().expect("suspension poisoned").rise_owed)
     }
 
     /// A stop while suspended: the holders forgotten, the job ends.
@@ -1988,7 +1998,7 @@ impl Job {
         }
         let held = now.1.saturating_sub(self.suspensions_seen.1);
         self.suspensions_seen = now;
-        if !handle.stop.load(Ordering::Relaxed) && robot.rise_if_sitting() {
+        if !handle.stop.load(Ordering::Relaxed) && handle.take_rise_owed() && robot.rise_if_sitting() {
             tracing::info!("the duck stood up from the sit the suspension left it in");
         }
         self.started += held;
@@ -2855,8 +2865,11 @@ fn a_new_job_inherits_the_drops_and_the_trail() {
         assert!(h.resume("game"));
         assert!(h.is_suspended(), "another holder holds it");
         assert!(!h.resume("game"), "already let go");
+        assert!(!h.take_rise_owed(), "nothing ended yet");
         assert!(h.resume("face"));
         assert!(!h.is_suspended());
+        assert!(h.take_rise_owed(), "the next leg stands a sitting body up");
+        assert!(!h.take_rise_owed(), "once");
         let (ended, held) = h.suspensions();
         assert_eq!(ended, 1);
         assert!(held >= Duration::from_millis(30), "{held:?}");

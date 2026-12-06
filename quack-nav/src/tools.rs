@@ -1428,6 +1428,7 @@ pub fn internal_move(robot: &mut Robot, args: &Value) -> Result<Value, String> {
     let params = quack_duck::body::trimmed(&robot.places.gait, params);
     let (own, explore) = (own_motion(robot), robot.places.explore.clone());
     left_for_suspension(own, &explore)?;
+    rise_if_owed(robot, own, &explore);
     let mut guard = || leg_yields(own, &explore);
     match quack_duck::body::timed_move_guarded(&mut robot.control, params, duration, None, &mut guard)? {
         Some((why, _)) => Err(after_the_cut(why, &explore)),
@@ -1451,6 +1452,16 @@ fn left_for_suspension(own: bool, explore: &crate::explore::ExploreHandle) -> Re
         explore.wait_out_suspension(std::thread::sleep)?;
     }
     Ok(())
+}
+
+/// A job's leg after a suspension ended: a body left sitting (a sit asked
+/// meanwhile) is stood up first, wherever in a step the job resumes — not
+/// only where its loop looks (twin, 2026-12-06: an exploration resumed
+/// mid-step turned 0° seated for half a minute).
+fn rise_if_owed(robot: &mut Robot, own: bool, explore: &crate::explore::ExploreHandle) {
+    if own && explore.is_child() && explore.take_rise_owed() && crate::explore::Body::rise_if_sitting(robot) {
+        tracing::info!("the duck stood up from the sit the suspension left it in, before the job's next leg");
+    }
 }
 
 /// A leg cut short (one zero twist sent): for a suspension, the job's
@@ -2743,6 +2754,7 @@ fn map_step(robot: &mut Robot, args: &Value) -> Result<Value, String> {
         // job it belongs to is suspended.
         let (own, explore) = (own_motion(robot), robot.places.explore.clone());
         left_for_suspension(own, &explore)?;
+        rise_if_owed(robot, own, &explore);
         let mut guard = || leg_yields(own, &explore);
         if let Some((why, _)) = quack_duck::body::timed_move_guarded(&mut robot.control, params, walk_s, hold, &mut guard)? {
             return Err(after_the_cut(why, &explore));
