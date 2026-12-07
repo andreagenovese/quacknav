@@ -19,6 +19,8 @@ answers `METHOD_NOT_FOUND` (−32601), an unknown member `INVALID_PARAMS` (−32
 | `nav.release` | v3 | `{token?}` — the holder's own connection may leave it out | `{released, holder?}` |
 | `nav.jobs` | v4 | `{steps: [{tool, args}…], on_failure?}` to start (1–32 steps, `stop` by default or `continue`); `{}` for the state; `{stop: true}` to end it | `{queued, on_failure}`; `{running, steps, done}`; `{stopping}` |
 | `nav.act` | v5 | `{skill, at?}` — a skill `robot.skills` names; `at` `"here"` (default), a place's name or `{x, y}` | `{queued, started}`; the end on `queue` |
+| `nav.suspend` | v6 | `{holder, why?}` — a name for whoever takes the body, and a reason for the log | `{suspended, new_holder, holders}`; refused when no journey or exploration runs |
+| `nav.resume` | v6 | `{holder}` | `{released, suspended, holders}` — `suspended` stays true while another holder holds |
 | `nav.catalog` | before v1 | — | the tools, each `{name, description, parameters}` |
 | `nav.call` | before v1 | `{name, args}` | the tool's answer; a tool's own error is −32000 with its message |
 | `nav.knobs` | before v1 | see [`knobs.md`](knobs.md) | |
@@ -34,7 +36,7 @@ closed. Polling `robot.map_status` stays correct.
 
 | topic | when | data |
 |---|---|---|
-| `job` | a job's state changes; for a journey, once its goal is known (a start with no goal is said as an exploration three seconds on) | `{state, kind, goal, reason, self_started}` — `kind` `journey`, `explore` or `own` (the duck's own motion) |
+| `job` | a job's state changes; for a journey, once its goal is known (a start with no goal is said as an exploration three seconds on) | `{state, kind, goal, reason, self_started, suspended?}` — `kind` `journey`, `explore` or `own` (the duck's own motion); `state` `suspended` while held (v6), `suspended` then `{by: [{holder, why}], for_s}` |
 | `job.progress` | once a second while a job runs | `{legs, refusals, target_distance_m, route_m}` |
 | `pose` | the map's pose becomes trusted or untrusted | `{tracking, untrusted, pose}` |
 | `fall` | the body sits or falls while a job runs | `{pose}` |
@@ -79,6 +81,39 @@ duck has. The catalogue carries the same as two tools for an agent that only kno
 `robot.act` may also be a step of `nav.jobs`. Acting moves the duck: it respects the lease, and
 a stop ends it.
 
+## Giving way (v6)
+
+Navigation is the duck's lowest layer: whoever else takes the body has it, and the job goes on
+afterwards from wherever the duck then stands, without losing its pose. A running journey or
+exploration is **suspended** — the leg in flight ends with one zero twist, nothing of the job
+walks, the map's head sweep stands aside — and **resumed** when the last holder lets go: the
+route is planned again from the duck's pose, the time budget is stretched by the time held, and
+a body left sitting is stood up (`sit_toggle`) before the job's next leg. A suspended job is never
+abandoned on its own; a stop ends it as any other. The mapper keeps tracking all along, whoever
+drives: a sit asked through quack-navd keeps the pose (no carry is suspected).
+
+Three ways in:
+
+- **Explicit**: `nav.suspend {holder, why?}` … `nav.resume {holder}`, by a higher daemon (one that
+  recognises a person and plays with them, say). Several holders may hold at once; the job
+  resumes when none is left. A lease does not refuse it: giving way is always allowed. A
+  relocalisation or a search of the duck's own is not a job and is refused (a stop ends it).
+  While suspended, `robot.move` through quack-navd is obeyed — a hand moving the duck.
+- **A skill here**: `nav.act` with no walk (`at` absent or `"here"`) while a job runs suspends it
+  under the holder `nav.act`, runs the skill, resumes it, and answers the skill's own answer with
+  `job_resumed`.
+- **Implicit**: another client on `robotd` — a pad, an app, a skill asked of robotd directly — is
+  seen on robotd's state stream (10 Hz) and the job yields on its own. Holder `legs`: a fresh,
+  non-zero twist that is not quack-navd's (by `move.source` where robotd names its sender, API
+  v60 on; else by the twists quack-navd sent in the last 1.5 s, so an anonymous pad counts too).
+  Holder `skill`: a policy label that is neither `walk`, `stand` nor a state of the body's own
+  (`held`, `homing`, `rest`, a fall), and not a skill quack-navd asked for. Each lets go after
+  `QK_YIELD_QUIET_S` (3 s) with nothing foreign seen; `QK_YIELD=off` turns this off. A pad
+  connected and idle keeps sending zero twists when the duck's own autonomous mode is off; that
+  cuts the walk without driving it, so it does not suspend the job: `robot.map_status`'s hint says
+  so instead. Who moves the head is not watched: robotd publishes the head after its limits and
+  without a sender.
+
 ## A client in Rust
 
 `quack-nav-client` (in this workspace) is a blocking client on these types: `Client::connect`,
@@ -99,6 +134,8 @@ an iterator. `cargo run -p quack-nav-client --example watch -- <socket> [topic�
 
 ## History
 
+- **v6** (2026-12-06) — giving way: `nav.suspend`, `nav.resume`, the job state `suspended`;
+  `nav.act` here during a job; the job yields to other clients on its own.
 - **v5** (2026-11-02) — acting: `nav.act`; the tools `robot.skills` and `robot.act`.
 - **v4** (2026-11-02) — a queue of jobs: `nav.jobs`, the `queue` topic.
 - **v3** (2026-11-02) — one owner at a time: `nav.claim`, `nav.release`, the code −32010, the

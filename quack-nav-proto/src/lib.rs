@@ -67,6 +67,11 @@
 //! The status's `explore.state` reads `suspended` meanwhile, with
 //! `explore.suspended` `{by: [{holder, why}], for_s}`; the [`topic::JOB`]
 //! event says both.
+//!
+//! The daemon also yields on its own to another client it sees on
+//! robotd's state stream: holder `legs` (a twist not its own), holder
+//! `skill` (a skill it did not ask for), each let go after a quiet spell
+//! (`QK_YIELD_QUIET_S`, 3 s; `QK_YIELD=off` turns it off).
 
 use serde::{Deserialize, Serialize};
 

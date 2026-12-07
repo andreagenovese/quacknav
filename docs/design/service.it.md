@@ -116,18 +116,38 @@ sostituisce mai una. Se una presa ha *tenuto* la cosa lo dice il corpo (il divar
 `ledger::BodyWatch`) e si riporta, non si indovina. Mirare a una cosa vista dalla camera è di N7,
 non di qui.
 
-## 7. Il crate del protocollo e il crate client
+## 7. Cedere il passo — `nav.suspend`, `nav.resume` (v6)
+
+La navigazione è lo strato più basso della papera. Un pad, un gioco, una persona riconosciuta da un
+daemon più in alto, una skill: ognuno prende il corpo sopra un viaggio o un'esplorazione in corso, e
+il job aspetta e riprende dopo da dove la papera si trova. La posizione non si lascia mai nel
+frattempo: il mapper traccia chiunque guidi, e una seduta chiesta tramite quack-navd non è un
+trasporto. quack-navd non riconosce nessuno; cammina soltanto, e cede il passo.
+
+1. Un job viene **sospeso** da degli holder: espliciti (`nav.suspend {holder, why?}`, un daemon più
+   in alto), `nav.act` qui durante un job (holder `nav.act`), e quelli impliciti che quack-navd vede
+   nello stream di stato di robotd — il twist di un altro client (`legs`), la skill di un altro
+   client (`skill`), lasciati dopo 3 s di quiete.
+2. Nel frattempo: il tratto in volo finisce con un twist a zero, niente del job cammina, la spazzata
+   della testa si fa da parte, lo stato dice `suspended` con i suoi holder.
+3. Senza più holder: il percorso si ripianifica dalla posizione della papera, il budget di tempo si
+   allunga del tempo trattenuto, un corpo rimasto seduto si rialza prima del tratto successivo.
+4. Mai abbandonato da solo; uno stop lo termina.
+
+Il filo è in [protocol.it.md](../protocol.it.md) (v6).
+
+## 8. Il crate del protocollo e il crate client
 
 - `quack-nav-proto`: `API_VERSION`, i nomi dei metodi, parametri e risultati di `nav.hello`,
-  `nav.subscribe`, `nav.event`, `nav.claim`, `nav.release`, `nav.jobs`, `nav.act`, i codici
-  d'errore. Nessun I/O, nessuna dipendenza oltre `serde`. Il daemon e ogni client compilano
+  `nav.subscribe`, `nav.event`, `nav.claim`, `nav.release`, `nav.jobs`, `nav.act`, `nav.suspend`,
+  `nav.resume`, i codici d'errore. Nessun I/O, nessuna dipendenza oltre `serde`. Il daemon e ogni client compilano
   contro di lui, così un campo rinominato è un errore di compilazione da entrambe le parti invece
   di un silenzio sul filo.
 - `quack-nav-client`: un client bloccante sul socket — `connect`, `hello`, `call(tool, args)`,
-  `catalog`, `subscribe(topics) -> events`, `claim`/`release`, `jobs`, `act`. `nav_client.rs` di
+  `catalog`, `subscribe(topics) -> events`, `claim`/`release`, `jobs`, `act`, `suspend`/`resume`. `nav_client.rs` di
   quacksat e il bridge di quack-control passano su di lui; è la prova di N4.
 
-## 8. Ordine del lavoro
+## 9. Ordine del lavoro
 
 1. Il crate del protocollo, `nav.hello`, `docs/protocol.it.md` con la sua storia delle versioni. (v1)
 2. Eventi: `nav.subscribe` e i cinque argomenti. (v2)
@@ -135,11 +155,12 @@ non di qui.
 4. Il prestito. (v3)
 5. La coda. (v4)
 6. `nav.act` su `robot.do`, `robot.skills` letto a run time. (v5)
+7. Cedere il passo: sospendere e riprendere, esplicito e implicito. (v6)
 
 Ogni passo il suo ramo, i suoi test, l'A/B del gemello dove tocca ciò che la papera fa (4–6), docs
 EN+IT, fuso al via dell'utente.
 
-## 9. Non qui
+## 10. Non qui
 
 Il trasporto oltre il socket locale (una corsia TCP autenticata per un client nella LAN) aspetta un
 client che ne abbia bisogno. La camera, il registro degli oggetti e il lavoro di ricerca sono N7.

@@ -27,6 +27,22 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Added
 
+- **Navigation gives way (API v6).** Navigation is the duck's lowest
+  layer: a pad, an app, a skill or a higher daemon takes the body over a
+  running journey or exploration, and the job goes on afterwards from
+  wherever the duck then stands, its pose kept all along. `nav.suspend
+  {holder, why?}` / `nav.resume {holder}` for a daemon that decides (a
+  person met, a game); `nav.act` here during a job suspends it for the
+  skill; and quack-navd yields on its own to another client it sees on
+  robotd's state stream — a twist that is not its own (`legs`, an
+  anonymous pad included), a skill it did not ask for (`skill`) — and
+  resumes after 3 s of quiet (`QK_YIELD`, `QK_YIELD_QUIET_S`). On resume
+  the route is planned again, the time budget stretched by the time held,
+  and a body left sitting stood up. A sit asked through quack-navd keeps
+  the pose. A suspended job is never abandoned on its own; a stop ends
+  it. The job state `suspended`, `quack-nav-client` `suspend`/`resume`.
+  See [docs/protocol.md](docs/protocol.md).
+
 - **A twin comparison with Pollen's own mapper and explorer.**
   `scripts/twin/pollen/run1.sh` runs a house from nothing on daemon 0.21.1
   with both mappers beside each other on the same motion (our maploc and

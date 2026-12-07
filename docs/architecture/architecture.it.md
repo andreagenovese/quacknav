@@ -189,6 +189,19 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"nav.jobs","params":{"on_failure
 printf '{"jsonrpc":"2.0","id":2,"method":"nav.act","params":{"skill":"ball_kick_left","at":"salotto"}}\n' | nc -U $S
 ```
 
+### Cedere il passo: un daemon più in alto prende la papera
+
+La navigazione è lo strato più basso. Un daemon che incontra una persona (quack-nav non
+riconosce nessuno) trattiene il lavoro in corso, gioca, e lo lascia; il lavoro riprende
+da dove la papera si trova. Un gamepad o un'abilità chiesta direttamente a robotd fanno
+lo stesso da soli.
+
+```sh
+printf '{"jsonrpc":"2.0","id":1,"method":"nav.suspend","params":{"holder":"greeter","why":"una persona"}}\n' | nc -U $S
+# ... il greeter muove la papera, esegue le sue abilità ...
+printf '{"jsonrpc":"2.0","id":2,"method":"nav.resume","params":{"holder":"greeter"}}\n' | nc -U $S
+```
+
 ### Una pagina di controllo: il lease
 
 Una pagina che guida la papera a mano prende un lease, cioè l'uso esclusivo delle

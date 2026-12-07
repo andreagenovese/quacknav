@@ -20,6 +20,8 @@ metodo che questo daemon non ha risponde `METHOD_NOT_FOUND` (−32601), un campo
 | `nav.release` | v3 | `{token?}` — la connessione di chi lo tiene può ometterlo | `{released, holder?}` |
 | `nav.jobs` | v4 | `{steps: [{tool, args}…], on_failure?}` per partire (1–32 passi, `stop` di base o `continue`); `{}` per lo stato; `{stop: true}` per finirla | `{queued, on_failure}`; `{running, steps, done}`; `{stopping}` |
 | `nav.act` | v5 | `{skill, at?}` — una skill che `robot.skills` nomina; `at` `"here"` (predefinito), il nome di un posto o `{x, y}` | `{queued, started}`; la fine su `queue` |
+| `nav.suspend` | v6 | `{holder, why?}` — un nome per chi prende il corpo, e un motivo per il log | `{suspended, new_holder, holders}`; rifiutato quando nessun viaggio o esplorazione è in corso |
+| `nav.resume` | v6 | `{holder}` | `{released, suspended, holders}` — `suspended` resta vero finché un altro lo tiene |
 | `nav.catalog` | prima di v1 | — | i tool, ciascuno `{name, description, parameters}` |
 | `nav.call` | prima di v1 | `{name, args}` | la risposta del tool; un errore del tool è −32000 col suo messaggio |
 | `nav.knobs` | prima di v1 | vedi [`knobs.it.md`](knobs.it.md) | |
@@ -35,7 +37,7 @@ chiusa. Interrogare `robot.map_status` resta corretto.
 
 | argomento | quando | dati |
 |---|---|---|
-| `job` | lo stato di un lavoro cambia; per un viaggio, appena la sua meta è nota (una partenza senza meta è detta esplorazione tre secondi dopo) | `{state, kind, goal, reason, self_started}` — `kind` `journey`, `explore` o `own` (il moto proprio della papera) |
+| `job` | lo stato di un lavoro cambia; per un viaggio, appena la sua meta è nota (una partenza senza meta è detta esplorazione tre secondi dopo) | `{state, kind, goal, reason, self_started, suspended?}` — `kind` `journey`, `explore` o `own` (il moto proprio della papera); `state` `suspended` mentre è trattenuto (v6), `suspended` allora `{by: [{holder, why}], for_s}` |
 | `job.progress` | una volta al secondo mentre un lavoro gira | `{legs, refusals, target_distance_m, route_m}` |
 | `pose` | la posa della mappa diventa fidata o non fidata | `{tracking, untrusted, pose}` |
 | `fall` | il corpo si siede o cade mentre un lavoro gira | `{pose}` |
@@ -83,6 +85,41 @@ stesso come due tool per un agente che conosce solo `nav.call`: `robot.skills` (
 `robot.act {skill, at?}` (avvia la coda, risponde subito); `robot.act` può anche essere un passo
 di `nav.jobs`. Fare muove la papera: rispetta il prestito, e uno stop lo chiude.
 
+## Cedere il passo (v6)
+
+La navigazione è lo strato più basso della papera: chiunque altro prenda il corpo lo ha, e il job
+riprende dopo da dove la papera si trova, senza perdere la posizione. Un viaggio o
+un'esplorazione in corso viene **sospeso** — il tratto in volo finisce con un twist a zero, niente
+del job cammina, la spazzata della testa della mappa si fa da parte — e **ripreso** quando l'ultimo
+che lo tiene lo lascia: il percorso si ripianifica dalla posizione della papera, il budget di
+tempo si allunga del tempo trattenuto, e un corpo rimasto seduto viene rialzato (`sit_toggle`)
+prima del tratto successivo del job. Un job sospeso non viene mai abbandonato da solo; uno stop lo
+termina come ogni altro. Il mapper continua a tracciare per tutto il tempo, chiunque guidi: una
+seduta chiesta tramite quack-navd mantiene la posizione (nessun trasporto viene sospettato).
+
+Tre modi:
+
+- **Esplicito**: `nav.suspend {holder, why?}` … `nav.resume {holder}`, da un daemon più in alto
+  (uno che riconosce una persona e ci gioca, per esempio). Più holder possono tenerlo insieme; il
+  job riprende quando non ne resta nessuno. Il prestito non lo rifiuta: cedere il passo è sempre
+  permesso. Una rilocalizzazione o una ricerca della papera per conto suo non è un job ed è
+  rifiutata (uno stop la termina). Durante la sospensione `robot.move` tramite quack-navd viene
+  eseguito — una mano che sposta la papera.
+- **Una skill qui**: `nav.act` senza camminata (`at` assente o `"here"`) durante un job lo
+  sospende con l'holder `nav.act`, esegue la skill, lo riprende, e risponde con la risposta della
+  skill più `job_resumed`.
+- **Implicito**: un altro client su `robotd` — un pad, un'app, una skill chiesta direttamente a
+  robotd — si vede nello stream di stato di robotd (10 Hz) e il job cede da solo. Holder `legs`:
+  un twist recente, non nullo, che non è di quack-navd (da `move.source` dove robotd nomina il
+  mittente, API v60 in poi; altrimenti dai twist che quack-navd ha mandato nell'ultimo secondo e
+  mezzo, così conta anche un pad anonimo). Holder `skill`: un'etichetta di policy che non è
+  `walk`, `stand` né uno stato del corpo (`held`, `homing`, `rest`, una caduta), e non una skill
+  chiesta da quack-navd. Ognuno lascia dopo `QK_YIELD_QUIET_S` (3 s) senza nulla di estraneo;
+  `QK_YIELD=off` lo spegne. Un pad collegato e fermo continua a mandare twist a zero quando la
+  modalità autonoma della papera è spenta; questo taglia la camminata senza guidarla, quindi non
+  sospende il job: lo dice invece il suggerimento di `robot.map_status`. Chi muove la testa non
+  è sorvegliato: robotd pubblica la testa dopo i suoi limiti e senza mittente.
+
 ## Un client in Rust
 
 `quack-nav-client` (in questo workspace) è un client bloccante su questi tipi: `Client::connect`,
@@ -104,6 +141,8 @@ stampa.
 
 ## Storia
 
+- **v6** (2026-12-06) — cedere il passo: `nav.suspend`, `nav.resume`, lo stato del job
+  `suspended`; `nav.act` qui durante un job; il job cede da solo agli altri client.
 - **v5** (2026-11-02) — fare: `nav.act`; i tool `robot.skills` e `robot.act`.
 - **v4** (2026-11-02) — una coda di lavori: `nav.jobs`, l'argomento `queue`.
 - **v3** (2026-11-02) — un proprietario alla volta: `nav.claim`, `nav.release`, il codice

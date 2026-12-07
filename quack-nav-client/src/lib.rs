@@ -189,6 +189,23 @@ impl Client {
         self.request(proto::method::ACT, p)
     }
 
+    /// `nav.suspend`: hold the running job still for `holder` (a pad, a
+    /// game, a talk) until [`Self::resume`]. The answer says the holders.
+    /// v6.
+    pub fn suspend(&mut self, holder: &str, why: Option<&str>) -> Result<Value, Error> {
+        let mut p = json!({"holder": holder});
+        if let Some(why) = why {
+            p["why"] = json!(why);
+        }
+        self.request(proto::method::SUSPEND, p)
+    }
+
+    /// `nav.resume`: `holder` lets the job go; it goes on once no holder
+    /// is left. v6.
+    pub fn resume(&mut self, holder: &str) -> Result<Value, Error> {
+        self.request(proto::method::RESUME, json!({"holder": holder}))
+    }
+
     /// `nav.release`: give the lease back. Whether one was released. v3.
     pub fn release(&mut self, token: Option<&str>) -> Result<bool, Error> {
         let p = token.map_or_else(|| json!({}), |t| json!({"token": t}));

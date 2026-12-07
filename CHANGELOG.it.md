@@ -30,6 +30,24 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Aggiunto
 
+- **La navigazione cede il passo (API v6).** La navigazione è lo strato
+  più basso della papera: un pad, un'app, una skill o un daemon più in
+  alto prende il corpo sopra un viaggio o un'esplorazione in corso, e il
+  lavoro riprende dopo da dove la papera si trova, con la posizione
+  mantenuta per tutto il tempo. `nav.suspend {holder, why?}` /
+  `nav.resume {holder}` per un daemon che decide (una persona incontrata,
+  un gioco); `nav.act` qui durante un lavoro lo sospende per la skill; e
+  quack-navd cede da solo a un altro client che vede nello stream di
+  stato di robotd — un twist che non è suo (`legs`, compreso un pad
+  anonimo), una skill che non ha chiesto (`skill`) — e riprende dopo 3 s
+  di quiete (`QK_YIELD`, `QK_YIELD_QUIET_S`). Alla ripresa il percorso si
+  ripianifica, il budget di tempo si allunga del tempo trattenuto, e un
+  corpo rimasto seduto si rialza. Una seduta chiesta tramite quack-navd
+  mantiene la posizione. Un lavoro sospeso non viene mai abbandonato da
+  solo; uno stop lo termina. Lo stato del lavoro `suspended`,
+  `suspend`/`resume` in `quack-nav-client`. Vedi
+  [docs/protocol.it.md](docs/protocol.it.md).
+
 - **Un confronto sul gemello col mapper e l'esploratore di Pollen.**
   `scripts/twin/pollen/run1.sh` fa girare una casa da zero sul demone
   0.21.1 con i due mapper uno accanto all'altro sullo stesso movimento (il

@@ -107,17 +107,38 @@ The skills are Pollen's policies, run by `robotd`; quack-navd never trains, ship
 Whether a pick *held* the thing is the body's to tell (the mouth's gap, `ledger::BodyWatch`) and
 is reported, not guessed. Aiming at a thing the camera saw is N7's, not this.
 
-## 7. The protocol crate and the client crate
+## 7. Giving way — `nav.suspend`, `nav.resume` (v6)
+
+Navigation is the duck's lowest layer. A pad, a game, a person a higher daemon recognised, a skill:
+each takes the body over a running journey or exploration, and the job waits and goes on afterwards
+from wherever the duck then stands. The pose is never let go meanwhile: the mapper tracks whoever
+drives, and a sit asked through quack-navd is no carry. quack-navd recognises nobody; it only walks,
+and gives way.
+
+1. A job is **suspended** by holders: explicit ones (`nav.suspend {holder, why?}`, a higher daemon),
+   `nav.act` here during a job (holder `nav.act`), and the implicit ones quack-navd sees on robotd's
+   state stream — another client's twist (`legs`), another client's skill (`skill`), let go after
+   3 s of quiet.
+2. Meanwhile: the leg in flight ends with one zero twist, nothing of the job walks, the head sweep
+   stands aside, the state reads `suspended` with its holders.
+3. With no holder left: the route is planned again from the duck's pose, the time budget stretched
+   by the time held, a body left sitting stood up before the next leg.
+4. Never abandoned on its own; a stop ends it.
+
+See [protocol.md](../protocol.md) (v6) for the wire.
+
+## 8. The protocol crate and the client crate
 
 - `quack-nav-proto`: `API_VERSION`, method names, the params and results of `nav.hello`,
-  `nav.subscribe`, `nav.event`, `nav.claim`, `nav.release`, `nav.jobs`, `nav.act`, the error codes.
+  `nav.subscribe`, `nav.event`, `nav.claim`, `nav.release`, `nav.jobs`, `nav.act`, `nav.suspend`,
+  `nav.resume`, the error codes.
   No I/O, no dependencies beyond `serde`. The daemon and every client build against it, so a
   member renamed is a compile error on both sides rather than a silence on the wire.
 - `quack-nav-client`: a blocking client over the socket — `connect`, `hello`, `call(tool, args)`,
-  `catalog`, `subscribe(topics) -> events`, `claim`/`release`, `jobs`, `act`. quacksat's
+  `catalog`, `subscribe(topics) -> events`, `claim`/`release`, `jobs`, `act`, `suspend`/`resume`. quacksat's
   `nav_client.rs` and quack-control's bridge move onto it; that is N4's test.
 
-## 8. Order of work
+## 9. Order of work
 
 1. The proto crate, `nav.hello`, `docs/protocol.md` with its version history. (v1)
 2. Events: `nav.subscribe` and the five topics. (v2)
@@ -125,11 +146,12 @@ is reported, not guessed. Aiming at a thing the camera saw is N7's, not this.
 4. The lease. (v3)
 5. The queue. (v4)
 6. `nav.act` over `robot.do`, `robot.skills` read at run time. (v5)
+7. Giving way: suspend and resume, explicit and implicit. (v6)
 
 Each step its own branch, its tests, the twin's A/B where it touches what the duck does (4–6),
 docs EN+IT, merged on the user's go.
 
-## 9. Not here
+## 10. Not here
 
 The transport beyond the local socket (an authenticated TCP lane for a client on the LAN) waits
 for a client that needs it. The camera, the object ledger and the seek job are N7. Several ducks
