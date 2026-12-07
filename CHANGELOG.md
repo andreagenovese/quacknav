@@ -13,6 +13,15 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Measured
 
+- **Navigation gives way, measured** (2026-12-05/07, branch `suspend`
+  2c2f4e3, MuJoCo twin): interrupted by a nameless pad, robotd's own sit or
+  kick, or `nav.act`, 6 of 6 journeys arrived and every exploration ran its
+  time, 0 false yields, pose 1 to 20 cm off after the let-go. Against `main`
+  with no interruption: finding itself 20 against 19 of 24 right, 0 wrong
+  in both; journeys 48/48 and 0 falls against 47/48 and 2; wakes 9 of 10
+  against 10 of 10, the wrong one (10.2 m, casa_comune) a false
+  relocalization `main` already had on the same wake. Details in
+  [docs/results.md](docs/results.md).
 - **Pollen's real recordings, whole sessions remeasured** (2026-12-04,
   `main` af20009, salone_jj s2 and s3, scored by Pollen's `mtruth`): real
   carries found 1 of 10 against Pollen's maploc's 5, none wrong; stops

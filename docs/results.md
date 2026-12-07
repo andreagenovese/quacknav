@@ -2047,6 +2047,47 @@ gain is not there to see; the two stand-downs per arm are `main`'s own
 change: an untrusted duck with no job now sweeps its head where it
 stands while it searches; its legs stay still.
 
+### Navigation gives way: the trials and the A/B against main (2026-12-05/07)
+
+Branch `suspend` (2c2f4e3) on the MuJoCo twin, robotd 0.17.6, BAM +
+backlash, velstand. First the interruptions themselves, in casa_arredata:
+journeys on the frozen saved map interrupted 12 s in, then explorations from
+nothing (240 s each) interrupted at 45 s and 130 s. The interruptions were a
+pad with no name driving robotd directly (about a metre and a turn), a sit or
+a kick asked of robotd directly, and a sit asked through `nav.act`.
+
+- **Journeys, 6:** 6 arrived; 4 yields, each when expected, none false
+  (`legs` for the pad, `skill` for robotd's sit and kick; `nav.act` suspends
+  by itself). Pose error 5 s after the let-go 2 to 16 cm, at the end 7 to
+  12 cm; the uninterrupted journey ended 35 cm off.
+- **Explorations, two runs:** every one ran its 240 s to the end, no falls,
+  the holders exactly those expected; pose error after the let-go 1 to 20 cm;
+  floor mapped 7.1 to 12.9 m² against 8.0 m² for the uninterrupted one. The
+  first run found a flaw: resumed mid-step, the explorer stayed seated for
+  33 s, its turns turning 0° and its panoramas refused. Now every hold's end
+  owes the body a rise, paid at the next leg; in the second run all 4 sits
+  stood up within about 1 s.
+
+Then the A/B with no interruption at all, against `main` (f47671d): two
+twins at a time, the slots swapping arms per house, the same benches as
+before.
+
+| | `main` | `suspend` |
+|---|---|---|
+| finding itself after a carry, a fall or both, 24 trials | 19 right, 0 wrong, 1 never, 4 ended down | 20 right, 0 wrong, 1 never, 3 ended down |
+| journeys, 48 (casa_ingombra, casa_arredata) | 47/48, 2 falls | 48/48, 0 falls |
+| wakes from home on a saved map, 20 (casa_comune, casa_ingombra) | 10 found, 0 wrong | 9 found, 1 wrong (10.2 m) |
+
+No log of either arm has a yield or a warning about another client: nothing
+foreign on the twin, nothing taken for it. The wrong wake is not the
+branch's. It is casa_comune, confirmed after 591 s 10.2 m from the truth;
+the branch's only change to maploc acts after a sit quack-navd asked for
+itself, and there was none. The same wake, same saved map and same start,
+went wrong the same way once before on a binary without the branch (10.25 m
+after 561 s). It is a false relocalization `main` already has, rare: 2 of
+the 1146 twin wakes recorded so far ended over 1 m off in casa_comune, both
+this one. It stays open.
+
 ## Known limits
 
 - **On Pollen's real recordings we find ourselves after 1 carry of 10,

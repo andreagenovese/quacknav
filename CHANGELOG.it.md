@@ -15,6 +15,16 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Misurato
 
+- **La navigazione cede il passo, misurato** (dal 2026-12-05 al
+  2026-12-07, branch `suspend` 2c2f4e3, gemello MuJoCo): interrotti da un
+  pad senza nome, dal sit o dal calcio di robotd, o da `nav.act`, 6 viaggi
+  su 6 sono arrivati e ogni esplorazione ha corso il suo tempo, 0 cessioni
+  false, posa da 1 a 20 cm dopo il rilascio. Contro `main` senza
+  interruzioni: ritrovarsi 20 contro 19 giuste su 24, 0 sbagliate in
+  entrambi; viaggi 48/48 e 0 cadute contro 47/48 e 2; risvegli 9 su 10
+  contro 10 su 10, quello sbagliato (10,2 m, casa_comune) una falsa
+  rilocalizzazione che `main` aveva già sullo stesso risveglio. Dettagli in
+  [docs/results.it.md](docs/results.it.md).
 - **Le registrazioni reali di Pollen, rimisurate a sessioni intere**
   (2026-12-04, `main` af20009, salone_jj s2 e s3, valutate dal `mtruth` di
   Pollen): trasporti reali ritrovati 1 su 10 contro i 5 del maploc di
