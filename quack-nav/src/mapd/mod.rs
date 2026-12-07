@@ -183,6 +183,23 @@ pub struct Host {
 
 type DrivingProbe = Arc<dyn Fn() -> bool + Send + Sync>;
 
+/// Until when a sit is the navigation's own (see [`expect_sit`]).
+static SIT_EXPECTED: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// The navigation is about to sit the body itself (`sit_toggle` asked of
+/// robotd): a sit that begins within `secs` keeps the pose (maploc's
+/// `Mapper::expect_sit`) — it was asked for, not a carry.
+pub fn expect_sit(secs: f64) {
+    *SIT_EXPECTED.lock().expect("sit expectation poisoned") = Some(Instant::now() + Duration::from_secs_f64(secs));
+}
+
+/// The seconds left of that expectation, if any.
+fn sit_expected_left() -> Option<f32> {
+    let until = (*SIT_EXPECTED.lock().expect("sit expectation poisoned"))?;
+    let left = until.saturating_duration_since(Instant::now());
+    (!left.is_zero()).then(|| left.as_secs_f32())
+}
+
 impl Host {
     /// Feed one `robot.state` tick. Never blocks: a full channel drops the
     /// sample, and the next one carries the newer truth anyway.
@@ -550,6 +567,9 @@ fn worker(
                 // maploc's `RestConfig`): a `go_to` from a rest wakes it.
                 let probe = driving.lock().expect("driving probe poisoned").clone();
                 mapper.set_engaged(probe.is_some_and(|p| p()));
+                if let Some(left) = sit_expected_left() {
+                    mapper.expect_sit(started.elapsed().as_secs_f32() + left);
+                }
                 // Down: tilted more than ~30° off upright (gravity's z
                 // above −0.85): lying where it fell.
                 mapper.set_held(sample.held, sample.gravity[2] > -0.85, started.elapsed().as_secs_f32(), &mut notes);
@@ -1017,6 +1037,7 @@ fn log_note(note: Note) {
             );
         }
         Note::SuspectAfterSit => tracing::info!("maploc: robot sat — pose suspect until a window confirms it"),
+        Note::CommandedSit => tracing::info!("maploc: robot sat as asked (a skill of ours) — the pose is kept"),
         Note::SuspectAfterFall => tracing::info!("maploc: robot fell — pose suspect until a window confirms it"),
         Note::SatAfterFall => tracing::info!("maploc: seated since the fall — the search is global again"),
         Note::OffMap { stands, best_fit_m } => {

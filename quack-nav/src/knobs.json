@@ -1814,6 +1814,28 @@
     "quack-nav/src/tools.rs"
    ],
    "doc": ""
+  },
+  {
+   "name": "QK_YIELD",
+   "group": "QK",
+   "read_as": "a value",
+   "type": "text",
+   "default": null,
+   "where": [
+    "quack-nav/src/others.rs"
+   ],
+   "doc": "A running job yields to another client on the body (a pad, an app, a skill asked of robotd directly); `off`: it does not, both drive."
+  },
+  {
+   "name": "QK_YIELD_QUIET_S",
+   "group": "QK",
+   "read_as": "number (default 3.0)",
+   "type": "number",
+   "default": "3.0",
+   "where": [
+    "quack-nav/src/others.rs"
+   ],
+   "doc": "Seconds with nothing foreign seen before a job that yielded resumes."
   }
  ]
 }

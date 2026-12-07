@@ -648,6 +648,9 @@ pub enum Note {
     /// window confirms it — the current pose is pre-seeded as the
     /// relocalize candidate, so an unmoved robot confirms in one window.
     SuspectAfterSit,
+    /// The robot sat because its host asked it to (see
+    /// `Mapper::expect_sit`), no hand on it: the pose is kept.
+    CommandedSit,
     /// The robot fell: same treatment as a sit — a fall can drag and spin.
     SuspectAfterFall,
     /// Seated since the fall: the search is global again.
@@ -944,6 +947,11 @@ pub struct Mapper {
     /// else drives it (the pad, an app), so the search listens as a job's
     /// would (`MAPLOC_UNTRUSTED_WALK_SEARCH`).
     walk_asks: bool,
+    /// Until when (host seconds) a sit is the host's own (see
+    /// [`Mapper::expect_sit`]) ...
+    sit_expected_until: f32,
+    /// ... and whether the sit under way is one: kept until the body is up.
+    sit_commanded: bool,
     /// The rest under way, if any (see [`RestConfig`]).
     rest: Option<Rest>,
     /// The last watch, rest or not since.
@@ -1459,6 +1467,8 @@ impl Mapper {
             still_since: None,
             engaged: false,
             walk_asks: false,
+            sit_expected_until: f32::NEG_INFINITY,
+            sit_commanded: false,
             rest: None,
             last_watch: None,
             doubt_spent: false,
@@ -1690,6 +1700,18 @@ impl Mapper {
     }
     /// Whether a job drives the body: no rest while one does (see
     /// [`RestConfig`]). The host sets it every tick it knows.
+    /// The host is about to sit the robot itself (a skill it asked
+    /// robotd for — `sit_toggle` — while a job it suspended waits): a sit
+    /// that begins by host time `until` is the host's, not a carry's, and
+    /// the pose is kept through it — no suspicion armed, the windows still
+    /// never inked from sitting height. A hand on the robot meanwhile is
+    /// still a carry (see [`Mapper::set_held`]), and a fall still a fall.
+    /// The user's, 2026-12-04: a job suspended to sit and stand again goes
+    /// on from where it was, never losing its position.
+    pub fn expect_sit(&mut self, until: f32) {
+        self.sit_expected_until = self.sit_expected_until.max(until);
+    }
+
     pub fn set_engaged(&mut self, on: bool) {
         self.engaged = on;
     }
@@ -2035,7 +2057,16 @@ impl Mapper {
         // a fresh map has nowhere to be carried from, and a suspicion no
         // window can judge (there is no map) never lifts. Pollen's real
         // sessions start seated, and on them not one window inked.
-        if (sample.sitting || sample.fallen) && !self.lost && self.mapped() {
+        if sample.sitting && !sample.fallen && !self.held {
+            if !self.sit_commanded && t_s <= self.sit_expected_until && !self.lost {
+                self.sit_commanded = true;
+                notes.push(Note::CommandedSit);
+            }
+        } else if !sample.sitting {
+            self.sit_commanded = false;
+        }
+        let commanded = self.sit_commanded && sample.sitting && !sample.fallen && !self.held;
+        if (sample.sitting || sample.fallen) && !commanded && !self.lost && self.mapped() {
             self.arm_suspicion();
             // A sit with no hand on the duck: Pollen's duck on its own sits
             // to nap and walks on, and a whole-map search through a
@@ -4686,6 +4717,39 @@ mod tests {
         notes.clear();
         mapper.observe(t, MapperSample { odom: here(t), moving: false, sitting: true, fallen: false }, &mut notes);
         assert!(mapper.untrusted() && !mapper.resting(), "{notes:?}");
+    }
+
+    /// A sit the host asked for (`expect_sit`) keeps the pose: no
+    /// suspicion, still tracking through it and after it. The next sit,
+    /// unasked, is suspect as ever; and a sit asked for that a hand turns
+    /// into a carry is believed a carry once held (see `set_held`).
+    #[test]
+    fn a_sit_the_host_asked_for_keeps_the_pose() {
+        let (mut mapper, mut t, mut notes) = mapped_room();
+        let here = (0.0, 0.0, 0.0);
+        let mut tick = |m: &mut Mapper, t: &mut f32, sitting: bool, notes: &mut Vec<Note>| {
+            m.observe(*t, MapperSample { odom: here, moving: false, sitting, fallen: false }, notes);
+            *t += 0.02;
+        };
+        assert!(mapper.tracking() && !mapper.untrusted());
+        mapper.expect_sit(t + 5.0);
+        notes.clear();
+        for _ in 0..150 {
+            tick(&mut mapper, &mut t, true, &mut notes);
+        }
+        assert!(notes.iter().any(|n| matches!(n, Note::CommandedSit)), "{notes:?}");
+        assert!(!notes.iter().any(|n| matches!(n, Note::SuspectAfterSit)), "{notes:?}");
+        assert!(mapper.tracking() && !mapper.untrusted() && !mapper.lost, "kept while seated");
+        for _ in 0..100 {
+            tick(&mut mapper, &mut t, false, &mut notes);
+        }
+        assert!(mapper.tracking() && !mapper.untrusted(), "kept once up");
+        // Unasked (the expectation long past): suspect.
+        t += 10.0;
+        notes.clear();
+        tick(&mut mapper, &mut t, true, &mut notes);
+        assert!(notes.iter().any(|n| matches!(n, Note::SuspectAfterSit)), "{notes:?}");
+        assert!(!mapper.tracking());
     }
 
     /// A watch the map agrees with only a little way off is a drift: the

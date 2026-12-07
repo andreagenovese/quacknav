@@ -67,7 +67,8 @@ fn main() -> anyhow::Result<()> {
         let driving = explore.clone();
         // ... and while it finds the pose a job asked for (see `relocate`),
         // which is also what lets an untrusted mapper search.
-        host.set_driving(move || driving.busy());
+        // Not while the job is suspended: the head is someone else's then.
+        host.set_driving(move || driving.busy() && !driving.is_suspended());
         // ... and stands aside while a look at the floor ahead holds the
         // head (see `Body::look_down`).
         let lent = explore.clone();
@@ -80,6 +81,10 @@ fn main() -> anyhow::Result<()> {
         let busy = explore.clone();
         quack_nav::autonomy::spawn(&config.robotd_socket, move || busy.busy());
     }
+    // Another client on the body (a pad, an app, a skill asked of robotd
+    // directly): the running job yields and resumes after (see
+    // `quack_nav::others`).
+    quack_nav::others::spawn(&config.robotd_socket, explore.clone());
     let shutdown = Shutdown { mapper: mapper.clone(), explore, sockets: vec![config.maploc.socket.clone(), config.socket.clone()] };
     if mapper.is_some() {
         save_on_signal(shutdown.clone())?;
@@ -129,6 +134,15 @@ const ACT_SKILLS: &str = "robot.skills";
 const ACT_TOOL: &str = "robot.act";
 /// A queue's skill step, internal: `nav.act`'s second step.
 const ACT_STEP: &str = "nav.act.skill";
+/// After a job is suspended for a skill, before the skill: the job's leg
+/// in flight ends within a 50 ms tick with one zero twist, and robotd's
+/// twist slot keeps a command 500 ms (its deadman) — an older walk left in
+/// it would drive the body again the moment the skill ends.
+const ACT_SETTLE_MS: u64 = 600;
+/// How soon after `sit_toggle` is asked the sit must begin to count as
+/// ours (robotd starts it on its next tick; the label reads `sit` within
+/// about a second on the twin).
+const SIT_EXPECT_S: f64 = 5.0;
 
 /// The catalogue: the navigation's tools and the acting ones.
 fn catalog() -> Value {
@@ -223,6 +237,15 @@ impl Daemon {
         let Some((_, length)) = skills.iter().find(|(n, _)| n == skill).cloned() else {
             return Err(format!("no skill `{skill}` on this duck (it has: {})", skills.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", ")));
         };
+        // A sit of ours is no carry: the pose is kept through it.
+        if skill == "sit_toggle" {
+            quack_nav::mapd::expect_sit(SIT_EXPECT_S);
+        }
+        quack_nav::others::acting(|| self.run_skill(skill, length))
+    }
+
+    /// [`Self::do_skill`]'s request and watch: the labels it shows are ours.
+    fn run_skill(&self, skill: &str, length: Option<f64>) -> Result<Value, String> {
         let (cliff, map) = {
             let mut robot = self.robot.lock().expect("robot poisoned");
             let r = quack_duck::body::request(&mut robot.control, &duck_ipc_proto::Call::RobotDo(duck_ipc_proto::DoParams { skill: skill.to_string() }))?;
@@ -248,10 +271,22 @@ impl Daemon {
         }
     }
 
+    /// Who holds the job suspended, for the answers.
+    fn holders(&self) -> Value {
+        let st = self.shutdown.explore.status();
+        st.suspended.map(|(by, _)| json!(by.iter().map(|(who, why)| json!({"holder": who, "why": why})).collect::<Vec<_>>())).unwrap_or(json!([]))
+    }
+
     /// `nav.act` / `robot.act`: a queue of its own — a walk to `at` first
-    /// when given, then the skill.
+    /// when given, then the skill. With no walk while a job runs, the job
+    /// gives way: suspended for the skill, resumed after it, whatever its
+    /// end (see [`Daemon::act_during_job`]).
     fn act(self: &Arc<Self>, conn: u64, p: quack_nav_proto::ActParams) -> Result<Value, (i64, String)> {
         use quack_nav_proto::code;
+        let here = p.at.as_ref().is_none_or(|a| a.as_str() == Some("here"));
+        if here && self.shutdown.explore.running() {
+            return self.act_during_job(conn, &p.skill);
+        }
         let skills = self.skills().map_err(|e| (code::TOOL_ERROR, e))?;
         if let Some(a) = quack_nav::autonomy::global() {
             a.before_moving("robot.act").map_err(|e| (code::TOOL_ERROR, e))?;
@@ -269,6 +304,33 @@ impl Daemon {
         }
         steps.push(quack_nav::queue::Step { tool: ACT_STEP.into(), args: json!({"skill": p.skill}) });
         self.start_queue(conn, steps, quack_nav::queue::OnFailure::Stop)
+    }
+
+    /// A skill where the duck stands while a job runs: the job suspended
+    /// (holder `nav.act`), the leg in flight ended, the skill done and
+    /// watched to its end, the job resumed — from where the skill left the
+    /// body. The answer is the skill's, with `job_resumed`.
+    fn act_during_job(self: &Arc<Self>, conn: u64, skill: &str) -> Result<Value, (i64, String)> {
+        use quack_nav_proto::code;
+        let (verdict, _) = self.owner.lock().expect("owner poisoned").check(conn, "nav.act", &json!({}), std::time::Instant::now());
+        if let quack_nav::lease::Verdict::Held { holder, .. } = verdict {
+            return Err((code::LEASED, format!("{holder} holds the duck: `{skill}` is refused")));
+        }
+        const HOLDER: &str = "nav.act";
+        let explore = &self.shutdown.explore;
+        explore.suspend(HOLDER, &format!("doing `{skill}`")).map_err(|e| (code::TOOL_ERROR, e))?;
+        // The leg in flight ends within a tick of the job's own lane (one
+        // zero twist); a margin over robotd's deadman before the skill.
+        std::thread::sleep(std::time::Duration::from_millis(ACT_SETTLE_MS));
+        let done = self.do_skill(skill);
+        let resumed = explore.resume(HOLDER) && !explore.is_suspended();
+        match done {
+            Ok(mut v) => {
+                v["job_resumed"] = json!(resumed);
+                Ok(v)
+            }
+            Err(e) => Err((code::TOOL_ERROR, format!("{e} (the job {})", if resumed { "goes on" } else { "stays suspended: another holder holds it" }))),
+        }
     }
 
     /// Start a queue for connection `conn`, refused when one runs or another
@@ -525,6 +587,23 @@ fn answer(line: &str, daemon: &Arc<Daemon>, conn: u64) -> Value {
             }
         }
         m::JOBS => jobs(id, params, daemon, conn),
+        m::SUSPEND => match serde_json::from_value::<quack_nav_proto::SuspendParams>(params) {
+            Ok(p) => {
+                let why = p.why.unwrap_or_else(|| "asked".into());
+                match daemon.shutdown.explore.suspend(&p.holder, &why) {
+                    Ok(new) => json!({"jsonrpc": "2.0", "id": id, "result": {"suspended": true, "new_holder": new, "holders": daemon.holders()}}),
+                    Err(e) => error(id, code::TOOL_ERROR, &format!("nav.suspend: {e}")),
+                }
+            }
+            Err(e) => error(id, code::INVALID_PARAMS, &format!("nav.suspend: {e}")),
+        },
+        m::RESUME => match serde_json::from_value::<quack_nav_proto::ResumeParams>(params) {
+            Ok(p) => {
+                let was = daemon.shutdown.explore.resume(&p.holder);
+                json!({"jsonrpc": "2.0", "id": id, "result": {"released": was, "suspended": daemon.shutdown.explore.is_suspended(), "holders": daemon.holders()}})
+            }
+            Err(e) => error(id, code::INVALID_PARAMS, &format!("nav.resume: {e}")),
+        },
         m::CLAIM => {
             let p = match serde_json::from_value::<quack_nav_proto::ClaimParams>(params) {
                 Ok(p) => p,

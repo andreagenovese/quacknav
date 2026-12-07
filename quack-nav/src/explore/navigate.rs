@@ -84,7 +84,7 @@ impl Job {
     /// exploration (`journey` false) the explorer's own loop does all that:
     /// a lost pose hands back at once, and the stick stands as the mapper
     /// needs ([`LEG_STOP_S`]).
-    pub(super) fn travel(&mut self, handle: &ExploreHandle, robot: &mut dyn Body, goal: (f64, f64), deadline: Instant, journey: bool) -> (State, String) {
+    pub(super) fn travel(&mut self, handle: &ExploreHandle, robot: &mut dyn Body, goal: (f64, f64), mut deadline: Instant, journey: bool) -> (State, String) {
         self.stick_stand_s = if journey { STICK_STAND_S } else { LEG_STOP_S };
         self.stick_careful = !journey && switch("QK_STICK_CAREFUL").unwrap_or(true);
         self.stick_books = !journey;
@@ -93,6 +93,10 @@ impl Job {
         loop {
             if handle.stop.load(Ordering::Relaxed) {
                 return (State::Stopped, "stopped on request".into());
+            }
+            if let Some(held) = self.after_suspension(handle, robot) {
+                deadline += held;
+                continue;
             }
             if robot.now() > deadline {
                 return if journey {

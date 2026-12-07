@@ -331,6 +331,7 @@ fn main() {
                 Note::WindowQuarantined { .. } => "quarantined",
                 Note::WindowRescued { .. } => "rescued",
                 Note::SuspectAfterSit => "suspect_sit",
+                Note::CommandedSit => "commanded_sit",
                 Note::SuspectAfterFall => "suspect_fall",
                 Note::SatAfterFall => "sat_after_fall",
                 Note::SearchWidened => "search_widened",
@@ -497,6 +498,7 @@ fn main() {
                         pose.0, pose.1, along.1.atan2(along.0).to_degrees()
                     );
                 }
+                Note::CommandedSit => println!("[{t:7.1}s] SAT as asked — pose kept"),
                 Note::SuspectAfterSit => {
                     println!("[{t:7.1}s] SAT — pose suspect");
                     if lost_at.is_none() {

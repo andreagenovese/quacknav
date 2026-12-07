@@ -188,6 +188,18 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"nav.jobs","params":{"on_failure
 printf '{"jsonrpc":"2.0","id":2,"method":"nav.act","params":{"skill":"ball_kick_left","at":"living room"}}\n' | nc -U $S
 ```
 
+### Giving way: a higher daemon takes the duck
+
+Navigation is the lowest layer. A daemon that meets a person (quack-nav recognises
+nobody) holds the running job still, plays, and lets it go; the job goes on from where
+the duck then stands. A pad or a skill asked of robotd directly does the same on its own.
+
+```sh
+printf '{"jsonrpc":"2.0","id":1,"method":"nav.suspend","params":{"holder":"greeter","why":"a person"}}\n' | nc -U $S
+# ... the greeter moves the duck, runs its skills ...
+printf '{"jsonrpc":"2.0","id":2,"method":"nav.resume","params":{"holder":"greeter"}}\n' | nc -U $S
+```
+
 ### A control page: the lease
 
 A page that drives the duck by hand takes a lease, exclusive use of the moves, with

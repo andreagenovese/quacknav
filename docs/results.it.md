@@ -2196,6 +2196,51 @@ lì il guadagno non si vede; le due rinunce per braccio sono di `main`
 bracci). Un cambiamento visibile: una papera non fidata e senza lavoro
 ora muove la testa dove sta mentre cerca; le gambe restano ferme.
 
+### La navigazione cede il passo: le prove e l'A/B contro main (dal 2026-12-05 al 2026-12-07)
+
+Branch `suspend` (2c2f4e3) sul gemello MuJoCo, robotd 0.17.6, BAM +
+gioco, velstand. Prima le interruzioni stesse, in casa_arredata: viaggi
+sulla mappa salvata congelata interrotti dopo 12 s, poi esplorazioni da
+zero (240 s ciascuna) interrotte a 45 s e a 130 s. Le interruzioni erano un
+pad senza nome che guida robotd direttamente (circa un metro e una
+svolta), un sit o un calcio chiesti a robotd direttamente, e un sit chiesto
+con `nav.act`.
+
+- **Viaggi, 6:** 6 arrivati; 4 cessioni, ognuna quando attesa, nessuna
+  falsa (`legs` per il pad, `skill` per il sit e il calcio di robotd;
+  `nav.act` sospende da sé). Errore di posa 5 s dopo il rilascio da 2 a
+  16 cm, alla fine da 7 a 12 cm; il viaggio senza interruzioni è finito a
+  35 cm.
+- **Esplorazioni, due giri:** ognuna ha corso i suoi 240 s fino in fondo,
+  nessuna caduta, chi teneva il corpo esattamente quello atteso; errore di
+  posa dopo il rilascio da 1 a 20 cm; pavimento mappato da 7,1 a 12,9 m²
+  contro gli 8,0 m² di quella senza interruzioni. Il primo giro ha trovato
+  un difetto: ripreso a metà passo, l'esploratore restava seduto per 33 s,
+  con le svolte che giravano di 0° e i panorami rifiutati. Ora la fine di
+  ogni sospensione deve al corpo un'alzata, pagata alla tappa successiva;
+  nel secondo giro tutti e 4 i sit si sono rialzati entro circa 1 s.
+
+Poi l'A/B senza nessuna interruzione, contro `main` (f47671d): due gemelli
+alla volta, gli slot che si scambiano i bracci a ogni casa, gli stessi
+banchi di prima.
+
+| | `main` | `suspend` |
+|---|---|---|
+| ritrovarsi dopo un trasporto, una caduta o entrambi, 24 prove | 19 giuste, 0 sbagliate, 1 mai, 4 finite a terra | 20 giuste, 0 sbagliate, 1 mai, 3 finite a terra |
+| viaggi, 48 (casa_ingombra, casa_arredata) | 47/48, 2 cadute | 48/48, 0 cadute |
+| risvegli da casa su una mappa salvata, 20 (casa_comune, casa_ingombra) | 10 ritrovati, 0 sbagliati | 9 ritrovati, 1 sbagliato (10,2 m) |
+
+Nessun log di nessuno dei due bracci ha una cessione o un avviso su un
+altro client: sul gemello non c'era niente di estraneo, e niente è stato
+preso per tale. Il risveglio sbagliato non è del branch. È in casa_comune,
+confermato dopo 591 s a 10,2 m dalla verità; l'unico cambiamento del
+branch a maploc agisce dopo un sit chiesto da quack-navd stesso, e non ce
+n'è stato nessuno. Lo stesso risveglio, stessa mappa salvata e stessa
+partenza, era già andato storto allo stesso modo una volta su un binario
+senza il branch (10,25 m dopo 561 s). È una falsa rilocalizzazione che
+`main` ha già, rara: 2 dei 1146 risvegli registrati finora sul gemello sono
+finiti oltre 1 m in casa_comune, entrambi questo. Resta aperta.
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen ci ritroviamo dopo 1 trasporto su

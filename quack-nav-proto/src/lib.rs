@@ -53,10 +53,29 @@
 //! first when given, then `robot.do`, watched to its end on the state
 //! stream's policy label. The catalogue gains `robot.skills` and
 //! `robot.act`, the same for an agent that only knows `nav.call`.
+//!
+//! # v6 — navigation gives way
+//!
+//! Navigation is the duck's lowest layer: [`method::SUSPEND`] holds a
+//! running journey or exploration still for a holder — a leg in flight
+//! ends, nothing walks, the head is left alone, the job keeps everything
+//! it knows — and [`method::RESUME`] lets it go; with no holder left the
+//! job goes on from wherever the duck then stands, its route planned
+//! again and its time budget stretched by the time held. A stop ends a
+//! suspended job as any other. `nav.act` with no walk (`at` absent or
+//! `"here"`) during a job suspends it for the skill and resumes it after.
+//! The status's `explore.state` reads `suspended` meanwhile, with
+//! `explore.suspended` `{by: [{holder, why}], for_s}`; the [`topic::JOB`]
+//! event says both.
+//!
+//! The daemon also yields on its own to another client it sees on
+//! robotd's state stream: holder `legs` (a twist not its own), holder
+//! `skill` (a skill it did not ask for), each let go after a quiet spell
+//! (`QK_YIELD_QUIET_S`, 3 s; `QK_YIELD=off` turns it off).
 
 use serde::{Deserialize, Serialize};
 
-pub const API_VERSION: u32 = 5;
+pub const API_VERSION: u32 = 6;
 
 /// The methods `quack-navd` serves.
 pub mod method {
@@ -87,13 +106,20 @@ pub mod method {
     /// One of robotd's skills, carried out as a job ([`super::ActParams`]). v5.
     pub const ACT: &str = "nav.act";
 
+    /// The running job held still for a holder ([`super::SuspendParams`]). v6.
+    pub const SUSPEND: &str = "nav.suspend";
+    /// A holder lets the job go ([`super::ResumeParams`]). v6.
+    pub const RESUME: &str = "nav.resume";
+
     /// Every method this version serves, in the order `nav.hello` lists them.
-    pub const ALL: [&str; 10] = [HELLO, CATALOG, CALL, KNOBS, RESTART, SUBSCRIBE, CLAIM, RELEASE, JOBS, ACT];
+    pub const ALL: [&str; 12] = [HELLO, CATALOG, CALL, KNOBS, RESTART, SUBSCRIBE, CLAIM, RELEASE, JOBS, ACT, SUSPEND, RESUME];
 }
 
 /// The event topics. v2.
 pub mod topic {
-    /// A job's state changed: `{state, kind, goal, reason, self_started}`.
+    /// A job's state changed: `{state, kind, goal, reason, self_started,
+    /// suspended}` — `state` `suspended` while something holds the job
+    /// still (v6), `suspended` then `{by: [{holder, why}], for_s}`.
     pub const JOB: &str = "job";
     /// At most once a second while a job runs: `{legs, refusals, target_distance_m, route_m}`.
     pub const JOB_PROGRESS: &str = "job.progress";
@@ -276,6 +302,24 @@ pub struct ActParams {
     pub skill: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<serde_json::Value>,
+}
+
+/// `nav.suspend`: who holds the running job still, and why (said in the
+/// status and the job event). The same holder asking again only changes
+/// the why. v6.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuspendParams {
+    pub holder: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
+/// `nav.resume`: the holder that lets the job go. v6.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResumeParams {
+    pub holder: String,
 }
 
 /// What a skew between the client's build and the daemon's means, for the

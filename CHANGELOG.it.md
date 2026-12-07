@@ -15,6 +15,16 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Misurato
 
+- **La navigazione cede il passo, misurato** (dal 2026-12-05 al
+  2026-12-07, branch `suspend` 2c2f4e3, gemello MuJoCo): interrotti da un
+  pad senza nome, dal sit o dal calcio di robotd, o da `nav.act`, 6 viaggi
+  su 6 sono arrivati e ogni esplorazione ha corso il suo tempo, 0 cessioni
+  false, posa da 1 a 20 cm dopo il rilascio. Contro `main` senza
+  interruzioni: ritrovarsi 20 contro 19 giuste su 24, 0 sbagliate in
+  entrambi; viaggi 48/48 e 0 cadute contro 47/48 e 2; risvegli 9 su 10
+  contro 10 su 10, quello sbagliato (10,2 m, casa_comune) una falsa
+  rilocalizzazione che `main` aveva già sullo stesso risveglio. Dettagli in
+  [docs/results.it.md](docs/results.it.md).
 - **Le registrazioni reali di Pollen, rimisurate a sessioni intere**
   (2026-12-04, `main` af20009, salone_jj s2 e s3, valutate dal `mtruth` di
   Pollen): trasporti reali ritrovati 1 su 10 contro i 5 del maploc di
@@ -29,6 +39,24 @@ carta, mai su una papera fisica; i dettagli sono in
   in [docs/results.it.md](docs/results.it.md).
 
 ### Aggiunto
+
+- **La navigazione cede il passo (API v6).** La navigazione è lo strato
+  più basso della papera: un pad, un'app, una skill o un daemon più in
+  alto prende il corpo sopra un viaggio o un'esplorazione in corso, e il
+  lavoro riprende dopo da dove la papera si trova, con la posizione
+  mantenuta per tutto il tempo. `nav.suspend {holder, why?}` /
+  `nav.resume {holder}` per un daemon che decide (una persona incontrata,
+  un gioco); `nav.act` qui durante un lavoro lo sospende per la skill; e
+  quack-navd cede da solo a un altro client che vede nello stream di
+  stato di robotd — un twist che non è suo (`legs`, compreso un pad
+  anonimo), una skill che non ha chiesto (`skill`) — e riprende dopo 3 s
+  di quiete (`QK_YIELD`, `QK_YIELD_QUIET_S`). Alla ripresa il percorso si
+  ripianifica, il budget di tempo si allunga del tempo trattenuto, e un
+  corpo rimasto seduto si rialza. Una seduta chiesta tramite quack-navd
+  mantiene la posizione. Un lavoro sospeso non viene mai abbandonato da
+  solo; uno stop lo termina. Lo stato del lavoro `suspended`,
+  `suspend`/`resume` in `quack-nav-client`. Vedi
+  [docs/protocol.it.md](docs/protocol.it.md).
 
 - **Un confronto sul gemello col mapper e l'esploratore di Pollen.**
   `scripts/twin/pollen/run1.sh` fa girare una casa da zero sul demone

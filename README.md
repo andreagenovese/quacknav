@@ -490,6 +490,17 @@ sweep only follows a job of ours; `robot.map_status`'s hint says so. A
 robotd before 0.21 never reports the switch, and nothing changes there
 (the module `quack-nav/src/autonomy.rs`).
 
+**Navigation gives way.** Walking somewhere is never the duck's first
+concern. Another client that drives the legs (a pad, an app) or runs a
+skill on robotd while a journey or an exploration runs suspends it, and
+the job goes on 3 s after the other has let go, from wherever the duck
+then stands: the route planned again, the pose kept all along. A higher
+daemon can do the same on purpose (`nav.suspend` / `nav.resume`, say for
+a person it recognised), and a skill asked through `nav.act` during a job
+suspends it for the skill. `QK_YIELD=off` turns the implicit part off
+([docs/protocol.md](docs/protocol.md), v6; the module
+`quack-nav/src/others.rs`).
+
 ### The walk
 
 quack-nav needs to know which walking policy robotd runs,

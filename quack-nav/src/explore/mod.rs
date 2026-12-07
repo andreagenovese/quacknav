@@ -91,6 +91,13 @@ pub trait Body {
         let _ = secs;
         Err("no head to pose".into())
     }
+    /// A body left sitting by a skill (robotd's policy label `sit`, not a
+    /// fall): stood up with `sit_toggle`, watched until it walks or stands
+    /// again. True when it rose. A job resumed after a suspension needs its
+    /// legs, and a sit does not end by itself as a fall's get-up does.
+    fn rise_if_sitting(&mut self) -> bool {
+        false
+    }
     /// The newest map frame, if any.
     fn frame(&self) -> Option<MapFrame>;
     /// Whether the map's pose can be planned on (tracking, not seated).
@@ -126,8 +133,43 @@ impl Body for Robot {
         use duck_ipc_proto::{Call, MoveParams};
         quack_duck::body::notify(&mut self.control, &Call::RobotMove(MoveParams { vx: 0.0, vy: 0.0, vyaw: 0.0 }))
     }
+    fn rise_if_sitting(&mut self) -> bool {
+        // A skill of ours: its labels are not another client's (see `others`).
+        crate::others::acting(|| {
+            use duck_ipc_proto::{Call, DoParams};
+            let Some(cliff) = self.places.cliff.clone() else { return false };
+            if cliff.snapshot().policy.as_deref() != Some("sit") {
+                return false;
+            }
+            tracing::info!("the job resumes on a body left sitting: sit_toggle to stand it up");
+            match quack_duck::body::request(&mut self.control, &Call::RobotDo(DoParams { skill: "sit_toggle".into() })) {
+                Ok(r) if r.error.is_none() => {}
+                Ok(r) => {
+                    tracing::warn!(error = ?r.error.map(|e| e.message), "robotd refused sit_toggle to stand the duck up");
+                    return false;
+                }
+                Err(e) => {
+                    tracing::warn!(e, "sit_toggle to stand the duck up was not sent");
+                    return false;
+                }
+            }
+            let until = Instant::now() + RISE_WAIT;
+            while Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(200));
+                if cliff.snapshot().policy.as_deref().is_some_and(|l| l == "walk" || l == "stand") {
+                    return true;
+                }
+            }
+            tracing::warn!("the duck did not stand up within {:?}", RISE_WAIT);
+            false
+        })
+    }
     fn look_down(&mut self, secs: f64) -> Result<(), String> {
         use duck_ipc_proto::{Call, HeadParams, LookParams};
+        // The head of a suspended job is someone else's.
+        if self.places.explore.is_suspended() {
+            return Err(SUSPENDED.into());
+        }
         // The floor `LOOK_AHEAD_M` ahead, in the trunk frame (its origin is
         // about 0.12 m above the floor); robotd solves the head's IK. A
         // request, not a notification: robotd's notification path applies
@@ -418,6 +460,10 @@ pub struct ExploreStatus {
     /// starts moving it on its own again in this power-on until a job is
     /// asked for. Filled in by [`ExploreHandle::status`].
     pub stopped_by_user: bool,
+    /// A running job something else holds still (see
+    /// [`ExploreHandle::suspend`]): who and why, and since how long.
+    /// Filled in by [`ExploreHandle::status`].
+    pub suspended: Option<(Vec<(String, String)>, f64)>,
 }
 
 /// What `explore.reason` says once the user stopped the duck's own motion.
@@ -452,6 +498,7 @@ impl Default for ExploreStatus {
             questions_asked: 0,
             self_started: None,
             stopped_by_user: false,
+            suspended: None,
         }
     }
 }
@@ -491,8 +538,15 @@ impl ExploreStatus {
                 .duration_since(s)
                 .as_secs()
         });
+        // A suspended job is still the job (its thread waits, the
+        // frontiers and the books it holds stay): said as "suspended" to
+        // the callers, "running" inside.
+        let state = match (&self.suspended, self.state) {
+            (Some(_), State::Running) => "suspended",
+            _ => self.state.as_str(),
+        };
         json!({
-            "state": self.state.as_str(),
+            "state": state,
             "reason": self.reason.as_ref().or(self.self_started.as_ref()),
             "elapsed_s": elapsed,
             "legs": self.legs,
@@ -515,6 +569,10 @@ impl ExploreStatus {
             // why, in `reason` while the job has no reason of its own.
             "self_started": self.self_started.is_some(),
             "stopped_by_user": self.stopped_by_user,
+            "suspended": self.suspended.as_ref().map(|(by, for_s)| json!({
+                "by": by.iter().map(|(who, why)| json!({"holder": who, "why": why})).collect::<Vec<_>>(),
+                "for_s": (for_s * 10.0).round() / 10.0,
+            })),
         })
     }
 }
@@ -553,10 +611,43 @@ pub struct ExploreHandle {
     /// Something moved when [`ExploreHandle::halt`] held it: the stop's
     /// answer says so even when the motion has wound down by then.
     halted_busy: Arc<AtomicBool>,
+    /// Who holds the running job still (see [`ExploreHandle::suspend`]).
+    /// Shared with the job's own handle, so a leg in flight sees it.
+    suspension: Arc<Mutex<Suspension>>,
     /// A running job's own handle ([`ExploreHandle::child`]): its moves are
     /// the job's, not a caller's.
     child: bool,
 }
+
+/// A running job held still: navigation is the lowest layer of the duck
+/// (the user's, 2026-12-04) — a skill, a person's game, a gamepad, another
+/// daemon's interaction take the body, and the job waits, then goes on
+/// from wherever the duck then stands.
+#[derive(Default)]
+struct Suspension {
+    /// Who holds it, and why; the job resumes once none does.
+    holders: Vec<(String, String)>,
+    /// Since when, while held.
+    since: Option<Instant>,
+    /// The time held, every suspension of this job summed: the job's
+    /// budgets are its walking time, not the time it waited.
+    total: Duration,
+    /// How many suspensions ended: the job replans after each.
+    ended: u32,
+    /// The last one ended by a stop, not a resume: the job ends too.
+    stopped: bool,
+    /// A suspension ended and the body may have been left sitting: the
+    /// job's next leg stands it up first, wherever in a step it resumes.
+    rise_owed: bool,
+}
+
+/// How long a body stood up after a sit has to walk or stand again
+/// ([`Body::rise_if_sitting`]); robotd's rise takes about 2–3 s.
+const RISE_WAIT: Duration = Duration::from_secs(10);
+
+/// What a leg of a suspended job answers: it did not walk, or stopped at
+/// once; the job replans from where the duck stands once resumed.
+pub const SUSPENDED: &str = "suspended: the leg was left; the job goes on from where the duck stands once resumed";
 
 /// Where the drops of each saved map are kept, and which map is live.
 /// A map from the library shows floor where the stairwell is — the
@@ -811,6 +902,8 @@ impl ExploreHandle {
     pub fn status(&self) -> ExploreStatus {
         let mut s = self.status.lock().expect("explore status poisoned").clone();
         s.stopped_by_user = self.held();
+        let sus = self.suspension.lock().expect("suspension poisoned");
+        s.suspended = sus.since.map(|t| (sus.holders.clone(), t.elapsed().as_secs_f64()));
         s
     }
 
@@ -838,7 +931,7 @@ impl ExploreHandle {
     /// A running job's own handle: idle (its steps are not refused as
     /// "somebody else drives"), the user's stop shared.
     pub fn child(&self) -> Self {
-        Self { held: self.held.clone(), head_lent: self.head_lent.clone(), child: true, ..Self::default() }
+        Self { held: self.held.clone(), head_lent: self.head_lent.clone(), suspension: self.suspension.clone(), child: true, ..Self::default() }
     }
 
     /// Whether this is a job's own handle (see [`ExploreHandle::child`]).
@@ -909,6 +1002,7 @@ impl ExploreHandle {
     pub fn user_stop(&self) -> bool {
         self.stop.store(true, Ordering::Relaxed);
         self.held.store(true, Ordering::Relaxed);
+        self.end_suspension_by_stop();
         let mut s = self.status.lock().expect("explore status poisoned");
         let moving = matches!(s.state, State::Running | State::Relocalizing | State::Searching);
         let busy = self.halted_busy.swap(false, Ordering::Relaxed) || moving;
@@ -950,6 +1044,7 @@ impl ExploreHandle {
         let (busy, why) = (self.busy(), self.self_started());
         self.stop.store(true, Ordering::Relaxed);
         self.held.store(true, Ordering::Relaxed);
+        self.end_suspension_by_stop();
         if busy {
             self.halted_busy.store(true, Ordering::Relaxed);
         }
@@ -1016,6 +1111,124 @@ impl ExploreHandle {
 
     pub fn request_stop(&self) {
         self.stop.store(true, Ordering::Relaxed);
+        self.end_suspension_by_stop();
+    }
+
+    /// Hold the running job still for `holder`, because `why`: a leg in
+    /// flight ends within a tick (one zero twist), none starts, the
+    /// mapper's sweep leaves the head; the job's thread waits with all it
+    /// knows. Several may hold it at once; it resumes when the last lets
+    /// go ([`ExploreHandle::resume`]). Only a running job — a journey or an
+    /// exploration — for now: the homecoming's search and the
+    /// relocalization before a job are the duck finding itself, and a stop
+    /// is what ends them. `Ok(true)` when this holder is new.
+    pub fn suspend(&self, holder: &str, why: &str) -> Result<bool, String> {
+        let state = self.status.lock().expect("explore status poisoned").state;
+        match state {
+            State::Running => {}
+            State::Relocalizing | State::Searching => {
+                return Err(format!("the duck is {} on its own, not on a job: only a running journey or exploration can be suspended (a stop ends this)", state.as_str()));
+            }
+            _ => return Err("no job runs: nothing to suspend".into()),
+        }
+        let mut s = self.suspension.lock().expect("suspension poisoned");
+        if let Some(h) = s.holders.iter_mut().find(|(who, _)| who == holder) {
+            h.1 = why.to_string();
+            return Ok(false);
+        }
+        s.holders.push((holder.to_string(), why.to_string()));
+        if s.since.is_none() {
+            s.since = Some(Instant::now());
+            s.stopped = false;
+            tracing::info!(holder, why, "the job is suspended: the body is someone else's for now");
+        } else {
+            tracing::info!(holder, why, held_by = s.holders.len(), "the job stays suspended, one more holder");
+        }
+        Ok(true)
+    }
+
+    /// `holder` lets the job go: it resumes once nobody holds it. True
+    /// when `holder` held it.
+    pub fn resume(&self, holder: &str) -> bool {
+        let mut s = self.suspension.lock().expect("suspension poisoned");
+        let before = s.holders.len();
+        s.holders.retain(|(who, _)| who != holder);
+        if s.holders.len() == before {
+            return false;
+        }
+        if s.holders.is_empty()
+            && let Some(t) = s.since.take()
+        {
+            s.total += t.elapsed();
+            s.ended += 1;
+            s.rise_owed = true;
+            tracing::info!(holder, held_s = format!("{:.1}", t.elapsed().as_secs_f64()), "the job resumes from where the duck stands");
+        }
+        true
+    }
+
+    /// A suspension ended since the last ask: stand a sitting body up
+    /// before the job's next leg (once).
+    pub fn take_rise_owed(&self) -> bool {
+        std::mem::take(&mut self.suspension.lock().expect("suspension poisoned").rise_owed)
+    }
+
+    /// A stop while suspended: the holders forgotten, the job ends.
+    fn end_suspension_by_stop(&self) {
+        let mut s = self.suspension.lock().expect("suspension poisoned");
+        s.holders.clear();
+        if let Some(t) = s.since.take() {
+            s.total += t.elapsed();
+            s.ended += 1;
+            s.stopped = true;
+        }
+    }
+
+    /// A job marked running with no thread, for the tests of what a
+    /// suspension does to the legs.
+    #[cfg(test)]
+    pub fn running_for_test(&self) {
+        self.update(|s| s.state = State::Running);
+    }
+
+    /// Whether the job is held still right now.
+    /// `holder` holds the job suspended now.
+    pub fn holds(&self, holder: &str) -> bool {
+        self.suspension.lock().expect("suspension poisoned").holders.iter().any(|(who, _)| who == holder)
+    }
+
+    pub fn is_suspended(&self) -> bool {
+        self.suspension.lock().expect("suspension poisoned").since.is_some()
+    }
+
+    /// How many suspensions ended, and the time they held the job: a job
+    /// compares them with what it saw last to replan and to stretch its
+    /// budgets ([`Job::after_suspension`]).
+    pub fn suspensions(&self) -> (u32, Duration) {
+        let s = self.suspension.lock().expect("suspension poisoned");
+        (s.ended, s.total)
+    }
+
+    /// A leg of the job's, about to walk or cut short: while the job is
+    /// suspended, wait (`sleep`), then `Err` — [`SUSPENDED`] once resumed,
+    /// the user's hold or a stop's word when that ended it. `Ok(())` when
+    /// nothing holds it.
+    pub fn wait_out_suspension(&self, mut sleep: impl FnMut(Duration)) -> Result<(), String> {
+        if !self.is_suspended() {
+            return Ok(());
+        }
+        loop {
+            if self.held() {
+                return Err("stopped by the user while suspended".into());
+            }
+            {
+                let s = self.suspension.lock().expect("suspension poisoned");
+                if s.since.is_none() {
+                    return Err(if s.stopped { "stopped while suspended".into() } else { SUSPENDED.into() });
+                }
+            }
+            sleep(Duration::from_millis(100));
+        }
     }
 
     /// The pending question, cleared — whoever takes it asks it.
@@ -1114,6 +1327,7 @@ impl ExploreHandle {
             lanes = s.lanes.clone();
         }
         self.stop.store(false, Ordering::Relaxed);
+        *self.suspension.lock().expect("suspension poisoned") = Suspension::default();
         let control = Control::connect(robotd_socket).map_err(|e| {
             self.finish(State::Failed, format!("robotd unreachable: {e}"));
             format!("robotd unreachable: {e}")
@@ -1155,6 +1369,7 @@ impl ExploreHandle {
     }
 
     fn finish(&self, state: State, reason: String) {
+        *self.suspension.lock().expect("suspension poisoned") = Suspension::default();
         let mut s = self.status.lock().expect("explore status poisoned");
         s.state = state;
         s.self_started = None;
@@ -1563,6 +1778,9 @@ pub struct Job {
     /// was planned, and the books' size then (see `KEEP_ROUTE_S`).
     kept_route: Option<(Vec<(f64, f64)>, Vec<(f64, f64)>, Instant, usize)>,
     lost_since: Option<Instant>,
+    /// The suspensions this job has seen end, and the time they held it
+    /// (see [`Job::after_suspension`]).
+    suspensions_seen: (u32, Duration),
     /// "Sealed in" recoveries in this job (see `unseal`).
     stuck: u32,
     /// When and where the last one was counted: another counts only
@@ -1699,6 +1917,7 @@ impl Job {
             goal_confirmed: false,
             kept_route: None,
             lost_since: None,
+            suspensions_seen: (0, Duration::ZERO),
             stuck: 0,
             last_unseal: None,
             global_forgets: 0,
@@ -1759,9 +1978,41 @@ impl Job {
         }
     }
 
+    /// At the top of the job's loops: while the job is suspended
+    /// ([`ExploreHandle::suspend`]), stand aside — one zero twist, then
+    /// wait — and once a suspension has ended, go on from where the duck
+    /// stands: the route forgotten (it is planned again from the pose
+    /// now), the lost clock restarted, and the budget stretched by the time
+    /// held, which was nobody's walking. `Some(held)` after a suspension;
+    /// the caller starts its pass again.
+    fn after_suspension(&mut self, handle: &ExploreHandle, robot: &mut dyn Body) -> Option<Duration> {
+        if handle.is_suspended() {
+            let _ = robot.stop();
+            while handle.is_suspended() && !handle.stop.load(Ordering::Relaxed) {
+                robot.sleep(WAIT);
+            }
+        }
+        let now = handle.suspensions();
+        if now == self.suspensions_seen {
+            return None;
+        }
+        let held = now.1.saturating_sub(self.suspensions_seen.1);
+        self.suspensions_seen = now;
+        if !handle.stop.load(Ordering::Relaxed) && handle.take_rise_owed() && robot.rise_if_sitting() {
+            tracing::info!("the duck stood up from the sit the suspension left it in");
+        }
+        self.started += held;
+        self.kept_route = None;
+        self.lost_since = None;
+        let pose = robot.frame().map(|f| f.pose());
+        tracing::info!(held_s = format!("{:.1}", held.as_secs_f64()), pose = ?pose, "the job goes on after a suspension, planned again from where the duck stands");
+        Some(held)
+    }
+
     pub fn run(&mut self, handle: &ExploreHandle, robot: &mut dyn Body) -> (State, String) {
         // A journey runs its own loop (see `navigate.rs`), none of the
         // explorer's rules below.
+        self.suspensions_seen = handle.suspensions();
         if self.goal.is_some() {
             return self.run_journey(handle, robot);
         }
@@ -1774,6 +2025,9 @@ impl Job {
             turn_began = robot.now();
             if handle.stop.load(Ordering::Relaxed) {
                 return (State::Stopped, "stopped on request".into());
+            }
+            if self.after_suspension(handle, robot).is_some() {
+                continue;
             }
             if (robot.now() - self.started).as_secs_f64() > self.max_s {
                 return (
@@ -2585,4 +2839,67 @@ fn a_new_job_inherits_the_drops_and_the_trail() {
         assert!(job.local.iter().any(|(_, r)| *r == OBSTACLE_RADIUS_M));
     }
 
+
+    /// A running job is held still by holders and resumes when the last
+    /// lets go; each suspension that ends is counted with its time, for the
+    /// job to replan and stretch its budget; a stop ends a suspension and
+    /// says so to a leg waiting it out; nothing but a running job can be
+    /// suspended.
+    #[test]
+    fn a_job_is_suspended_by_holders_and_resumes_when_the_last_lets_go() {
+        let h = ExploreHandle::new();
+        assert!(h.suspend("game", "a ball").unwrap_err().contains("no job runs"));
+        h.update(|s| s.state = State::Searching);
+        assert!(h.suspend("game", "a ball").unwrap_err().contains("only a running journey or exploration"));
+        h.update(|s| s.state = State::Running);
+        assert_eq!(h.suspensions(), (0, Duration::ZERO));
+        assert!(h.suspend("game", "a ball").unwrap());
+        assert!(!h.suspend("game", "the ball again").unwrap(), "the same holder only changes the why");
+        assert!(h.suspend("face", "a person").unwrap());
+        let st = h.status().to_json();
+        assert_eq!(st["state"], "suspended");
+        assert_eq!(st["suspended"]["by"][0]["why"], "the ball again");
+        assert_eq!(st["suspended"]["by"][1]["holder"], "face");
+        assert!(h.busy(), "a suspended job is still the job");
+        std::thread::sleep(Duration::from_millis(30));
+        assert!(h.resume("game"));
+        assert!(h.is_suspended(), "another holder holds it");
+        assert!(!h.resume("game"), "already let go");
+        assert!(!h.take_rise_owed(), "nothing ended yet");
+        assert!(h.resume("face"));
+        assert!(!h.is_suspended());
+        assert!(h.take_rise_owed(), "the next leg stands a sitting body up");
+        assert!(!h.take_rise_owed(), "once");
+        let (ended, held) = h.suspensions();
+        assert_eq!(ended, 1);
+        assert!(held >= Duration::from_millis(30), "{held:?}");
+        assert_eq!(h.status().to_json()["state"], "running");
+        assert!(h.status().to_json()["suspended"].is_null());
+
+        // A leg of the job's own (its child handle) waits a suspension out,
+        // and is left: the job plans again from where the duck stands.
+        let child = h.child();
+        assert_eq!(child.wait_out_suspension(|_| panic!("nothing to wait for")), Ok(()));
+        h.suspend("game", "a ball").unwrap();
+        let waiter = std::thread::spawn({
+            let child = child.clone();
+            move || child.wait_out_suspension(std::thread::sleep)
+        });
+        std::thread::sleep(Duration::from_millis(150));
+        assert!(!waiter.is_finished(), "the leg waits while suspended");
+        h.resume("game");
+        assert_eq!(waiter.join().unwrap(), Err(SUSPENDED.to_string()));
+
+        // A stop while suspended: the holders forgotten, the leg told.
+        h.suspend("game", "a ball").unwrap();
+        let waiter = std::thread::spawn({
+            let child = child.clone();
+            move || child.wait_out_suspension(std::thread::sleep)
+        });
+        std::thread::sleep(Duration::from_millis(150));
+        h.request_stop();
+        assert!(!h.is_suspended());
+        assert_eq!(waiter.join().unwrap(), Err("stopped while suspended".to_string()));
+        assert_eq!(h.suspensions().0, 3);
+    }
 }
