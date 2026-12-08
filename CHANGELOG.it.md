@@ -15,6 +15,20 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Misurato
 
+- **Anche la ricerca di sé cede il passo, misurato** (2026-12-08, branch
+  `suspend-search` 24a2708, gemello MuJoCo): la ricerca del ritorno a casa
+  in casa_comune interrotta da un pad, dal sit o dal calcio di robotd, da
+  `nav.suspend`, da `nav.act` o da una mossa a mano dentro una trattenuta:
+  11 risvegli su 14 ritrovati contro 9 dello stesso codice senza il branch,
+  0 sbagliati e 0 cadute in entrambi, ogni trattenuta dall'holder atteso, 0
+  cessioni false; una mossa a mano non ferma più la ricerca (2 ritrovati
+  contro 2 mai) e un sit con `nav.act` si rialza e continua a cercare (2
+  rinunce su `main`). Contro `main` senza interruzioni: ritrovarsi 20
+  contro 18 giuste su 24, 0 sbagliate in entrambi; viaggi 48/48 in
+  entrambi, 4 cadute contro 1 (tutte rialzate; l'A/B precedente le aveva al
+  contrario); risvegli 7 contro 8 su 10, 0 sbagliati, ogni rinuncia la
+  ricerca intera di casa_comune senza niente trattenuto. Dettagli in
+  [docs/results.it.md](docs/results.it.md).
 - **La navigazione cede il passo, misurato** (dal 2026-12-05 al
   2026-12-07, branch `suspend` 2c2f4e3, gemello MuJoCo): interrotti da un
   pad senza nome, dal sit o dal calcio di robotd, o da `nav.act`, 6 viaggi

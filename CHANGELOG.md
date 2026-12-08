@@ -13,6 +13,19 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Measured
 
+- **The duck's own search gives way, measured** (2026-12-08, branch
+  `suspend-search` 24a2708, MuJoCo twin): the homecoming's search in
+  casa_comune interrupted by a pad, robotd's own sit or kick, `nav.suspend`,
+  `nav.act` or a move by hand inside a hold: 11 of 14 wakes found against 9
+  for the same code without the branch, 0 wrong and 0 falls in both, every
+  hold by the holder expected, 0 false yields; a move by hand no longer
+  stops the search (2 found against 2 never) and a sit through `nav.act`
+  rises and searches on (2 stand-downs on `main`). Against `main` with no
+  interruption: finding itself 20 against 18 of 24 right, 0 wrong in both;
+  journeys 48/48 in both, 4 falls against 1 (all got up; the previous A/B
+  had them the other way round); wakes 7 against 8 of 10, 0 wrong, every
+  stand-down casa_comune's full search with nothing held. Details in
+  [docs/results.md](docs/results.md).
 - **Navigation gives way, measured** (2026-12-05/07, branch `suspend`
   2c2f4e3, MuJoCo twin): interrupted by a nameless pad, robotd's own sit or
   kick, or `nav.act`, 6 of 6 journeys arrived and every exploration ran its

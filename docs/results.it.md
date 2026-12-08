@@ -2241,6 +2241,64 @@ senza il branch (10,25 m dopo 561 s). È una falsa rilocalizzazione che
 `main` ha già, rara: 2 dei 1146 risvegli registrati finora sul gemello sono
 finiti oltre 1 m in casa_comune, entrambi questo. Resta aperta.
 
+### Anche la ricerca di sé cede il passo: le prove e l'A/B contro main (2026-12-08)
+
+Branch `suspend-search` (24a2708) sul gemello MuJoCo, robotd 0.17.6, BAM +
+gioco, velstand. Prima le interruzioni: risvegli da casa in casa_comune su
+una mappa salvata, la ricerca del ritorno a casa interrotta dopo 20 s. Le
+interruzioni erano: nessuna, un pad senza nome che guida robotd
+direttamente, un sit o un calcio chiesti direttamente a robotd, una
+trattenuta con `nav.suspend`, un sit con `nav.act`, e una mossa a mano
+(`robot.move`) dentro una trattenuta. Due giri per ciascuna, gli slot che
+scambiano i bracci, contro lo stesso codice senza il branch (`main`
+9a93caf).
+
+| | `main` | `suspend-search` |
+|---|---|---|
+| risvegli ritrovati, 14 | 9 | 11 |
+| sbagliati, cadute | 0, 0 | 0, 0 |
+| una mossa a mano dentro una trattenuta, 2 | 2 mai ritrovati (la mossa ha fermato la ricerca; 1200 s) | 2 ritrovati, 80 e 300 s |
+| un sit con `nav.act`, 2 | 2 rinunce (passi rifiutati da seduta) | 2 rialzate in circa 1 s, la ricerca è andata avanti |
+| una trattenuta con `nav.suspend`, 2 | rifiutata (nessun job); 1 ritrovato, 1 rinuncia | 2 trattenute, ritrovati in 140 e 115 s |
+
+Sul branch ogni interruzione è stata tenuta dall'holder atteso (`legs` per
+il pad, `skill` per il sit e il calcio di robotd, `trial` per la trattenuta
+e la mano, `nav.act` per il sit) e lo stato è passato searching →
+suspended → searching; nessuna cessione falsa. I tre risvegli del branch
+finiti in rinuncia (nessuna interruzione al giro 2, i due sit di `nav.act`
+dopo la rialzata) hanno corso tutto il loro tempo senza niente trattenuto;
+tutti e tre portano la firma nota di casa_comune, una candidata di
+rilocalizzazione scartata come non giudicabile, che `main` mostra su
+risvegli suoi.
+
+Lungo la strada si sono trovati e corretti due difetti: svegliata seduta,
+l'etichetta `sit` del corpo stesso all'inizio della ricerca veniva presa per
+la skill di un altro client (ora un'etichetta già presente prima che
+qualcosa di nostro giri è del corpo); e la ricerca all'inizio aspettava una
+trattenuta col robot condiviso bloccato, così lo stato non diceva mai
+`suspended` e una mossa a mano avrebbe aspettato (ora i tratti della
+ricerca tornano subito e lei aspetta senza bloccarlo).
+
+Poi l'A/B senza alcuna interruzione, contro `main` (9a93caf): due gemelli
+alla volta, gli slot che scambiano i bracci per casa, gli stessi banchi di
+prima.
+
+| | `main` | `suspend-search` |
+|---|---|---|
+| ritrovarsi dopo un trasporto, una caduta o entrambi, 24 prove | 18 giuste, 0 sbagliate, 2 mai, 4 finite a terra | 20 giuste, 0 sbagliate, 0 mai, 4 finite a terra |
+| viaggi, 48 (casa_ingombra, casa_arredata) | 48/48, 1 caduta | 48/48, 4 cadute, nessuna finita a terra |
+| risvegli da casa su una mappa salvata, 20 (casa_comune, casa_ingombra) | 8 ritrovati, 0 sbagliati, 2 rinunce | 7 ritrovati, 0 sbagliati, 3 rinunce |
+
+Nessun log dei due bracci ha una cessione, una sospensione o un avviso su
+un altro client. Ogni rinuncia, in entrambi i bracci, è di casa_comune e ha
+corso tutta la ricerca (da 977 a 982 s) senza niente trattenuto;
+casa_ingombra si è ritrovata 4 su 4 in entrambi. Le cadute sono dei viaggi
+di casa_ingombra (camera due volte, cucina due volte), ciascuna si è
+rialzata ed è arrivata; il percorso dei viaggi non cambia quando niente
+trattiene la papera, e l'A/B precedente sulla stessa casa le aveva al
+contrario (`main` 2, `suspend` 0). Né le rinunce né le cadute si leggono
+come del branch; le rinunce di casa_comune restano aperte.
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen ci ritroviamo dopo 1 trasporto su
