@@ -64,7 +64,10 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   the pose. A suspended job is never abandoned on its own; a stop ends
   it. The duck's own search for itself (the homecoming at boot, the
   relocalisation before a job) is held the same way and searches on
-  afterwards; a move by hand while suspended stops nothing. The job state
+  afterwards; a move by hand while suspended stops nothing. Another
+  client steering the head is not fought for it: a look at the floor
+  ahead before a step holds the job under `head` until a look takes, and
+  steps on floor the map knows go on. The job state
   `suspended`, `quack-nav-client` `suspend`/`resume`.
   See [docs/protocol.md](docs/protocol.md).
 

@@ -525,7 +525,10 @@ lasciato, da dove la papera si trova: il percorso ripianificato, la
 posizione mantenuta per tutto il tempo. Un daemon più in alto può fare lo
 stesso apposta (`nav.suspend` / `nav.resume`, per esempio per una persona
 che ha riconosciuto), e una skill chiesta con `nav.act` durante un lavoro
-lo sospende per la skill. `QK_YIELD=off` spegne la parte implicita
+lo sospende per la skill. A un altro client che guida la testa la testa
+non si contende: uno sguardo al pavimento prima di un passo aspetta che sia
+libera, mentre la camminata sul pavimento che la mappa conosce va avanti.
+`QK_YIELD=off` spegne la parte implicita
 ([docs/protocol.it.md](docs/protocol.it.md), v6; il modulo
 `quack-nav/src/others.rs`).
 

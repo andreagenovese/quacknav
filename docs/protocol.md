@@ -115,8 +115,16 @@ Three ways in:
   `QK_YIELD_QUIET_S` (3 s) with nothing foreign seen; `QK_YIELD=off` turns this off. A pad
   connected and idle keeps sending zero twists when the duck's own autonomous mode is off; that
   cuts the walk without driving it, so it does not suspend the job: `robot.map_status`'s hint says
-  so instead. Who moves the head is not watched: robotd publishes the head after its limits and
-  without a sender.
+  so instead.
+- **The head**: robotd publishes the head with no sender, and its own look-around moves it while
+  nobody steers, so the stream alone cannot say whose it is. quack-navd asks for the head only
+  for a look at the floor ahead before a step onto floor the map does not vouch for; it then
+  reads the head robotd publishes. If another client's next command undid the look, the job is
+  suspended under the holder `head` before that step: the head is not fought for, and nothing is
+  handed back. It asks again every 3 s (one command, undone at once while the other steers) and
+  goes on once the look takes. Steps on floor the map knows need no look and are not held. A
+  head another client posed once and then left is taken back by the next look, as robotd's own
+  look-around takes it after 2 s of nobody steering. With `QK_YIELD=off` the head is not read.
 
 ## A client in Rust
 

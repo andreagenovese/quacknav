@@ -71,7 +71,11 @@ carta, mai su una papera fisica; i dettagli sono in
   solo; uno stop lo termina. La ricerca di sé della papera (il ritorno a
   casa all'accensione, la rilocalizzazione prima di un lavoro) si
   trattiene allo stesso modo e poi continua a cercare; una mossa a mano
-  durante la sospensione non ferma niente. Lo stato del lavoro `suspended`,
+  durante la sospensione non ferma niente. A un altro client che guida la
+  testa la testa non si contende: uno sguardo al pavimento prima di un
+  passo trattiene il lavoro sotto `head` finché lo sguardo riesce, e i
+  passi sul pavimento che la mappa conosce vanno avanti. Lo stato del
+  lavoro `suspended`,
   `suspend`/`resume` in `quack-nav-client`. Vedi
   [docs/protocol.it.md](docs/protocol.it.md).
 

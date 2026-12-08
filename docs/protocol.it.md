@@ -120,8 +120,17 @@ Tre modi:
   chiesta da quack-navd. Ognuno lascia dopo `QK_YIELD_QUIET_S` (3 s) senza nulla di estraneo;
   `QK_YIELD=off` lo spegne. Un pad collegato e fermo continua a mandare twist a zero quando la
   modalità autonoma della papera è spenta; questo taglia la camminata senza guidarla, quindi non
-  sospende il job: lo dice invece il suggerimento di `robot.map_status`. Chi muove la testa non
-  è sorvegliato: robotd pubblica la testa dopo i suoi limiti e senza mittente.
+  sospende il job: lo dice invece il suggerimento di `robot.map_status`.
+- **La testa**: robotd pubblica la testa senza mittente, e il suo sguardo intorno la muove quando
+  nessuno la guida, quindi lo stream da solo non dice di chi è. quack-navd chiede la testa solo
+  per uno sguardo al pavimento davanti, prima di un passo su un pavimento di cui la mappa non è
+  sicura; poi legge la testa che robotd pubblica. Se il comando successivo di un altro client ha
+  annullato lo sguardo, il job si sospende sotto l'holder `head` prima di quel passo: la testa non
+  si contende e non si riporta al centro. Richiede ogni 3 s (un comando, annullato subito finché
+  l'altro guida) e prosegue quando lo sguardo riesce. I passi sul pavimento che la mappa conosce
+  non chiedono lo sguardo e non si fermano. Una testa che un altro client ha posato una volta e
+  poi lasciato viene ripresa dallo sguardo successivo, come la riprende lo sguardo intorno di
+  robotd dopo 2 s in cui nessuno la guida. Con `QK_YIELD=off` la testa non si legge.
 
 ## Un client in Rust
 

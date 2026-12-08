@@ -127,6 +127,10 @@ and gives way.
 5. The duck's own search for itself (the homecoming at boot, the relocalisation before a job) is
    held the same way: it waits between steps and looks again afterwards, its time stretched by the
    time held. A move by hand while suspended is obeyed and stops nothing.
+6. The head is yielded alone: robotd publishes it with no sender and moves it itself when nobody
+   steers, so only a look at the floor ahead checks whether it took the head. If another client's
+   command undid it, the job holds under `head` before that step and asks again every 3 s; the
+   walk on floor the map knows goes on meanwhile.
 
 See [protocol.md](../protocol.md) (v6) for the wire.
 
