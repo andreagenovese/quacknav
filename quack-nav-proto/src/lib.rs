@@ -62,7 +62,9 @@
 //! it knows — and [`method::RESUME`] lets it go; with no holder left the
 //! job goes on from wherever the duck then stands, its route planned
 //! again and its time budget stretched by the time held. A stop ends a
-//! suspended job as any other. `nav.act` with no walk (`at` absent or
+//! suspended job as any other. The duck's own search for itself (the
+//! homecoming at boot, the relocalisation before a job) is held the same
+//! way and searches on afterwards. `nav.act` with no walk (`at` absent or
 //! `"here"`) during a job suspends it for the skill and resumes it after.
 //! The status's `explore.state` reads `suspended` meanwhile, with
 //! `explore.suspended` `{by: [{holder, why}], for_s}`; the [`topic::JOB`]
@@ -304,7 +306,7 @@ pub struct ActParams {
     pub at: Option<serde_json::Value>,
 }
 
-/// `nav.suspend`: who holds the running job still, and why (said in the
+/// `nav.suspend`: who holds the running job (or the duck's own search) still, and why (said in the
 /// status and the job event). The same holder asking again only changes
 /// the why. v6.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

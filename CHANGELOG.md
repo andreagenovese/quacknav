@@ -49,7 +49,10 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   the route is planned again, the time budget stretched by the time held,
   and a body left sitting stood up. A sit asked through quack-navd keeps
   the pose. A suspended job is never abandoned on its own; a stop ends
-  it. The job state `suspended`, `quack-nav-client` `suspend`/`resume`.
+  it. The duck's own search for itself (the homecoming at boot, the
+  relocalisation before a job) is held the same way and searches on
+  afterwards; a move by hand while suspended stops nothing. The job state
+  `suspended`, `quack-nav-client` `suspend`/`resume`.
   See [docs/protocol.md](docs/protocol.md).
 
 - **A twin comparison with Pollen's own mapper and explorer.**

@@ -54,7 +54,10 @@ carta, mai su una papera fisica; i dettagli sono in
   ripianifica, il budget di tempo si allunga del tempo trattenuto, e un
   corpo rimasto seduto si rialza. Una seduta chiesta tramite quack-navd
   mantiene la posizione. Un lavoro sospeso non viene mai abbandonato da
-  solo; uno stop lo termina. Lo stato del lavoro `suspended`,
+  solo; uno stop lo termina. La ricerca di sé della papera (il ritorno a
+  casa all'accensione, la rilocalizzazione prima di un lavoro) si
+  trattiene allo stesso modo e poi continua a cercare; una mossa a mano
+  durante la sospensione non ferma niente. Lo stato del lavoro `suspended`,
   `suspend`/`resume` in `quack-nav-client`. Vedi
   [docs/protocol.it.md](docs/protocol.it.md).
 

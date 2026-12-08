@@ -519,8 +519,8 @@ non riporta mai l'interruttore, e lì non cambia niente (il modulo
 
 **La navigazione cede il passo.** Andare da qualche parte non è mai la
 prima cosa per la papera. Un altro client che guida le gambe (un gamepad,
-un'app) o esegue una skill su robotd mentre è in corso un viaggio o
-un'esplorazione lo sospende, e il lavoro riprende 3 s dopo che l'altro ha
+un'app) o esegue una skill su robotd mentre è in corso un viaggio,
+un'esplorazione o la ricerca di sé all'accensione lo sospende, e riprende 3 s dopo che l'altro ha
 lasciato, da dove la papera si trova: il percorso ripianificato, la
 posizione mantenuta per tutto il tempo. Un daemon più in alto può fare lo
 stesso apposta (`nav.suspend` / `nav.resume`, per esempio per una persona
