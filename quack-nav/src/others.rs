@@ -63,6 +63,11 @@ pub struct Frame<'a> {
     /// We sent a non-zero twist a moment ago: a zero of someone else's
     /// now fights our walk.
     pub driving: bool,
+    /// A job or the duck's own search runs: a skill that begins now is
+    /// somebody else's taking the body; one that began while nothing of
+    /// ours ran is the state the body was left in (woken seated, sat by a
+    /// pad before a job was asked for), which the job stands up itself.
+    pub busy: bool,
 }
 
 /// What the stream says, frame after frame: who else holds the body.
@@ -74,6 +79,7 @@ pub struct Judge {
     skill_last: Option<f64>,
     skill: Option<String>,
     our_label: Option<String>,
+    last_label: Option<String>,
     zeros: std::collections::VecDeque<f64>,
     fought: Option<f64>,
 }
@@ -119,10 +125,16 @@ impl Judge {
             self.fought = None;
         }
 
+        let began = self.last_label.as_deref() != Some(f.label);
+        self.last_label = Some(f.label.to_string());
         if f.acting {
             self.our_label = Some(f.label.to_string());
         } else if matches!(f.label, "walk" | "stand") {
             self.our_label = None;
+        } else if began && !f.busy {
+            // Twin, 2026-12-08: woken seated, the boot's `sit` was taken
+            // for somebody else's the moment the homecoming's search began.
+            self.our_label = Some(f.label.to_string());
         }
         let foreign_skill = !f.acting && !BENIGN.contains(&f.label) && self.our_label.as_deref() != Some(f.label);
         if foreign_skill {
@@ -237,6 +249,7 @@ pub fn spawn(robotd_socket: &str, explore: ExploreHandle) {
                     label: &s.policy,
                     acting: is_acting(),
                     driving: quack_duck::lane::driving_lately(Duration::from_millis(300)),
+                    busy: explore.busy(),
                 };
                 judge.frame(t0.elapsed().as_secs_f64(), &f, quiet);
                 let fought = judge.fought();
@@ -254,7 +267,26 @@ mod tests {
     use super::*;
 
     fn f<'a>(requested: [f64; 3], source: Option<&'a str>, ours: bool, label: &'a str) -> Frame<'a> {
-        Frame { requested, fresh: true, source, ours, label, acting: false, driving: false }
+        Frame { requested, fresh: true, source, ours, label, acting: false, driving: false, busy: true }
+    }
+
+    /// A body already seated when nothing of ours runs (woken seated) is
+    /// the body's state, not somebody's skill, when a search or a job then
+    /// begins; a sit that begins while one runs is somebody's.
+    #[test]
+    fn a_sit_found_before_we_move_is_the_bodys_own() {
+        let mut j = Judge::default();
+        let mut seated = f([0.0; 3], None, false, "sit");
+        seated.busy = false;
+        j.frame(0.0, &seated, 3.0);
+        seated.busy = true;
+        for i in 1..20 {
+            j.frame(i as f64 * 0.1, &seated, 3.0);
+        }
+        assert!(j.skill().is_none(), "woken seated");
+        j.frame(2.0, &f([0.0; 3], None, false, "stand"), 3.0);
+        j.frame(2.1, &f([0.0; 3], None, false, "sit"), 3.0);
+        assert!(j.skill().is_some_and(|w| w.contains("sit")), "a sit while we run is somebody's");
     }
 
     #[test]
