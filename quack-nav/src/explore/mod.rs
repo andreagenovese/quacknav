@@ -641,7 +641,7 @@ pub struct ExploreHandle {
     /// [`crate::others`]), and when: a look at the floor ahead reads
     /// whether it took the head ([`ExploreHandle::head_seen`]). Shared
     /// with the jobs' own handles, which make the looks.
-    head_seen: Arc<Mutex<Option<([f64; 4], Instant)>>>,
+    head_seen: Arc<Mutex<Option<HeadSeen>>>,
     /// The duck's own motion a caller's move halted before it could take
     /// the robot (see [`ExploreHandle::halt_own`]): what it was.
     halted: Arc<Mutex<Option<String>>>,
@@ -704,6 +704,9 @@ fn look_took(before: Option<[f64; 4]>, target: Option<f64>, after: Option<[f64; 
     }
     (after[1] - from) / way >= 0.5
 }
+
+/// A published head (neck pitch, head pitch, yaw, roll) and when.
+type HeadSeen = ([f64; 4], Instant);
 
 /// A published head older than this says nothing about now.
 const HEAD_SEEN_FRESH: Duration = Duration::from_millis(500);
