@@ -548,13 +548,30 @@ fn wipe(robot: &Arc<Mutex<Robot>>) -> Result<(), String> {
 /// The search's own pulses and turns: the duck's own move, without the
 /// callers' cliff guard (see `tools::internal_move`).
 fn blind_move(robot: &Arc<Mutex<Robot>>, args: &Value) -> Result<Value, String> {
-    let mut robot = robot.lock().expect("robot poisoned");
-    tools::internal_move(&mut robot, args)
+    unlocked_through_suspension(robot, |robot| tools::internal_move(robot, args))
 }
 
 /// One tool call on the shared robot. The lock is held for the call and
 /// nothing more: whoever calls in over the daemon's socket wants it too.
 fn call(robot: &Arc<Mutex<Robot>>, name: &str, args: &Value) -> Result<Value, String> {
-    let mut robot = robot.lock().expect("robot poisoned");
-    tools::execute(name, args, &mut robot)
+    unlocked_through_suspension(robot, |robot| tools::execute(name, args, robot))
+}
+
+/// A call of the duck's own search, suspended or cut by a suspension
+/// (`nav.suspend`, another client on the body): the suspension is waited
+/// out here, with the shared robot unlocked — the status, a move by hand
+/// and every other caller over the daemon's socket need it meanwhile —
+/// and the call is left (`SUSPENDED`), the search looking again after.
+/// The tools answer a self-driven thread's suspended leg at once for
+/// this (see `tools::left_for_suspension`).
+pub(crate) fn unlocked_through_suspension(robot: &Arc<Mutex<Robot>>, f: impl FnOnce(&mut Robot) -> Result<Value, String>) -> Result<Value, String> {
+    let explore = robot.lock().expect("robot poisoned").places.explore.clone();
+    if explore.is_suspended() {
+        return explore.wait_out_suspension(std::thread::sleep).map(|()| Value::Null);
+    }
+    let r = f(&mut robot.lock().expect("robot poisoned"));
+    match r {
+        Err(why) if why == crate::explore::SUSPENDED => explore.wait_out_suspension(std::thread::sleep).map(|()| Value::Null).and(Err(why)),
+        r => r,
+    }
 }

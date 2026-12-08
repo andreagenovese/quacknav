@@ -1449,8 +1449,12 @@ fn leg_yields(own: bool, explore: &crate::explore::ExploreHandle) -> Option<Stri
 /// about to start while suspended: it waits there, then is left — the job
 /// plans again, the search looks again, from where the duck stands.
 fn left_for_suspension(own: bool, explore: &crate::explore::ExploreHandle) -> Result<(), String> {
-    if own {
+    if own && explore.is_child() {
         explore.wait_out_suspension(std::thread::sleep)?;
+    } else if own && explore.is_suspended() {
+        // A self-driven thread (the search) holds the shared robot: it
+        // waits with it unlocked, not here (`homecoming`'s calls).
+        return Err(crate::explore::SUSPENDED.into());
     }
     Ok(())
 }
@@ -1468,7 +1472,9 @@ fn rise_if_owed(robot: &mut Robot, own: bool, explore: &crate::explore::ExploreH
 /// A leg cut short (one zero twist sent): for a suspension, the job's
 /// thread waits here until it ends; the answer says why the leg ended.
 fn after_the_cut(why: String, explore: &crate::explore::ExploreHandle) -> String {
-    if why != crate::explore::SUSPENDED {
+    // A self-driven thread waits with the shared robot unlocked (see
+    // `left_for_suspension`).
+    if why != crate::explore::SUSPENDED || !explore.is_child() {
         return why;
     }
     match explore.wait_out_suspension(std::thread::sleep) {
@@ -3043,7 +3049,8 @@ mod move_guard_tests {
     }
 
     /// The homecoming's search (a self-driven thread, no job) is suspended
-    /// like a job: its leg is cut with one zero twist, waits while held,
+    /// like a job: its leg is cut with one zero twist, waits while held —
+    /// with the shared robot unlocked, so the status and a hand get it —
     /// sends nothing meanwhile, and is left once resumed; the search then
     /// looks again from where the duck stands.
     #[test]
@@ -3052,14 +3059,17 @@ mod move_guard_tests {
         let _path_for_hand = path.clone();
         let explore = crate::explore::ExploreHandle::new();
         explore.search_began(crate::homecoming::WHY_BOOT);
+        let shared = {
+            let mut own = Robot::detached();
+            own.control = Some(quack_duck::Control::connect(&path).unwrap());
+            own.places.explore = explore.clone();
+            Arc::new(Mutex::new(own))
+        };
         let walking = std::thread::spawn({
-            let explore = explore.clone();
+            let shared = shared.clone();
             move || {
                 mark_self_driven();
-                let mut own = Robot::detached();
-                own.control = Some(quack_duck::Control::connect(&path).unwrap());
-                own.places.explore = explore;
-                internal_move(&mut own, &json!({"vx": 0.3, "duration_s": 2.0}))
+                crate::homecoming::unlocked_through_suspension(&shared, |r| internal_move(r, &json!({"vx": 0.3, "duration_s": 2.0})))
             }
         });
         std::thread::sleep(Duration::from_millis(300));
@@ -3068,6 +3078,7 @@ mod move_guard_tests {
         let sent = sent_vx(&lines);
         assert_eq!(sent.last(), Some(&0.0), "{sent:?}");
         assert!(!walking.is_finished(), "the search's leg waits while suspended");
+        assert!(shared.try_lock().is_ok(), "... with the shared robot free");
         std::thread::sleep(Duration::from_millis(300));
         assert_eq!(sent_vx(&lines).len(), sent.len(), "nothing sent while held");
         explore.resume("legs");
