@@ -1032,6 +1032,11 @@ impl ExploreHandle {
     /// end. What was halted is kept for the move's answer
     /// ([`ExploreHandle::take_halted`]). None when nothing moved on its own.
     pub fn halt_own(&self) -> Option<String> {
+        // Suspended, the body is already the caller's: a move by hand is
+        // obeyed and the duck's own motion waits, it is not stopped.
+        if self.is_suspended() {
+            return None;
+        }
         self.self_started()?;
         self.halt()
     }

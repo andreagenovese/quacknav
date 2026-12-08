@@ -1638,16 +1638,18 @@ fn drive_by_hand(robot: &mut Robot) -> Result<Option<String>, String> {
     if own_motion(robot) {
         return if robot.places.explore.held() { Err(HELD.into()) } else { Ok(None) };
     }
+    // A job or the duck's own search somebody holds suspended
+    // (`nav.suspend`) gives way: the move is obeyed, and it goes on from
+    // where the move leaves the duck — not stopped, as a move by hand stops
+    // the duck's own motion otherwise.
+    if robot.places.explore.is_suspended() {
+        tracing::info!("a move by hand while suspended: obeyed; the job or search goes on from where it leaves the duck");
+        return Ok(None);
+    }
     if let Some(why) = robot.places.explore.take_halted().or_else(|| robot.places.explore.self_started()) {
         robot.places.explore.user_stop();
         tracing::warn!(why, "a move by hand while the duck moved on its own: that motion stopped, the move obeyed");
         return Ok(Some(why));
-    }
-    // A job somebody holds suspended (`nav.suspend`) gives way: the move is
-    // obeyed, and the job goes on from where it leaves the duck.
-    if robot.places.explore.is_suspended() {
-        tracing::info!("a move by hand while the job is suspended: obeyed; the job goes on from where it leaves the duck");
-        return Ok(None);
     }
     robot.places.not_exploring()?;
     Ok(None)
@@ -3047,6 +3049,7 @@ mod move_guard_tests {
     #[test]
     fn a_suspended_search_leg_stops_waits_and_is_left() {
         let (_dir, path, lines) = fake_robotd();
+        let _path_for_hand = path.clone();
         let explore = crate::explore::ExploreHandle::new();
         explore.search_began(crate::homecoming::WHY_BOOT);
         let walking = std::thread::spawn({
@@ -3070,6 +3073,20 @@ mod move_guard_tests {
         explore.resume("legs");
         assert_eq!(walking.join().unwrap().unwrap_err(), crate::explore::SUSPENDED);
         assert_eq!(sent_vx(&lines).len(), sent.len(), "the cut leg is not walked on");
+        assert_eq!(explore.status().state, crate::explore::State::Searching);
+
+        // A move by hand through the daemon while the search is suspended
+        // is obeyed, and the search is not stopped: it goes on afterwards.
+        explore.suspend("trial", "a hand").unwrap();
+        let mut hand = Robot::detached();
+        hand.control = Some(quack_duck::Control::connect(&_path_for_hand).unwrap());
+        hand.places.explore = explore.clone();
+        before_the_lock(&explore, "robot.move", &json!({"vx": 0.3, "duration_s": 0.3}));
+        let r = execute("robot.move", &json!({"vx": 0.3, "duration_s": 0.3}), &mut hand).unwrap();
+        assert_eq!(r["done"], true, "{r}");
+        assert!(r.get("stopped_own").is_none(), "{r}");
+        assert!(!explore.held(), "the search is not stopped");
+        explore.resume("trial");
         assert_eq!(explore.status().state, crate::explore::State::Searching);
     }
 
