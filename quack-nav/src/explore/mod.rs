@@ -542,7 +542,7 @@ impl ExploreStatus {
         // frontiers and the books it holds stay): said as "suspended" to
         // the callers, "running" inside.
         let state = match (&self.suspended, self.state) {
-            (Some(_), State::Running) => "suspended",
+            (Some(_), State::Running | State::Relocalizing | State::Searching) => "suspended",
             _ => self.state.as_str(),
         };
         json!({
@@ -1118,18 +1118,17 @@ impl ExploreHandle {
     /// flight ends within a tick (one zero twist), none starts, the
     /// mapper's sweep leaves the head; the job's thread waits with all it
     /// knows. Several may hold it at once; it resumes when the last lets
-    /// go ([`ExploreHandle::resume`]). Only a running job — a journey or an
-    /// exploration — for now: the homecoming's search and the
-    /// relocalization before a job are the duck finding itself, and a stop
-    /// is what ends them. `Ok(true)` when this holder is new.
+    /// go ([`ExploreHandle::resume`]). A running job — a journey or an
+    /// exploration — and the duck finding itself on its own: the
+    /// homecoming's search at boot and the relocalization before a job.
+    /// Those wait between their steps and go on searching afterwards, their
+    /// time stretched by the time held (a pad that drove the duck meanwhile
+    /// is a carry like any other: the search does not assume it is where
+    /// it was). The user's, 2026-12-07. `Ok(true)` when this holder is new.
     pub fn suspend(&self, holder: &str, why: &str) -> Result<bool, String> {
         let state = self.status.lock().expect("explore status poisoned").state;
-        match state {
-            State::Running => {}
-            State::Relocalizing | State::Searching => {
-                return Err(format!("the duck is {} on its own, not on a job: only a running journey or exploration can be suspended (a stop ends this)", state.as_str()));
-            }
-            _ => return Err("no job runs: nothing to suspend".into()),
+        if !matches!(state, State::Running | State::Relocalizing | State::Searching) {
+            return Err("no job runs and the duck is not searching: nothing to suspend".into());
         }
         let mut s = self.suspension.lock().expect("suspension poisoned");
         if let Some(h) = s.holders.iter_mut().find(|(who, _)| who == holder) {
@@ -1207,6 +1206,13 @@ impl ExploreHandle {
     pub fn suspensions(&self) -> (u32, Duration) {
         let s = self.suspension.lock().expect("suspension poisoned");
         (s.ended, s.total)
+    }
+
+    /// The time held so far, the suspension under way included: a search
+    /// stretches its deadline by what this grew while it ran.
+    pub fn held_so_far(&self) -> Duration {
+        let s = self.suspension.lock().expect("suspension poisoned");
+        s.total + s.since.map_or(Duration::ZERO, |t| t.elapsed())
     }
 
     /// A leg of the job's, about to walk or cut short: while the job is
@@ -1327,7 +1333,14 @@ impl ExploreHandle {
             lanes = s.lanes.clone();
         }
         self.stop.store(false, Ordering::Relaxed);
-        *self.suspension.lock().expect("suspension poisoned") = Suspension::default();
+        // A job begins with nothing counted; a suspension under way stays —
+        // the body is still someone else's (a search confirmed as the pad
+        // took it, the homecoming's exploration starting next): the job
+        // waits for it like any other.
+        {
+            let mut s = self.suspension.lock().expect("suspension poisoned");
+            *s = Suspension { holders: std::mem::take(&mut s.holders), since: s.since, ..Suspension::default() };
+        }
         let control = Control::connect(robotd_socket).map_err(|e| {
             self.finish(State::Failed, format!("robotd unreachable: {e}"));
             format!("robotd unreachable: {e}")
@@ -2843,14 +2856,24 @@ fn a_new_job_inherits_the_drops_and_the_trail() {
     /// A running job is held still by holders and resumes when the last
     /// lets go; each suspension that ends is counted with its time, for the
     /// job to replan and stretch its budget; a stop ends a suspension and
-    /// says so to a leg waiting it out; nothing but a running job can be
-    /// suspended.
+    /// says so to a leg waiting it out; nothing but a running job or the
+    /// duck's own search can be suspended.
     #[test]
     fn a_job_is_suspended_by_holders_and_resumes_when_the_last_lets_go() {
         let h = ExploreHandle::new();
         assert!(h.suspend("game", "a ball").unwrap_err().contains("no job runs"));
-        h.update(|s| s.state = State::Searching);
-        assert!(h.suspend("game", "a ball").unwrap_err().contains("only a running journey or exploration"));
+        // The duck finding itself on its own is suspended the same way.
+        for state in [State::Searching, State::Relocalizing] {
+            h.update(|s| s.state = state);
+            assert!(h.suspend("game", "a ball").unwrap());
+            assert_eq!(h.status().to_json()["state"], "suspended");
+            std::thread::sleep(Duration::from_millis(20));
+            assert!(h.held_so_far() >= Duration::from_millis(20), "the search's time stretches");
+            assert!(h.resume("game"));
+            assert!(h.take_rise_owed());
+            assert_eq!(h.status().to_json()["state"], state.as_str());
+        }
+        *h.suspension.lock().unwrap() = Suspension::default();
         h.update(|s| s.state = State::Running);
         assert_eq!(h.suspensions(), (0, Duration::ZERO));
         assert!(h.suspend("game", "a ball").unwrap());
