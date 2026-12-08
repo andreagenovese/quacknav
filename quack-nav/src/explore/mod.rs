@@ -170,31 +170,63 @@ impl Body for Robot {
         if self.places.explore.is_suspended() {
             return Err(SUSPENDED.into());
         }
-        // The floor `LOOK_AHEAD_M` ahead, in the trunk frame (its origin is
-        // about 0.12 m above the floor); robotd solves the head's IK. A
-        // request, not a notification: robotd's notification path applies
-        // only the continuous intents (move, head, pose, mouth) and drops
-        // a `robot.look` without a word (measured on the twin, 2026-10-27:
-        // the head never pitched). The answer is the joints the head was
-        // sent to, and whether the point was beyond its reach.
-        // The head is the navigation's own meanwhile: the mapper's sweep
-        // (`mapd::sweep`), which writes it at 20 Hz, stands aside for the
-        // lease and hands nothing back; a tick's margin for the hand-back.
-        self.places.explore.lend_head(secs + LOOK_LEASE_MARGIN_S);
-        let look = LookParams { x: LOOK_AHEAD_M, y: 0.0, z: -0.12, neck_pitch: 0.0 };
-        let answer = quack_duck::body::request(&mut self.control, &Call::RobotLook(look))?;
-        if let Some(e) = answer.error {
-            return Err(format!("robot.look refused: {}", e.message));
+        let mut waiting = false;
+        loop {
+            let before = self.places.explore.head_seen();
+            // The floor `LOOK_AHEAD_M` ahead, in the trunk frame (its origin is
+            // about 0.12 m above the floor); robotd solves the head's IK. A
+            // request, not a notification: robotd's notification path applies
+            // only the continuous intents (move, head, pose, mouth) and drops
+            // a `robot.look` without a word (measured on the twin, 2026-10-27:
+            // the head never pitched). The answer is the joints the head was
+            // sent to, and whether the point was beyond its reach.
+            // The head is the navigation's own meanwhile: the mapper's sweep
+            // (`mapd::sweep`), which writes it at 20 Hz, stands aside for the
+            // lease and hands nothing back; a tick's margin for the hand-back.
+            self.places.explore.lend_head(secs + LOOK_LEASE_MARGIN_S);
+            let look = LookParams { x: LOOK_AHEAD_M, y: 0.0, z: -0.12, neck_pitch: 0.0 };
+            let answer = quack_duck::body::request(&mut self.control, &Call::RobotLook(look))?;
+            if let Some(e) = answer.error {
+                return Err(format!("robot.look refused: {}", e.message));
+            }
+            let sent = answer.result.and_then(|v| serde_json::from_value::<duck_ipc_proto::LookResult>(v).ok());
+            match &sent {
+                Some(r) if r.clamped => tracing::info!(head = ?r.head, "map explore: the look at the floor ahead is beyond the head's reach; the nearest gaze"),
+                Some(r) => tracing::debug!(head = ?r.head, "map explore: the head sent to the floor ahead"),
+                None => tracing::warn!("map explore: robot.look answered without the joints"),
+            }
+            std::thread::sleep(Duration::from_secs_f64(secs));
+            let target = sent.map(|r| r.head.head_pitch);
+            if look_took(before, target, self.places.explore.head_seen()) {
+                if waiting {
+                    self.places.explore.resume(crate::others::HEAD);
+                    tracing::info!("map explore: the head is free again; the look at the floor ahead is made");
+                }
+                // ... and handed back: a head left posed keeps the mapper's
+                // sweep standing aside (`mapd::sweep`).
+                return quack_duck::body::notify(&mut self.control, &Call::RobotHead(HeadParams::default()));
+            }
+            // Somebody else steers the head (a face followed, a thinking
+            // pose): their next command undid the look within a tick. The
+            // head is not fought for, and the step that wanted the look
+            // waits for it — the job suspended meanwhile, under `head` —
+            // asking again every `HEAD_RETRY`: one command, undone at once
+            // while they steer, the look made once they stop. Nothing is
+            // handed back: the head is theirs. The user's, 2026-12-08.
+            if !waiting {
+                let why = "another client steers the head: the look at the floor ahead before a step waits for it";
+                self.places.explore.suspend(crate::others::HEAD, why)?;
+                tracing::warn!(holder = crate::others::HEAD, why, "the head is someone else's: the job yields before the step");
+                waiting = true;
+            }
+            let until = Instant::now() + HEAD_RETRY;
+            while Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(100));
+                if self.places.explore.stopped_while_suspended() {
+                    return Err("stopped while the head was someone else's".into());
+                }
+            }
         }
-        match answer.result.and_then(|v| serde_json::from_value::<duck_ipc_proto::LookResult>(v).ok()) {
-            Some(r) if r.clamped => tracing::info!(head = ?r.head, "map explore: the look at the floor ahead is beyond the head's reach; the nearest gaze"),
-            Some(r) => tracing::debug!(head = ?r.head, "map explore: the head sent to the floor ahead"),
-            None => tracing::warn!("map explore: robot.look answered without the joints"),
-        }
-        std::thread::sleep(Duration::from_secs_f64(secs));
-        // ... and handed back: a head left posed keeps the mapper's sweep
-        // standing aside (`mapd::sweep`).
-        quack_duck::body::notify(&mut self.control, &Call::RobotHead(HeadParams::default()))
     }
     fn frame(&self) -> Option<MapFrame> {
         let frame = self.places.map.as_ref().and_then(|m| m.snapshot().latest.clone())?;
@@ -605,6 +637,11 @@ pub struct ExploreHandle {
     /// aside meanwhile ([`ExploreHandle::lend_head`]). Shared with the
     /// jobs' own handles, which make the looks.
     head_lent: Arc<Mutex<Option<Instant>>>,
+    /// The head as robotd last published it (`robot.state.head`, set by
+    /// [`crate::others`]), and when: a look at the floor ahead reads
+    /// whether it took the head ([`ExploreHandle::head_seen`]). Shared
+    /// with the jobs' own handles, which make the looks.
+    head_seen: Arc<Mutex<Option<([f64; 4], Instant)>>>,
     /// The duck's own motion a caller's move halted before it could take
     /// the robot (see [`ExploreHandle::halt_own`]): what it was.
     halted: Arc<Mutex<Option<String>>>,
@@ -647,6 +684,30 @@ const RISE_WAIT: Duration = Duration::from_secs(10);
 
 /// What a leg of a suspended job answers: it did not walk, or stopped at
 /// once; the job replans from where the duck stands once resumed.
+/// How often a look kept from the head by somebody else's steering asks
+/// for it again: one command each time, undone within a tick while they
+/// steer; the same quiet a holder of the legs or a skill gets.
+const HEAD_RETRY: Duration = Duration::from_secs(3);
+
+/// Whether a look took the head: robotd's published head pitch went at
+/// least half way from `before` to the look's `target`. Robotd slews the
+/// slot (about 0.3 s to the target on the twin, 2026-12-08) and its own
+/// look-around fades out over 1.5 s on the other axes, never on the pitch
+/// a look sets; somebody steering the head at 20 Hz leaves it at theirs.
+/// Unknown — no stream, a look that barely moves the pitch — took.
+fn look_took(before: Option<[f64; 4]>, target: Option<f64>, after: Option<[f64; 4]>) -> bool {
+    let (Some(target), Some(after)) = (target, after) else { return true };
+    let from = before.map_or(0.0, |h| h[1]);
+    let way = target - from;
+    if way.abs() < 0.1 {
+        return true;
+    }
+    (after[1] - from) / way >= 0.5
+}
+
+/// A published head older than this says nothing about now.
+const HEAD_SEEN_FRESH: Duration = Duration::from_millis(500);
+
 pub const SUSPENDED: &str = "suspended: the leg was left; the job goes on from where the duck stands once resumed";
 
 /// Where the drops of each saved map are kept, and which map is live.
@@ -928,10 +989,27 @@ impl ExploreHandle {
         self.head_lent.lock().expect("head lease poisoned").is_some_and(|until| until > Instant::now())
     }
 
+    /// The head robotd publishes now (neck pitch, head pitch, yaw, roll).
+    pub fn set_head_seen(&self, head: [f64; 4]) {
+        *self.head_seen.lock().expect("head seen poisoned") = Some((head, Instant::now()));
+    }
+
+    /// The head robotd published last, if within [`HEAD_SEEN_FRESH`].
+    pub fn head_seen(&self) -> Option<[f64; 4]> {
+        self.head_seen.lock().expect("head seen poisoned").filter(|(_, at)| at.elapsed() <= HEAD_SEEN_FRESH).map(|(h, _)| h)
+    }
+
     /// A running job's own handle: idle (its steps are not refused as
     /// "somebody else drives"), the user's stop shared.
     pub fn child(&self) -> Self {
-        Self { held: self.held.clone(), head_lent: self.head_lent.clone(), suspension: self.suspension.clone(), child: true, ..Self::default() }
+        Self {
+            held: self.held.clone(),
+            head_lent: self.head_lent.clone(),
+            head_seen: self.head_seen.clone(),
+            suspension: self.suspension.clone(),
+            child: true,
+            ..Self::default()
+        }
     }
 
     /// Whether this is a job's own handle (see [`ExploreHandle::child`]).
@@ -1131,8 +1209,9 @@ impl ExploreHandle {
     /// is a carry like any other: the search does not assume it is where
     /// it was). The user's, 2026-12-07. `Ok(true)` when this holder is new.
     pub fn suspend(&self, holder: &str, why: &str) -> Result<bool, String> {
+        // A job's own handle exists only while its job runs.
         let state = self.status.lock().expect("explore status poisoned").state;
-        if !matches!(state, State::Running | State::Relocalizing | State::Searching) {
+        if !self.child && !matches!(state, State::Running | State::Relocalizing | State::Searching) {
             return Err("no job runs and the duck is not searching: nothing to suspend".into());
         }
         let mut s = self.suspension.lock().expect("suspension poisoned");
@@ -1218,6 +1297,16 @@ impl ExploreHandle {
     pub fn held_so_far(&self) -> Duration {
         let s = self.suspension.lock().expect("suspension poisoned");
         s.total + s.since.map_or(Duration::ZERO, |t| t.elapsed())
+    }
+
+    /// The user stopped the duck, or a stop ended the suspension: whoever
+    /// waits inside one gives up.
+    pub fn stopped_while_suspended(&self) -> bool {
+        if self.held() {
+            return true;
+        }
+        let s = self.suspension.lock().expect("suspension poisoned");
+        s.since.is_none() && s.stopped
     }
 
     /// A leg of the job's, about to walk or cut short: while the job is
@@ -2857,6 +2946,37 @@ fn a_new_job_inherits_the_drops_and_the_trail() {
         assert!(job.local.iter().any(|(_, r)| *r == OBSTACLE_RADIUS_M));
     }
 
+
+    /// A look took the head when robotd's published pitch went half way
+    /// to the look's; somebody steering it leaves it at theirs. The pitches
+    /// are the twin's (2026-12-08): a look at 0.87 rad, a client's -0.3.
+    #[test]
+    fn a_look_took_the_head_unless_somebody_else_steers_it() {
+        let h = |pitch: f64| Some([0.0, pitch, 0.0, 0.0]);
+        assert!(look_took(h(0.15), Some(0.87), h(0.86)), "the look's pitch is shown");
+        assert!(look_took(h(0.0), Some(0.87), h(0.6)), "still slewing, past half way");
+        assert!(!look_took(h(-0.3), Some(0.87), h(-0.3)), "a client steering at 20 Hz");
+        assert!(!look_took(h(-0.3), Some(0.87), h(-0.1)), "one tick of ours, then theirs");
+        assert!(look_took(None, Some(0.87), None), "no stream: nothing to go by");
+        assert!(look_took(h(0.85), Some(0.87), h(0.2)), "the head was already there");
+        assert!(look_took(h(0.0), None, h(0.0)), "no joints in the answer");
+    }
+
+    /// A job's own handle suspends its job (a look waiting for the head)
+    /// and sees a stop end the wait.
+    #[test]
+    fn a_job_s_own_handle_suspends_it_and_sees_a_stop() {
+        let parent = ExploreHandle::new();
+        parent.update(|s| s.state = State::Running);
+        let child = parent.child();
+        assert!(child.suspend(crate::others::HEAD, "another client steers the head").unwrap());
+        assert_eq!(parent.status().to_json()["state"], "suspended");
+        assert!(!child.stopped_while_suspended());
+        parent.set_head_seen([0.0, -0.3, 0.0, 0.0]);
+        assert_eq!(child.head_seen(), Some([0.0, -0.3, 0.0, 0.0]), "the head seen is shared");
+        parent.request_stop();
+        assert!(child.stopped_while_suspended());
+    }
 
     /// A running job is held still by holders and resumes when the last
     /// lets go; each suspension that ends is counted with its time, for the

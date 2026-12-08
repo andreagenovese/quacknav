@@ -18,9 +18,17 @@
 //! Each holder lets go once nothing foreign was seen for `QK_YIELD_QUIET_S`
 //! (3 s), and the job goes on from where the duck stands — the pose was
 //! kept by the mapper all along, whoever drove. `QK_YIELD=off` turns it
-//! off. Who moves the head is not watched: robotd publishes the head
-//! after its own limits, with no source, so ours and another's cannot be
-//! told apart from the stream.
+//! off.
+//!
+//! The head is told apart differently: robotd publishes it with no source,
+//! and its own look-around moves it while nobody steers, so the stream
+//! alone cannot say whose it is. The one moment it matters is a look at
+//! the floor ahead before a step: the look asks for the head and reads
+//! here whether robotd then shows it ([`ExploreHandle::head_seen`]); if
+//! somebody else's next command undid it, the job holds under [`HEAD`]
+//! before that step and asks again until the look takes (see
+//! `explore::Robot::look_down`). The walk on floor the map knows goes on
+//! meanwhile; the mapper's sweep stands aside for a posed head on its own.
 
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -33,6 +41,9 @@ use crate::explore::ExploreHandle;
 pub const LEGS: &str = "legs";
 /// The holder for another client's skill.
 pub const SKILL: &str = "skill";
+/// The holder for another client steering the head while a look at the
+/// floor ahead waits for it.
+pub const HEAD: &str = "head";
 /// This daemon's `hello` name ([`quack_duck::lane::set_client`]).
 pub const OUR_NAME: &str = "quack-navd";
 /// Labels that are the body's own, never someone else's skill.
@@ -241,6 +252,7 @@ pub fn spawn(robotd_socket: &str, explore: ExploreHandle) {
             for ev in rx {
                 let quack_duck::lane::StreamEvent::State(s) = ev else { continue };
                 let s: &proto::RobotState = &s;
+                explore.set_head_seen(s.head);
                 let f = Frame {
                     requested: s.movement.requested,
                     fresh: !s.movement.limited_by.iter().any(|l| l == "deadman"),
