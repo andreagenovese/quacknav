@@ -124,6 +124,9 @@ and gives way.
 3. With no holder left: the route is planned again from the duck's pose, the time budget stretched
    by the time held, a body left sitting stood up before the next leg.
 4. Never abandoned on its own; a stop ends it.
+5. The duck's own search for itself (the homecoming at boot, the relocalisation before a job) is
+   held the same way: it waits between steps and looks again afterwards, its time stretched by the
+   time held. A move by hand while suspended is obeyed and stops nothing.
 
 See [protocol.md](../protocol.md) (v6) for the wire.
 

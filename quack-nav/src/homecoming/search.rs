@@ -34,8 +34,17 @@ use crate::tools::Robot;
 /// Given up early when `stop` says so: the user's stop (the homecoming's
 /// own search, see `super::search`), or a stop of the job a relocalization
 /// serves (see `crate::relocate`).
+///
+/// Suspended (`nav.suspend`, another client on the body: see
+/// [`crate::explore::ExploreHandle::suspend`]), the search waits between
+/// its steps — a leg or a stand under way is cut — and then looks again
+/// from where the duck stands, a body left sitting stood up first; the
+/// time held does not count against `seconds`.
 pub(super) fn confirmed_within_or(robot: &Arc<Mutex<Robot>>, seconds: f64, stop: &dyn Fn() -> bool) -> bool {
     let deadline = Instant::now() + Duration::from_secs_f64(seconds);
+    let explore = robot.lock().expect("robot poisoned").places.explore.clone();
+    let held0 = explore.held_so_far();
+    let deadline_now = || deadline + explore.held_so_far().saturating_sub(held0);
     // The frame in hand is the one from BEFORE the load: the map lane
     // learns of a load from the next frame, a second later, and that stale
     // frame still says `tracking` for the map just thrown away. Three
@@ -68,7 +77,21 @@ pub(super) fn confirmed_within_or(robot: &Arc<Mutex<Robot>>, seconds: f64, stop:
     let mut params = json!({"vx": 0.0, "vyaw": 0.0, "walk_s": 0.0, "stop_s": STAND_S});
     let mut what = "look";
     let mut scanned = false;
-    while Instant::now() < deadline && !stop() {
+    while Instant::now() < deadline_now() && !stop() {
+        if explore.is_suspended() {
+            tracing::info!("homecoming: the search is suspended; it waits");
+            if let Err(why) = explore.wait_out_suspension(std::thread::sleep)
+                && why != crate::explore::SUSPENDED
+            {
+                tracing::info!(why, "homecoming: the search ends while suspended");
+                return false;
+            }
+        }
+        if resumed(robot, &explore) {
+            params = json!({"vx": 0.0, "vyaw": 0.0, "walk_s": 0.0, "stop_s": STAND_S});
+            what = "look";
+            continue;
+        }
         steps += 1;
         let began = Instant::now();
         let step = call(robot, "robot.map_step", &params);
@@ -91,6 +114,13 @@ pub(super) fn confirmed_within_or(robot: &Arc<Mutex<Robot>>, seconds: f64, stop:
             trail.push((x, y));
         }
         BEHIND_IS_TRAIL.with(|b| b.set(behind_is_trail(pose, &trail)));
+        // Cut by a suspension and resumed, or ended by a stop meanwhile:
+        // not the guard's refusal — no turn from it.
+        if let Err(why) = &step
+            && (why == crate::explore::SUSPENDED || explore.held())
+        {
+            continue;
+        }
         if let Err(why) = &step {
             refusals += 1;
             // The guard says where the obstacle is ("… 12° right"): turn
@@ -308,6 +338,18 @@ pub(super) fn confirmed_within_or(robot: &Arc<Mutex<Robot>>, seconds: f64, stop:
         }
     }
     false
+}
+
+/// A suspension ended since the last step: the search goes on from here,
+/// with a look; a body left sitting is stood up first. True when one did.
+fn resumed(robot: &Arc<Mutex<Robot>>, explore: &crate::explore::ExploreHandle) -> bool {
+    if !explore.take_rise_owed() {
+        return false;
+    }
+    let mut robot = robot.lock().expect("robot poisoned");
+    let stood = crate::explore::Body::rise_if_sitting(&mut *robot);
+    tracing::info!(stood, "homecoming: the search resumes from where the duck stands, with a look");
+    true
 }
 
 /// The least room straight ahead for the leg toward room the last look

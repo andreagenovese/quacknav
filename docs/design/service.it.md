@@ -133,6 +133,10 @@ trasporto. quack-navd non riconosce nessuno; cammina soltanto, e cede il passo.
 3. Senza più holder: il percorso si ripianifica dalla posizione della papera, il budget di tempo si
    allunga del tempo trattenuto, un corpo rimasto seduto si rialza prima del tratto successivo.
 4. Mai abbandonato da solo; uno stop lo termina.
+5. La ricerca di sé della papera (il ritorno a casa all'accensione, la rilocalizzazione prima di un
+   job) si trattiene allo stesso modo: aspetta tra un passo e l'altro e dopo guarda di nuovo, col
+   suo tempo allungato del tempo trattenuto. Una mossa a mano durante la sospensione viene eseguita
+   e non ferma niente.
 
 Il filo è in [protocol.it.md](../protocol.it.md) (v6).
 

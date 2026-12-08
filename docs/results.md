@@ -2088,6 +2088,59 @@ after 561 s). It is a false relocalization `main` already has, rare: 2 of
 the 1146 twin wakes recorded so far ended over 1 m off in casa_comune, both
 this one. It stays open.
 
+### The duck's own search gives way: the trials and the A/B against main (2026-12-08)
+
+Branch `suspend-search` (24a2708) on the MuJoCo twin, robotd 0.17.6, BAM +
+backlash, velstand. First the interruptions: wakes from home in casa_comune
+on a saved map, the homecoming's search interrupted 20 s in. The
+interruptions were none, a pad with no name driving robotd directly, a sit
+or a kick asked of robotd directly, a hold through `nav.suspend`, a sit
+through `nav.act`, and a move by hand (`robot.move`) inside a hold. Two
+rounds of each, the slots swapping arms, against the same code without the
+branch (`main` 9a93caf).
+
+| | `main` | `suspend-search` |
+|---|---|---|
+| wakes found, 14 | 9 | 11 |
+| wrong, falls | 0, 0 | 0, 0 |
+| a move by hand inside a hold, 2 | 2 never found (the move stopped the search; 1200 s) | 2 found, 80 and 300 s |
+| a sit through `nav.act`, 2 | 2 stood down (steps refused while seated) | 2 rose within about 1 s and searched on |
+| a hold through `nav.suspend`, 2 | refused (no job); 1 found, 1 stood down | 2 held, found in 140 and 115 s |
+
+On the branch every interruption was held by the holder expected (`legs`
+for the pad, `skill` for robotd's sit and kick, `trial` for the hold and the
+hand, `nav.act` for the sit) and the state went searching → suspended →
+searching; no false yield. The three wakes on the branch that stood down
+(none r2, the two `nav.act` sits after they rose) ran their full time with
+nothing held; all three carry casa_comune's known signature, a relocalization
+candidate dropped as unjudgeable, which `main` shows on wakes of its own.
+
+Two flaws were found and fixed on the way: woken seated, the body's own
+`sit` label was first taken for another client's skill when the search
+began (now a label already there before anything of ours runs is the
+body's); and the search first waited out a hold with the shared robot
+locked, so the state never said `suspended` and a move by hand would have
+waited (now the search's legs come back at once and it waits unlocked).
+
+Then the A/B with no interruption at all, against `main` (9a93caf): two
+twins at a time, the slots swapping arms per house, the same benches as
+before.
+
+| | `main` | `suspend-search` |
+|---|---|---|
+| finding itself after a carry, a fall or both, 24 trials | 18 right, 0 wrong, 2 never, 4 ended down | 20 right, 0 wrong, 0 never, 4 ended down |
+| journeys, 48 (casa_ingombra, casa_arredata) | 48/48, 1 fall | 48/48, 4 falls, none ended down |
+| wakes from home on a saved map, 20 (casa_comune, casa_ingombra) | 8 found, 0 wrong, 2 stood down | 7 found, 0 wrong, 3 stood down |
+
+No log of either arm has a yield, a suspension or a warning about another
+client. Every stand-down, in both arms, is casa_comune's and ran its full
+search (977 to 982 s) with nothing held; casa_ingombra found itself 4 of 4
+in both. The falls are casa_ingombra's journeys (bedroom twice, kitchen
+twice), each got up and arrived; the journey path is unchanged when nothing
+holds the duck, and the previous A/B on the same house had them the other
+way round (`main` 2, `suspend` 0). Neither the stand-downs nor the falls
+are read as the branch's; casa_comune's stand-downs stay open.
+
 ## Known limits
 
 - **On Pollen's real recordings we find ourselves after 1 carry of 10,

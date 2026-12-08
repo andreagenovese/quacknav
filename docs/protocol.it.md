@@ -20,7 +20,7 @@ metodo che questo daemon non ha risponde `METHOD_NOT_FOUND` (−32601), un campo
 | `nav.release` | v3 | `{token?}` — la connessione di chi lo tiene può ometterlo | `{released, holder?}` |
 | `nav.jobs` | v4 | `{steps: [{tool, args}…], on_failure?}` per partire (1–32 passi, `stop` di base o `continue`); `{}` per lo stato; `{stop: true}` per finirla | `{queued, on_failure}`; `{running, steps, done}`; `{stopping}` |
 | `nav.act` | v5 | `{skill, at?}` — una skill che `robot.skills` nomina; `at` `"here"` (predefinito), il nome di un posto o `{x, y}` | `{queued, started}`; la fine su `queue` |
-| `nav.suspend` | v6 | `{holder, why?}` — un nome per chi prende il corpo, e un motivo per il log | `{suspended, new_holder, holders}`; rifiutato quando nessun viaggio o esplorazione è in corso |
+| `nav.suspend` | v6 | `{holder, why?}` — un nome per chi prende il corpo, e un motivo per il log | `{suspended, new_holder, holders}`; rifiutato quando nessun viaggio o esplorazione è in corso e la papera non sta cercando sé stessa |
 | `nav.resume` | v6 | `{holder}` | `{released, suspended, holders}` — `suspended` resta vero finché un altro lo tiene |
 | `nav.catalog` | prima di v1 | — | i tool, ciascuno `{name, description, parameters}` |
 | `nav.call` | prima di v1 | `{name, args}` | la risposta del tool; un errore del tool è −32000 col suo messaggio |
@@ -93,7 +93,11 @@ un'esplorazione in corso viene **sospeso** — il tratto in volo finisce con un 
 del job cammina, la spazzata della testa della mappa si fa da parte — e **ripreso** quando l'ultimo
 che lo tiene lo lascia: il percorso si ripianifica dalla posizione della papera, il budget di
 tempo si allunga del tempo trattenuto, e un corpo rimasto seduto viene rialzato (`sit_toggle`)
-prima del tratto successivo del job. Un job sospeso non viene mai abbandonato da solo; uno stop lo
+prima del tratto successivo del job. La papera che cerca sé stessa per conto suo — la ricerca del
+ritorno a casa all'accensione, la rilocalizzazione prima di un job (stato `searching` o
+`relocalizing`) — si sospende allo stesso modo: aspetta tra un passo e l'altro, poi guarda di nuovo
+da dove la papera si trova, col suo tempo allungato del tempo trattenuto; una papera spostata
+dall'altro client nel frattempo viene cercata come una trasportata. Un job sospeso non viene mai abbandonato da solo; uno stop lo
 termina come ogni altro. Il mapper continua a tracciare per tutto il tempo, chiunque guidi: una
 seduta chiesta tramite quack-navd mantiene la posizione (nessun trasporto viene sospettato).
 
@@ -102,9 +106,8 @@ Tre modi:
 - **Esplicito**: `nav.suspend {holder, why?}` … `nav.resume {holder}`, da un daemon più in alto
   (uno che riconosce una persona e ci gioca, per esempio). Più holder possono tenerlo insieme; il
   job riprende quando non ne resta nessuno. Il prestito non lo rifiuta: cedere il passo è sempre
-  permesso. Una rilocalizzazione o una ricerca della papera per conto suo non è un job ed è
-  rifiutata (uno stop la termina). Durante la sospensione `robot.move` tramite quack-navd viene
-  eseguito — una mano che sposta la papera.
+  permesso. Durante la sospensione `robot.move` tramite quack-navd viene eseguito — una mano che
+  sposta la papera — e non ferma niente: quello che era sospeso riprende dopo.
 - **Una skill qui**: `nav.act` senza camminata (`at` assente o `"here"`) durante un job lo
   sospende con l'holder `nav.act`, esegue la skill, lo riprende, e risponde con la risposta della
   skill più `job_resumed`.

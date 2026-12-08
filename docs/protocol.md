@@ -19,7 +19,7 @@ answers `METHOD_NOT_FOUND` (−32601), an unknown member `INVALID_PARAMS` (−32
 | `nav.release` | v3 | `{token?}` — the holder's own connection may leave it out | `{released, holder?}` |
 | `nav.jobs` | v4 | `{steps: [{tool, args}…], on_failure?}` to start (1–32 steps, `stop` by default or `continue`); `{}` for the state; `{stop: true}` to end it | `{queued, on_failure}`; `{running, steps, done}`; `{stopping}` |
 | `nav.act` | v5 | `{skill, at?}` — a skill `robot.skills` names; `at` `"here"` (default), a place's name or `{x, y}` | `{queued, started}`; the end on `queue` |
-| `nav.suspend` | v6 | `{holder, why?}` — a name for whoever takes the body, and a reason for the log | `{suspended, new_holder, holders}`; refused when no journey or exploration runs |
+| `nav.suspend` | v6 | `{holder, why?}` — a name for whoever takes the body, and a reason for the log | `{suspended, new_holder, holders}`; refused when no journey or exploration runs and the duck is not searching for itself |
 | `nav.resume` | v6 | `{holder}` | `{released, suspended, holders}` — `suspended` stays true while another holder holds |
 | `nav.catalog` | before v1 | — | the tools, each `{name, description, parameters}` |
 | `nav.call` | before v1 | `{name, args}` | the tool's answer; a tool's own error is −32000 with its message |
@@ -88,7 +88,11 @@ afterwards from wherever the duck then stands, without losing its pose. A runnin
 exploration is **suspended** — the leg in flight ends with one zero twist, nothing of the job
 walks, the map's head sweep stands aside — and **resumed** when the last holder lets go: the
 route is planned again from the duck's pose, the time budget is stretched by the time held, and
-a body left sitting is stood up (`sit_toggle`) before the job's next leg. A suspended job is never
+a body left sitting is stood up (`sit_toggle`) before the job's next leg. The duck finding itself
+on its own — the homecoming's search at boot, the relocalisation before a job (state `searching` or
+`relocalizing`) — is suspended the same way: it waits between its steps, then looks again from
+where the duck stands, its time stretched by the time held; a duck the other client moved
+meanwhile is searched for like a carried one. A suspended job is never
 abandoned on its own; a stop ends it as any other. The mapper keeps tracking all along, whoever
 drives: a sit asked through quack-navd keeps the pose (no carry is suspected).
 
@@ -96,9 +100,9 @@ Three ways in:
 
 - **Explicit**: `nav.suspend {holder, why?}` … `nav.resume {holder}`, by a higher daemon (one that
   recognises a person and plays with them, say). Several holders may hold at once; the job
-  resumes when none is left. A lease does not refuse it: giving way is always allowed. A
-  relocalisation or a search of the duck's own is not a job and is refused (a stop ends it).
-  While suspended, `robot.move` through quack-navd is obeyed — a hand moving the duck.
+  resumes when none is left. A lease does not refuse it: giving way is always allowed.
+  While suspended, `robot.move` through quack-navd is obeyed — a hand moving the duck — and
+  stops nothing: what was suspended goes on afterwards.
 - **A skill here**: `nav.act` with no walk (`at` absent or `"here"`) while a job runs suspends it
   under the holder `nav.act`, runs the skill, resumes it, and answers the skill's own answer with
   `job_resumed`.

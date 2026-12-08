@@ -284,7 +284,7 @@ impl Daemon {
     fn act(self: &Arc<Self>, conn: u64, p: quack_nav_proto::ActParams) -> Result<Value, (i64, String)> {
         use quack_nav_proto::code;
         let here = p.at.as_ref().is_none_or(|a| a.as_str() == Some("here"));
-        if here && self.shutdown.explore.running() {
+        if here && self.shutdown.explore.busy() {
             return self.act_during_job(conn, &p.skill);
         }
         let skills = self.skills().map_err(|e| (code::TOOL_ERROR, e))?;
