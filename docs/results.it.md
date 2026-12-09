@@ -2299,6 +2299,51 @@ trattiene la papera, e l'A/B precedente sulla stessa casa le aveva al
 contrario (`main` 2, `suspend` 0). Né le rinunce né le cadute si leggono
 come del branch; le rinunce di casa_comune restano aperte.
 
+### Anche la testa cede il passo: le prove e l'A/B contro main (2026-12-09)
+
+Branch `head-watch` (ffcdc49) sul gemello MuJoCo, robotd 0.17.6, BAM +
+backlash, velstand. Prima le prove: un viaggio in casa_arredata, tre giri
+senza nessun altro alla testa e tre con un altro client che guida la testa
+(pitch e yaw) per 25 s da 3 s dopo la partenza, contro `main` (085cc21)
+nell'altro slot.
+
+| | `main` | `head-watch` |
+|---|---|---|
+| nessuno alla testa, 3 | 3 arrivati | 3 arrivati, 0 trattenute |
+| la testa guidata per 25 s, 3 | 3 arrivati; ogni sguardo al pavimento ripreso subito dall'altro client | 3 arrivati; trattenuto sotto `head` prima di un passo in 2 (24,7 e 21,1 s), lo sguardo fatto subito dopo la fine della guida; nel terzo nessun passo ha voluto uno sguardo mentre era guidata |
+| tempo del viaggio con la guida, s | 111, 100, 69 | 141, 120, 72 |
+
+I viaggi più lunghi sono le trattenute: il job aspetta la testa invece di
+fare il passo alla cieca. Lo sguardo spontaneo di robotd, che muove tutti e
+quattro gli assi della testa dopo 2 s senza comandi, non è mai stato preso
+per un altro client.
+
+Poi l'A/B senza nessuno alla testa, contro `main` (085cc21): due gemelli
+alla volta, gli slot che si scambiano i bracci per casa, gli stessi banchi
+di prima.
+
+| | `main` | `head-watch` |
+|---|---|---|
+| ritrovarsi dopo un trasporto, una caduta o entrambi, 24 prove | 18 giuste, 0 sbagliate, 1 mai, 5 finite a terra | 21 giuste, 0 sbagliate, 1 mai, 2 finite a terra |
+| viaggi, 48 (casa_ingombra, casa_arredata) | 48/48, 2 cadute | 48/48, 1 caduta |
+| risvegli da casa su una mappa salvata, 20 (casa_comune, casa_ingombra) | 9 ritrovati, 0 sbagliati, 1 rinuncia | 7 ritrovati, 0 sbagliati, 3 rinunce |
+
+Nessun log dei due bracci ha una trattenuta, una cessione o un avviso sulla
+testa. Ogni rinuncia è di casa_comune; casa_ingombra si è ritrovata 4 su 4
+in entrambi. Due sul branch hanno corso tutta la ricerca (976 e 972 s), come
+quella di `main` (982 s); la terza è finita a 631 s sul segnale fuori mappa
+("the duck stands where the map has nothing") con la posa a 3 cm dal vero,
+un falso fuori mappa già visto nell'A/B di `suspend-search`. La ricerca del
+ritorno a casa non guarda il pavimento attraverso il job e il branch non la
+tocca, quindi le rinunce non si leggono come del branch; le rinunce di
+casa_comune restano aperte (l'A/B precedente: 8 contro 7 ritrovati).
+
+Limite noto: robotd pubblica la posa della testa senza chi l'ha mandata e
+tiene l'ultima posa di un client dopo che ha smesso di mandarla. Una posa
+che un altro client ha messo una volta e poi lasciato viene ripresa dal
+prossimo sguardo al pavimento, come la riprenderebbe lo sguardo spontaneo di
+robotd.
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen ci ritroviamo dopo 1 trasporto su

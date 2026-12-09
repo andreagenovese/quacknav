@@ -497,7 +497,10 @@ itself at boot runs suspends it, and it goes on 3 s after the other has let go, 
 then stands: the route planned again, the pose kept all along. A higher
 daemon can do the same on purpose (`nav.suspend` / `nav.resume`, say for
 a person it recognised), and a skill asked through `nav.act` during a job
-suspends it for the skill. `QK_YIELD=off` turns the implicit part off
+suspends it for the skill. Another client steering the head is not
+fought for it: a look at the floor ahead before a step waits until the head
+is free, while the walk on floor the map knows goes on. `QK_YIELD=off`
+turns the implicit part off
 ([docs/protocol.md](docs/protocol.md), v6; the module
 `quack-nav/src/others.rs`).
 

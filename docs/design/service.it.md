@@ -137,6 +137,10 @@ trasporto. quack-navd non riconosce nessuno; cammina soltanto, e cede il passo.
    job) si trattiene allo stesso modo: aspetta tra un passo e l'altro e dopo guarda di nuovo, col
    suo tempo allungato del tempo trattenuto. Una mossa a mano durante la sospensione viene eseguita
    e non ferma niente.
+6. Si cede solo la testa: robotd la pubblica senza mittente e la muove da sé quando nessuno la
+   guida, quindi solo uno sguardo al pavimento davanti controlla se ha preso la testa. Se il
+   comando di un altro client l'ha annullato, il job si ferma sotto `head` prima di quel passo e
+   richiede ogni 3 s; nel frattempo la camminata sul pavimento che la mappa conosce va avanti.
 
 Il filo è in [protocol.it.md](../protocol.it.md) (v6).
 
