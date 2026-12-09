@@ -154,8 +154,9 @@ del processo.
 | `MAPLOC_SHADOW_FENCE_M` | numero (default 1.0) | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_FENCE_M=<m>` (1.0; 0 turns it off): a search's relocalization this far or more from where the walk's fit put the duck, carried by the odometry since, plus `MAPLOC_SHADOW_FENCE_PER_M` of the chord walked si… |
 | `MAPLOC_SHADOW_FENCE_PER_M` | numero (default 0.1) | `maploc/src/mapper.rs` | 0 turns it off): a search's relocalization this far or more from where the walk's fit put the duck, carried by the odometry since, plus `MAPLOC_SHADOW_FENCE_PER_M` of the chord walked since, is refused. |
 | `MAPLOC_SHADOW_GYRO_DEG` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_GYRO_DEG=<half width>`: after a carry the gyro has kept the heading, so the fit's turn is known — the lost mapper's heading against the shadow's at its start. |
-| `MAPLOC_SHADOW_MIN_JUDGED` | numero (default 0.0) | `maploc/src/mapper.rs` | With `MAPLOC_SHADOW_MIN_JUDGED` > 0, that many judged wall cells pass as well as the share. |
-| `MAPLOC_SHADOW_TRUST` | accesa solo con 1 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several stops agreeing, apart along a walk — believed as it stands, not re-judged by one window against a map that may hold the place shifted. |
+| `MAPLOC_SHADOW_MIN_JUDGED` | numero (default 60.0) | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_MIN_JUDGED=<cells>` (60; 0 turns it off): see `Shadow::ask`. |
+| `MAPLOC_SHADOW_RIVALS` | accesa salvo 0 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_RIVALS` (on; `0` turns it off): see `Shadow::rivals`. |
+| `MAPLOC_SHADOW_TRUST` | accesa salvo 0 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_TRUST` (on; `0` turns it off): the shadow's fit is itself several stops agreeing, apart along a walk — believed as it stands (unless the window's rays cross the map's walls there), not re-judged by windows… |
 | `MAPLOC_SIT_NEAR` | accesa salvo 0 | `maploc/src/mapper.rs` | A fall holds to it too, see `after_fall_near`, and so does a sit on its feet (`MAPLOC_SIT_NEAR`); |
 | `MAPLOC_SIT_NEAR_SEARCHES` | numero (default 0) | `maploc/src/mapper.rs` | `MAPLOC_PICKED_UP_DOWN=0`: a pick-up while down from a fall is believed outright, as one standing (see `Mapper::set_held`). |
 | `MAPLOC_STOP_AGREE_M` | numero (default 0.25) | `maploc/src/mapper.rs` |  |

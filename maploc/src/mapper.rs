@@ -616,6 +616,10 @@ pub enum Note {
     ShadowSeed { pose: Pose2 },
     /// A window refuted that seed.
     ShadowSeedRefuted,
+    /// A window judged the soft seed (diagnostic): `verdict` confirmed,
+    /// refuted, ambiguous or unjudgeable; `agreed` the run of agreeing
+    /// windows after it; `kept` whether the seed survives the window.
+    SeedJudged { pose: Pose2, verdict: &'static str, agreed: u32, kept: bool },
     /// A relocalization refused because too many of the window's rays
     /// pass through confident walls of the map on their way to the place
     /// (`MAPLOC_RAY_REFUSE`, on by default): `crossed` of the `judged` beams.
@@ -1397,6 +1401,7 @@ impl Mapper {
                 prev: None,
                 agreed: 0,
                 agreed_wide: 0,
+                rivals: Vec::new(),
             }));
         }
     }
@@ -1950,11 +1955,14 @@ impl Mapper {
                 self.seed_from_map = true;
                 self.shadow_fence = Some((pose, self.slam.tracked()));
                 notes.push(Note::ShadowSeed { pose });
-                // `MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several
-                // stops agreeing, apart along a walk — believed as it stands,
-                // not re-judged by one window against a map that may hold the
-                // place shifted.
-                if std::env::var("MAPLOC_SHADOW_TRUST").is_ok_and(|v| v == "1")
+                // `MAPLOC_SHADOW_TRUST` (on; `0` turns it off): the shadow's
+                // fit is itself several stops agreeing, apart along a walk —
+                // believed as it stands (unless the window's rays cross the
+                // map's walls there), not re-judged by windows that, with the
+                // duck walked into a room the saved map lacks, cannot judge
+                // it at all (casa_comune wakes on a 35 % map, 2026-12-09:
+                // seeds right and unjudgeable until the search gave up).
+                if std::env::var("MAPLOC_SHADOW_TRUST").map_or(true, |v| v != "0")
                     && let Some((_, composite)) = self.last_window.clone()
                     && let Some(mut grid) = self.slam.render()
                     && !self.ray_refused(&mut grid, &composite, pose, t_s, notes)
@@ -2501,6 +2509,13 @@ impl Mapper {
                     };
                     eprintln!("    seed ({:.2},{:.2},{:.0}°): {v}", judged.0.0, judged.0.1, judged.0.2.to_degrees());
                 }
+                let verdict = match &judged.1 {
+                    Verdict::Confirmed(..) => "confirmed",
+                    Verdict::Refuted => "refuted",
+                    Verdict::Ambiguous => "ambiguous",
+                    Verdict::Unjudgeable => "unjudgeable",
+                };
+                let seed_pose = judged.0;
                 match judged {
                     (implied, Verdict::Confirmed(pose, resid)) => {
                         self.seed_agreed += 1;
@@ -2539,6 +2554,12 @@ impl Mapper {
                         }
                         self.soft_seed = Some((implied, now));
                         self.seed_near_shadow = near_shadow;
+                        notes.push(Note::SeedJudged {
+                            pose,
+                            verdict: if unique { "confirmed" } else { "confirmed, not unique" },
+                            agreed: self.seed_agreed,
+                            kept: true,
+                        });
                         notes.push(Note::RelocalizeCandidate {
                             pose,
                             mean_residual_m: resid,
@@ -2601,6 +2622,12 @@ impl Mapper {
                         self.seed_near_shadow = near_shadow;
                     }
                 }
+                notes.push(Note::SeedJudged {
+                    pose: seed_pose,
+                    verdict,
+                    agreed: self.seed_agreed,
+                    kept: self.soft_seed.is_some(),
+                });
             }
 
             // Then the search's last candidate, if one is pending. (Already
@@ -5929,8 +5956,13 @@ fn shadow_fence_m() -> f32 {
 fn seed_unjudged_neutral() -> bool {
     std::env::var("MAPLOC_SEED_UNJUDGED_NEUTRAL").map_or(true, |v| v != "0")
 }
+/// `MAPLOC_SHADOW_MIN_JUDGED=<cells>` (60; 0 turns it off): see `Shadow::ask`.
 fn shadow_min_judged() -> f32 {
-    std::env::var("MAPLOC_SHADOW_MIN_JUDGED").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0)
+    std::env::var("MAPLOC_SHADOW_MIN_JUDGED").ok().and_then(|v| v.parse().ok()).unwrap_or(60.0)
+}
+/// `MAPLOC_SHADOW_RIVALS` (on; `0` turns it off): see `Shadow::rivals`.
+fn shadow_rivals() -> bool {
+    std::env::var("MAPLOC_SHADOW_RIVALS").map_or(true, |v| v != "0")
 }
 fn shadow_asks() -> u32 {
     std::env::var("MAPLOC_SHADOW_ASKS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
@@ -5965,6 +5997,9 @@ struct Shadow {
     agreed: u32,
     /// The run of agreeing answers at the wide margin.
     agreed_wide: u32,
+    /// Places earlier fitting answers named (`MAPLOC_SHADOW_RIVALS`, at
+    /// most eight): re-scored on every ask beside the search's basins.
+    rivals: Vec<Pose2>,
 }
 
 impl Shadow {
@@ -5982,7 +6017,25 @@ impl Shadow {
         let live = self.fresh.slam().render()?;
         let cfg = crate::align::AlignConfig { yaw_window, ..Default::default() };
         let cells = crate::align::wall_cells(&live, cfg.certain_log);
-        let found = crate::align::match_maps(&live, &mut self.saved, &cfg);
+        let mut found = crate::align::match_maps(&live, &mut self.saved, &cfg);
+        if shadow_rivals() {
+            // Places earlier fitting answers named, re-scored on today's
+            // walk: the search's basins come and go as the walk grows (a
+            // hallway's right fit at 0.02 missing from an ask whose best
+            // was its mirror at 0.05), the places do not.
+            // A basin near a remembered place that scores worse than the
+            // place itself gives way to it.
+            for p in &self.rivals {
+                let Some(c) = crate::align::score_at(&live, &mut self.saved, *p, &cfg) else { continue };
+                let near = |q: &Pose2| (q.0 - p.0).hypot(q.1 - p.1) <= SHADOW_AGREE_M && wrap_pi(q.2 - p.2).abs() <= 0.2;
+                match found.iter().position(|f| near(&f.pose)) {
+                    Some(i) if found[i].score > c.score => found[i] = c,
+                    Some(_) => {}
+                    None => found.push(c),
+                }
+            }
+            found.sort_by(|a, b| a.score.total_cmp(&b.score));
+        }
         let Some(best) = found.first() else {
             self.prev = None;
             self.agreed = 0;
@@ -5993,9 +6046,10 @@ impl Shadow {
         // small saved map (a house a session into its exploration) sees
         // the right fit's share fall under the bar while the walls it
         // judges stay as many (casa_comune wakes, 2026-11-30: 106 judged
-        // cells at 0.78, 133 at 0.39, the fit unmoved). With
-        // `MAPLOC_SHADOW_MIN_JUDGED` > 0, that many judged wall cells pass
-        // as well as the share.
+        // cells at 0.78, 133 at 0.39, the fit unmoved). That many judged
+        // wall cells (`MAPLOC_SHADOW_MIN_JUDGED`, 60) pass as well as the
+        // share; alone it once let a hallway's mirror through, which the
+        // remembered places (`Shadow::rivals`) now hold back.
         let judged = best.overlap * cells as f32;
         let min_judged = shadow_min_judged();
         let fits = best.score <= SHADOW_MAX_SCORE
@@ -6007,7 +6061,18 @@ impl Shadow {
         self.agreed_wide = if wide && same { self.agreed_wide + 1 } else if wide { 1 } else { 0 };
         self.prev = wide.then_some((best.pose, cells));
         notes.push(Note::ShadowAsked { fit: best.pose, score: best.score, margin, overlap: best.overlap, cells, agreed: self.agreed.max(self.agreed_wide) });
-        if (self.agreed >= shadow_asks() || self.agreed_wide >= SHADOW_WIDE_ASKS) && self.chord >= confirm_travel_m() {
+        // The wide rule reads a run at a loose margin as recognition; with
+        // a remembered place elsewhere the loose margin is that place, a
+        // hallway's mirror, and only the tight rule counts.
+        let contested = shadow_rivals() && self.rivals.iter().any(|p| (p.0 - best.pose.0).hypot(p.1 - best.pose.1) > SHADOW_AGREE_M || wrap_pi(p.2 - best.pose.2).abs() > 0.2);
+        let ready = (self.agreed >= shadow_asks() || (self.agreed_wide >= SHADOW_WIDE_ASKS && !contested)) && self.chord >= confirm_travel_m();
+        if shadow_rivals() && fits && self.rivals.iter().all(|p| (p.0 - best.pose.0).hypot(p.1 - best.pose.1) > SHADOW_AGREE_M || wrap_pi(p.2 - best.pose.2).abs() > 0.2) {
+            if self.rivals.len() >= 8 {
+                self.rivals.remove(0);
+            }
+            self.rivals.push(best.pose);
+        }
+        if ready {
             self.agreed = 0;
             self.agreed_wide = 0;
             self.prev = None;
