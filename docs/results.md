@@ -2141,6 +2141,48 @@ holds the duck, and the previous A/B on the same house had them the other
 way round (`main` 2, `suspend` 0). Neither the stand-downs nor the falls
 are read as the branch's; casa_comune's stand-downs stay open.
 
+### The head is yielded too: the trials and the A/B against main (2026-12-09)
+
+Branch `head-watch` (ffcdc49) on the MuJoCo twin, robotd 0.17.6, BAM +
+backlash, velstand. First the trials: a journey in casa_arredata, three
+rounds with nobody else at the head and three with another client steering
+the head (pitch and yaw) for 25 s from 3 s in, against `main` (085cc21) in
+the other slot.
+
+| | `main` | `head-watch` |
+|---|---|---|
+| nobody steering, 3 | 3 arrived | 3 arrived, 0 holds |
+| the head steered for 25 s, 3 | 3 arrived; each look at the floor taken back at once by the other client | 3 arrived; held under `head` before a step in 2 (24.7 and 21.1 s), the look made right after the steering ended; in the third no step wanted a look while steered |
+| journey time with the steering, s | 111, 100, 69 | 141, 120, 72 |
+
+The longer journeys are the holds: the job waits for the head instead of
+stepping blind. robotd's own idle look-around, which moves all four head
+axes after 2 s with no command, was never taken for another client.
+
+Then the A/B with nobody at the head, against `main` (085cc21): two twins at
+a time, the slots swapping arms per house, the same benches as before.
+
+| | `main` | `head-watch` |
+|---|---|---|
+| finding itself after a carry, a fall or both, 24 trials | 18 right, 0 wrong, 1 never, 5 ended down | 21 right, 0 wrong, 1 never, 2 ended down |
+| journeys, 48 (casa_ingombra, casa_arredata) | 48/48, 2 falls | 48/48, 1 fall |
+| wakes from home on a saved map, 20 (casa_comune, casa_ingombra) | 9 found, 0 wrong, 1 stood down | 7 found, 0 wrong, 3 stood down |
+
+No log of either arm has a hold, a yield or a warning about the head. Every
+stand-down is casa_comune's; casa_ingombra found itself 4 of 4 in both. Two
+on the branch ran the full search (976 and 972 s), as `main`'s one did (982
+s); the third ended at 631 s on the off-map signal ("the duck stands where
+the map has nothing") with the pose 3 cm from the truth, a false off-map
+seen before in the `suspend-search` A/B. The homecoming's search does not
+look at the floor through the job and the branch does not touch it, so the
+stand-downs are not read as the branch's; casa_comune's stand-downs stay
+open (the previous A/B had 8 against 7).
+
+Known limit: robotd publishes the head pose without its sender and keeps a
+client's last pose after it stops sending. A pose another client set once
+and then left is taken back by the next look at the floor, as robotd's own
+look-around would take it.
+
 ## Known limits
 
 - **On Pollen's real recordings we find ourselves after 1 carry of 10,

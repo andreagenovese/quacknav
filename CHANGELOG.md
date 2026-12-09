@@ -13,6 +13,18 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Measured
 
+- **The head is yielded too, measured** (2026-12-08/09, branch `head-watch`
+  ffcdc49, MuJoCo twin): a journey in casa_arredata with another client
+  steering the head for 25 s, three rounds: the job held under `head` before
+  a step in 2 of 3 (24.7 and 21.1 s) and walked on with its look made as soon
+  as the head was let go; in the third no step wanted a look while it was
+  steered. All 6 journeys arrived, with or without the steering; 0 holds
+  with nobody steering, robotd's own idle look-around never taken for
+  another client. Against `main` (085cc21) with nobody steering: finding
+  itself 21 against 18 of 24 right, 0 wrong in both; journeys 48/48 in both,
+  1 fall against 2; wakes 7 against 9 of 10, 0 wrong, every stand-down
+  casa_comune's; no hold, yield or head warning in any log. Details in
+  [docs/results.md](docs/results.md).
 - **The duck's own search gives way, measured** (2026-12-08, branch
   `suspend-search` 24a2708, MuJoCo twin): the homecoming's search in
   casa_comune interrupted by a pad, robotd's own sit or kick, `nav.suspend`,

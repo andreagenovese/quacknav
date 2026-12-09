@@ -15,6 +15,19 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Misurato
 
+- **Anche la testa cede il passo, misurato** (2026-12-08/09, branch
+  `head-watch` ffcdc49, gemello MuJoCo): un viaggio in casa_arredata con un
+  altro client che guida la testa per 25 s, tre giri: il job si è trattenuto
+  sotto `head` prima di un passo in 2 su 3 (24,7 e 21,1 s) ed è ripartito
+  con lo sguardo fatto appena la testa è stata lasciata; nel terzo nessun
+  passo ha voluto uno sguardo mentre era guidata. Tutti e 6 i viaggi
+  arrivati, con o senza la guida; 0 trattenute senza nessuno alla testa, lo
+  sguardo spontaneo di robotd mai preso per un altro client. Contro `main`
+  (085cc21) senza nessuno alla testa: ritrovarsi 21 contro 18 giuste su 24,
+  0 sbagliate in entrambi; viaggi 48/48 in entrambi, 1 caduta contro 2;
+  risvegli 7 contro 9 su 10, 0 sbagliati, ogni rinuncia di casa_comune;
+  nessuna trattenuta, cessione o avviso sulla testa in nessun log. Dettagli
+  in [docs/results.it.md](docs/results.it.md).
 - **Anche la ricerca di sé cede il passo, misurato** (2026-12-08, branch
   `suspend-search` 24a2708, gemello MuJoCo): la ricerca del ritorno a casa
   in casa_comune interrotta da un pad, dal sit o dal calcio di robotd, da
