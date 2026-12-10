@@ -1097,7 +1097,7 @@ fn log_note(note: Note) {
             );
         }
         Note::SeedJudged { pose, verdict, agreed, kept } => {
-            tracing::info!(
+            tracing::debug!(
                 x = format!("{:.2}", pose.0),
                 y = format!("{:.2}", pose.1),
                 yaw = format!("{:.2}", pose.2),

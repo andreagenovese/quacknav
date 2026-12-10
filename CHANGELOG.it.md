@@ -15,6 +15,18 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Misurato
 
+- **Una mappa disegnata in parte, misurato** (2026-12-09, ramo
+  `comune-standdown` 36a401e, gemello MuJoCo): una nuova esplorazione di
+  casa_comune (4 × 30 min, 50 % della casa, il corridoio al 98 %) si è
+  ritrovata 16 volte su 16 da casa con `main` così com'è: le rinunce erano
+  della mappa al 35 %. Su quella mappa, offline, 116 risvegli registrati:
+  giusti 73 → 97, sbagliati 0 → 0, mediana 103 → 90 s; i 50 di casa_ingombra
+  32 → 34, nessuno sbagliato; i trasporti reali di Pollen invariati. Contro
+  `main` (8b00415): risvegli in casa_comune sulla mappa al 35 % 8 su 8 contro
+  5 su 8; ritrovarsi 19 contro 17 su 24 giusti, 0 sbagliati contro 1;
+  risvegli in casa_ingombra 4/4 in entrambi; percorsi 48/48 in entrambi, 4
+  cadute contro 2, tutte rialzate, nessuna con la ricerca del cammino
+  attiva. Dettagli in [docs/results.it.md](docs/results.it.md).
 - **Anche la testa cede il passo, misurato** (2026-12-08/09, branch
   `head-watch` ffcdc49, gemello MuJoCo): un viaggio in casa_arredata con un
   altro client che guida la testa per 25 s, tre giri: il job si è trattenuto
@@ -123,6 +135,22 @@ carta, mai su una papera fisica; i dettagli sono in
   dice ancora caduta alla fine di una prova è `down`, non `never`.
 
 ### Modificato
+
+- **Una papera svegliata si ritrova su una mappa disegnata solo in parte**
+  (maploc, predefiniti; 2026-12-09). Sulla mappa salvata di casa_comune dopo
+  una sessione (35 % della casa) un risveglio da casa trovava il posto giusto
+  entro un minuto e poi lo perdeva: meno di metà dei muri visti stavano sulla
+  mappa, le risposte successive della ricerca indicavano l'immagine
+  speculare del corridoio, e la posizione giusta, con la papera ormai in una
+  stanza che la mappa non ha, non poteva essere giudicata da nessuna
+  finestra. Ora il cammino ricorda i posti in cui ha combaciato e li
+  ricalcola a ogni domanda, accanto a quelli della ricerca
+  (`MAPLOC_SHADOW_RIVALS`); 60 celle di muro giudicate bastano quanto la metà
+  (`MAPLOC_SHADOW_MIN_JUDGED`, prima spento); quattro risposte larghe non
+  danno più una posizione finché un posto ricordato altrove resta in gara; e
+  la posizione del cammino è creduta salvo che i raggi della finestra
+  attraversino lì i muri della mappa (`MAPLOC_SHADOW_TRUST`, prima spento).
+  Con `0` ognuna si spegne.
 
 - **Una papera trasportata si cerca senza che un lavoro lo chieda, e una
   presa in mano è creduta dopo 1 s** (maploc, default; 2026-12-04). Una
