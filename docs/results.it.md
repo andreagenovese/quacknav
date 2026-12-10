@@ -2344,6 +2344,67 @@ che un altro client ha messo una volta e poi lasciato viene ripresa dal
 prossimo sguardo al pavimento, come la riprenderebbe lo sguardo spontaneo di
 robotd.
 
+### Una mappa disegnata in parte: le rinunce di casa_comune (2026-12-09)
+
+Circa un risveglio da casa su quattro in casa_comune finiva in una rinuncia
+(22 su 84 in sette A/B), sempre dopo che la papera era uscita dal corridoio.
+La mappa salvata di quei risvegli è casa_comune dopo una sessione: 35 % della
+casa, il corridoio al 47 %, cinque stanze per niente.
+
+Prima una mappa nuova. Due esplorazioni da zero di casa_comune, 4 × 30 min
+ciascuna, nessuna caduta: 50 % e 49 % della casa, il corridoio al 98 % e al
+99 %; studio, camera3 e bagno2 sotto un terzo in entrambe. Sulla mappa al
+50 % `main` (8b00415) così com'era si è ritrovata 16 volte su 16 da casa, a
+3–15 cm, in 115–210 s. Le rinunce erano della mappa scarsa.
+
+Anche le mappe degli utenti saranno scarse, quindi poi la causa, letta nel
+log di 16 risvegli sulla mappa al 35 % con una riga per ogni giudizio di
+una finestra sulla posizione proposta. La mappa del cammino viene
+confrontata con quella salvata ogni 30 s; l'allineamento era giusto entro
+un minuto (punteggio 0,013–0,034) e poi si perdeva in tre modi:
+
+- meno di metà dei suoi muri cadeva dove la mappa salvata ha un'opinione
+  (0,45 che scende a 0,32 man mano che la papera vede muri che la mappa non
+  ha), e la risposta veniva scartata;
+- i bacini della ricerca perdevano il posto giusto: ricalcolato più tardi
+  valeva ancora 0,02, ma le risposte indicavano l'immagine speculare del
+  corridoio (girata di 180°, 0,05), che una volta ha dato una posizione
+  sbagliata di 6,5 m;
+- una posizione proposta giusta non veniva mai giudicata: la papera era
+  entrata in una stanza che la mappa non ha, e lì ogni finestra era non
+  giudicabile.
+
+La modifica (`comune-standdown` 36a401e, predefinita): il cammino ricorda
+fino a otto posti in cui ha combaciato e li ricalcola a ogni domanda accanto
+ai bacini della ricerca, e un bacino vicino a uno di essi gli cede il posto
+se vale meno; 60 celle di muro giudicate bastano quanto la metà; la regola
+larga (quattro risposte con margine 0,8) non dà una posizione finché un
+posto ricordato altrove resta in gara; e la posizione del cammino è creduta
+salvo che i raggi della finestra attraversino lì i muri della mappa.
+
+Offline, i risvegli registrati rigiocati sulla mappa al 35 %:
+
+| | `main` | `comune-standdown` |
+|---|---|---|
+| casa_comune, 116 risvegli: giusti / sbagliati / mai | 73 / 0 / 43 | 97 / 0 / 19 |
+| tempo mediano dei 73 trovati da entrambi | 103 s | 90 s (51 più veloci, 3 più lenti) |
+| casa_ingombra, 50 risvegli: giusti / sbagliati | 32 / 0 | 34 / 0 |
+| trasporti reali di Pollen, KID k2 e k3 | 23 giusti 6 sbagliati; 31 giusti 1 sbagliato | uguali |
+
+Poi l'A/B sul gemello MuJoCo contro `main` (8b00415), BAM + gioco, velstand,
+due gemelli alla volta, gli slot che scambiano i bracci a ogni casa:
+
+| | `main` | `comune-standdown` |
+|---|---|---|
+| risvegli in casa_comune sulla mappa al 35 %, 8 | 5 ritrovati, 3 rinunce (366–982 s) | 8 ritrovati, a 1–7 cm, 75–180 s |
+| risvegli in casa_ingombra, 4 | 4 ritrovati | 4 ritrovati |
+| ritrovarsi dopo un trasporto, una caduta o entrambi, 24 | 17 giusti, 1 sbagliato, 4 rimasti a terra, 2 cadute non accorte | 19 giusti, 0 sbagliati, 4 rimasti a terra, 1 mai |
+| percorsi, 48 (casa_ingombra, casa_arredata) | 48/48, 2 cadute | 48/48, 4 cadute |
+
+Tutte le cadute nei percorsi sono di casa_ingombra, nei suoi soliti punti, e
+la papera si è rialzata; la ricerca del cammino parte solo con la papera
+persa e non è mai partita.
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen ci ritroviamo dopo 1 trasporto su

@@ -833,24 +833,35 @@
   {
    "name": "MAPLOC_SHADOW_MIN_JUDGED",
    "group": "MAPLOC",
-   "read_as": "number (default 0.0)",
+   "read_as": "number (default 60.0)",
    "type": "number",
-   "default": "0.0",
+   "default": "60.0",
    "where": [
     "maploc/src/mapper.rs"
    ],
-   "doc": "With `MAPLOC_SHADOW_MIN_JUDGED` > 0, that many judged wall cells pass as well as the share."
+   "doc": "`MAPLOC_SHADOW_MIN_JUDGED=<cells>` (60; 0 turns it off): see `Shadow::ask`."
+  },
+  {
+   "name": "MAPLOC_SHADOW_RIVALS",
+   "group": "MAPLOC",
+   "read_as": "on unless 0",
+   "type": "switch",
+   "default": "1",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_SHADOW_RIVALS` (on; `0` turns it off): see `Shadow::rivals`."
   },
   {
    "name": "MAPLOC_SHADOW_TRUST",
    "group": "MAPLOC",
-   "read_as": "on only if 1",
+   "read_as": "on unless 0",
    "type": "switch",
-   "default": "0",
+   "default": "1",
    "where": [
     "maploc/src/mapper.rs"
    ],
-   "doc": "`MAPLOC_SHADOW_TRUST=1`: the shadow's fit is itself several stops agreeing, apart along a walk — believed as it stands, not re-judged by one window against a map that may hold the place shifted."
+   "doc": "`MAPLOC_SHADOW_TRUST` (on; `0` turns it off): the shadow's fit is itself several stops agreeing, apart along a walk — believed as it stands (unless the window's rays cross the map's walls there), not re-judged by windows…"
   },
   {
    "name": "MAPLOC_SIT_NEAR",

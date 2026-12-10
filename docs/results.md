@@ -2183,6 +2183,63 @@ client's last pose after it stops sending. A pose another client set once
 and then left is taken back by the next look at the floor, as robotd's own
 look-around would take it.
 
+### A map drawn in part: casa_comune's stand-downs (2026-12-09)
+
+About one wake in four from home in casa_comune stood down (22 of 84 over
+seven A/Bs), always after the duck had left the hallway. The saved map
+those wakes use is casa_comune after one session: 35 % of the house, the
+hallway 47 %, five rooms not at all.
+
+First a new map. Two fresh explorations of casa_comune, 4 × 30 min each,
+no falls: 50 % and 49 % of the house, the hallway 98 % and 99 %; den,
+bedroom3 and bath2 stayed under a third in both. On the 50 % map, `main`
+(8b00415) as it was found itself 16 of 16 from home, 3 to 15 cm off, in
+115–210 s. The stand-downs were the thin map's.
+
+Users' maps will be thin too, so then the cause, read in the log of 16
+wakes on the 35 % map with a line for every window's verdict on the seed.
+The walk's own map is fitted to the saved one every 30 s; its fit was
+right within a minute (score 0.013–0.034) and was then lost three ways:
+
+- fewer than half of its walls landed where the saved map has an opinion
+  (0.45 falling to 0.32 as the duck saw walls the map lacks), and the
+  answer was refused;
+- the search's basins dropped the right place: re-scored later it still
+  scored 0.02, but the answers named the hallway's mirror (turned 180°,
+  0.05), which once seeded a pose 6.5 m off;
+- a seed that was right was never judged: the duck had walked into a room
+  the map lacks, and every window there was unjudgeable.
+
+The change (`comune-standdown` 36a401e, defaults): the walk remembers up to
+eight places it fitted and re-scores them on every ask beside the search's
+basins, a basin near one giving way to it when it scores worse; 60 judged
+wall cells pass as well as half of them; the wide rule (four answers at
+margin 0.8) does not seed while a remembered place elsewhere stands; and
+the walk's seed is believed unless the window's rays cross the map's walls
+there.
+
+Offline, the recorded wakes replayed on the 35 % map:
+
+| | `main` | `comune-standdown` |
+|---|---|---|
+| casa_comune, 116 wakes: right / wrong / never | 73 / 0 / 43 | 97 / 0 / 19 |
+| median time of the ones both found, 73 | 103 s | 90 s (51 faster, 3 slower) |
+| casa_ingombra, 50 wakes: right / wrong | 32 / 0 | 34 / 0 |
+| Pollen's real carries, KID k2 and k3 | 23 right 6 wrong; 31 right 1 wrong | the same |
+
+Then the A/B on the MuJoCo twin against `main` (8b00415), BAM + backlash,
+velstand, two twins at a time, the slots swapping arms per house:
+
+| | `main` | `comune-standdown` |
+|---|---|---|
+| casa_comune wakes on the 35 % map, 8 | 5 found, 3 stood down (366–982 s) | 8 found, 1–7 cm off, 75–180 s |
+| casa_ingombra wakes, 4 | 4 found | 4 found |
+| finding itself after a carry, a fall or both, 24 | 17 right, 1 wrong, 4 ended down, 2 falls unnoticed | 19 right, 0 wrong, 4 ended down, 1 never |
+| journeys, 48 (casa_ingombra, casa_arredata) | 48/48, 2 falls | 48/48, 4 falls |
+
+Every fall in the journeys was casa_ingombra's, at its usual spots, and got
+up; the walk's search runs only on a lost duck and never ran in them.
+
 ## Known limits
 
 - **On Pollen's real recordings we find ourselves after 1 carry of 10,

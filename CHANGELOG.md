@@ -13,6 +13,17 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Measured
 
+- **A map drawn in part, measured** (2026-12-09, branch `comune-standdown`
+  36a401e, MuJoCo twin): a new exploration of casa_comune (4 × 30 min, 50 %
+  of the house, the hallway 98 %) found itself 16 of 16 from home on `main`
+  as it was, so the stand-downs were the 35 % map's. On that map, offline,
+  116 recorded wakes: right 73 → 97, wrong 0 → 0, median 103 → 90 s;
+  casa_ingombra's 50: 32 → 34, 0 wrong; Pollen's real carries unchanged.
+  Against `main` (8b00415): casa_comune wakes on the 35 % map 8 of 8 against
+  5 of 8; finding itself 19 against 17 of 24 right, 0 wrong against 1;
+  casa_ingombra wakes 4/4 both; journeys 48/48 both, 4 falls against 2, all
+  got up, none with the walk's search running. Details in
+  [docs/results.md](docs/results.md).
 - **The head is yielded too, measured** (2026-12-08/09, branch `head-watch`
   ffcdc49, MuJoCo twin): a journey in casa_arredata with another client
   steering the head for 25 s, three rounds: the job held under `head` before
@@ -112,6 +123,20 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   calls fallen at a trial's end is `down`, not `never`.
 
 ### Changed
+
+- **A woken duck finds itself on a map drawn only in part** (maploc,
+  defaults; 2026-12-09). On casa_comune's saved map after one session (35 %
+  of the house) a wake from home fitted the right place within a minute and
+  then lost it: fewer than half of the walls it saw were on the map, the
+  search's next answers named the hallway's mirror instead, and the right
+  seed, with the duck by then in a room the map lacks, could not be judged
+  by any window. Now the walk remembers the places it fitted and re-scores
+  them on every ask, beside the search's own (`MAPLOC_SHADOW_RIVALS`); 60
+  judged wall cells pass as well as half of them (`MAPLOC_SHADOW_MIN_JUDGED`,
+  was off); four loose answers no longer seed while a remembered place
+  elsewhere stands; and the walk's seed is believed unless the window's rays
+  cross the map's walls there (`MAPLOC_SHADOW_TRUST`, was off). Each `0`
+  turns it off.
 
 - **A carried duck searches for itself with no job asking, and a pick-up
   is believed after 1 s held** (maploc, defaults; 2026-12-04). An

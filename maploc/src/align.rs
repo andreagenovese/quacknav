@@ -137,6 +137,21 @@ pub fn match_maps(fresh: &OccupancyGrid, saved: &mut OccupancyGrid, cfg: &AlignC
     out
 }
 
+/// How `fresh` sits on `saved` at one given pose, scored as
+/// [`match_maps`] scores its basins: to ask, as the walk grows, whether a
+/// place an earlier ask liked is still as good as today's best.
+pub fn score_at(fresh: &OccupancyGrid, saved: &mut OccupancyGrid, pose: (f32, f32, f32), cfg: &AlignConfig) -> Option<Candidate> {
+    let (beams, free_cells) = walls_and_floor(fresh, cfg.certain_log);
+    if beams.len() < 100 {
+        return None;
+    }
+    let walls: Vec<(f32, f32)> = beams.iter().map(|(_, end)| *end).collect();
+    let field = saved.distance_field_shared(RelocalizeConfig::default().wall_threshold_fp);
+    let (wall_residual_m, overlap) = residual_on_overlap(saved, &field, &walls, pose, cfg.certain_log);
+    let floor_on_wall = floor_on_wall(saved, &free_cells, pose, cfg.certain_log);
+    Some(Candidate { pose, wall_residual_m, overlap, floor_on_wall, score: wall_residual_m + cfg.wall_penalty * floor_on_wall })
+}
+
 /// The map's walls as beams from its own origin, and its floor as points.
 /// What matters to the search is where the endpoints land, so the origin
 /// of every beam is the map's own.
