@@ -1063,7 +1063,7 @@ fn log_note(note: Note) {
                 "maploc: relocalize candidate; awaiting confirmation"
             );
         }
-        Note::ShadowAsked { fit, score, margin, overlap, cells, agreed } => {
+        Note::ShadowAsked { fit, score, margin, overlap, cells, agreed, contra } => {
             tracing::info!(
                 x = format!("{:.2}", fit.0),
                 y = format!("{:.2}", fit.1),
@@ -1073,6 +1073,7 @@ fn log_note(note: Note) {
                 overlap = format!("{overlap:.2}"),
                 cells,
                 agreed,
+                contra = format!("{contra:.2}"),
                 "maploc: the map walked since boot fits the saved one here"
             );
         }
