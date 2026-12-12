@@ -13,6 +13,17 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
 
 ### Measured
 
+- **The walk's answer checked against the saved map, measured** (2026-12-11,
+  branch `shadow-contra` c31966a, MuJoCo twin): six saved maps of
+  casa_comune drawn in part (a quarter of the house each). Offline, every
+  recorded wake replayed: wrong confirmations 11 → 4, right ones 637 → 637 on
+  the five sound maps; on the one drawn with 0.55 m of drift, right 73 → 60,
+  wrong 5 → 5. Against `main` (4734bea), 12 wakes from across the house on
+  those maps: right 2 → 4, wrong answers of the walk 3 → 1 (8.8, 2.8 and
+  0.44 m against 0.40 m, the map's own skew), 0 falls both. The usual
+  bench: finding itself 20 → 21 of 24 right, 0 wrong both; wakes 12/12
+  both; journeys 48/48 both, 2 → 1 falls. Details in
+  [docs/results.md](docs/results.md).
 - **A map drawn in part, measured** (2026-12-09, branch `comune-standdown`
   36a401e, MuJoCo twin): a new exploration of casa_comune (4 × 30 min, 50 %
   of the house, the hallway 98 %) found itself 16 of 16 from home on `main`
@@ -123,6 +134,18 @@ physical duck; the details are in [docs/results.md](docs/results.md) and
   calls fallen at a trial's end is `down`, not `never`.
 
 ### Changed
+
+- **The walk's answer counts only if it does not contradict the saved
+  map** (maploc, default; 2026-12-11). On a map drawn in part the walk's
+  map could fit a look-alike room 8 m away, or the hallway slid 3 m, with a
+  good score: the fit is judged only where both maps have an opinion. Now
+  every answer is also checked both ways, the walk's walls on the saved
+  map's floor and the saved walls on the walk's floor, each at least 0.15 m
+  from any wall of the other: a right fit contradicts about 1 % of its
+  walls, a wrong one about 38 %. The tight rule takes at most 0.35
+  (`MAPLOC_SHADOW_MAX_CONTRA`, `0` turns it off), the wide rule 0.2.
+  `maploc/examples/wake_probe` prints every ask's best places, the truth's
+  and their contradictions.
 
 - **A woken duck finds itself on a map drawn only in part** (maploc,
   defaults; 2026-12-09). On casa_comune's saved map after one session (35 %

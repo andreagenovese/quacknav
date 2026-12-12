@@ -2240,6 +2240,62 @@ velstand, two twins at a time, the slots swapping arms per house:
 Every fall in the journeys was casa_ingombra's, at its usual spots, and got
 up; the walk's search runs only on a lost duck and never ran in them.
 
+### The walk's answer against the saved map: false relocalizations (2026-12-11)
+
+Wakes on six saved maps of casa_comune drawn in part (two explorations a
+run, three runs; 22–25 % of the house each, kitchen, living, pantry and den
+almost blank) sometimes confirmed a wrong place: a home wake turned 90° slid
+3 m along the hallway, another took a look-alike corner for the kitchen,
+8 m off. Both fits scored well, because the score is judged only where both
+maps have an opinion, and on a map this thin that is little.
+
+What tells them apart is what each map says where the other is sure: the
+walk's walls on the saved map's floor, and the saved walls on the walk's
+floor, each counted only at least 0.15 m from any wall of the other map.
+Over every ask of the recorded wakes the larger of the two shares was
+0.01 at the median for right fits and 0.38 for wrong ones.
+
+The change (`shadow-contra` c31966a, default): an answer of the walk counts
+for the tight rule (two answers at margin 0.5) only with that share at most
+0.35, and for the wide rule (four at margin 0.8, the one slides pass) at
+most 0.2. `MAPLOC_SHADOW_MAX_CONTRA=0` turns it off.
+
+Offline, every recorded wake replayed on the six maps:
+
+| | `main` | `shadow-contra` |
+|---|---|---|
+| five sound maps: right / wrong | 637 / 11 | 637 / 4 |
+| the map drawn with 0.55 m of drift: right / wrong | 73 / 5 | 60 / 5 |
+| wrong within the first 240 s | 7 | 1 |
+
+The four left on the sound maps: a true look-alike (9 m, nothing
+contradicts it), answers late in the wake, after the live run would have
+wiped its map, and borderline ones at 0.52–0.58 m from the map's own skew.
+
+Then the MuJoCo twin against `main` (4734bea), BAM + backlash, velstand,
+two twins at a time, the slots swapping arms every pair. First 12 wakes in
+casa_comune on those maps, the homecoming's map adoption on, 900 s each:
+
+| | `main` | `shadow-contra` |
+|---|---|---|
+| right | 2 | 4 |
+| wrong from the walk | 3 (8.8, 2.8, 0.44 m) | 1 (0.40 m, the same wake) |
+| wrong from the homecoming's adoption | 0 | 1 (3.2 m, the drifted map) |
+| never | 7 | 6 |
+
+The adoption is untouched by the change; it ran there because the walk had
+not confirmed by 240 s, and `main` on that wake found nothing. Then the
+usual bench:
+
+| | `main` | `shadow-contra` |
+|---|---|---|
+| finding itself after a carry, a fall or both, 24 | 20 right, 0 wrong, 3 ended down, 1 never | 21 right, 0 wrong, 3 ended down |
+| wakes, 12 (casa_comune 8, casa_ingombra 4) | 12 found, 0–17 cm off | 12 found, 1–17 cm off |
+| journeys, 48 (casa_ingombra, casa_arredata) | 48/48, 2 falls | 48/48, 1 fall |
+
+Two casa_ingombra wakes took longer with the check (346 and 250 s against
+130 and 100 s); the rest were even.
+
 ## Known limits
 
 - **On Pollen's real recordings we find ourselves after 1 carry of 10,
