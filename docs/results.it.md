@@ -2405,6 +2405,67 @@ Tutte le cadute nei percorsi sono di casa_ingombra, nei suoi soliti punti, e
 la papera si è rialzata; la ricerca del cammino parte solo con la papera
 persa e non è mai partita.
 
+### La risposta del cammino contro la mappa salvata: false rilocalizzazioni (2026-12-11)
+
+I risvegli su sei mappe salvate di casa_comune disegnate in parte (due
+esplorazioni per giro, tre giri; 22–25 % della casa ciascuna, cucina,
+soggiorno, dispensa e studio quasi vuoti) a volte confermavano un posto
+sbagliato: un risveglio da casa ruotato di 90° scivolava di 3 m lungo il
+corridoio, un altro scambiava un angolo somigliante per la cucina, a 8 m.
+Entrambi avevano un buon punteggio, perché il punteggio si giudica solo dove
+entrambe le mappe hanno un'opinione, e su una mappa così scarna è poco.
+
+Le distingue quello che ciascuna mappa dice dove l'altra è sicura: i muri
+del cammino sul pavimento della mappa salvata, e i muri salvati sul
+pavimento del cammino, contati solo ad almeno 0,15 m da ogni muro
+dell'altra mappa. Su tutte le domande dei risvegli registrati la maggiore
+delle due quote valeva in mediana 0,01 per le posizioni giuste e 0,38 per
+quelle sbagliate.
+
+La modifica (`shadow-contra` c31966a, predefinita): una risposta del cammino
+conta per la regola stretta (due risposte con margine 0,5) solo con quella
+quota al più 0,35, e per la regola larga (quattro con margine 0,8, quella
+che gli scivolamenti superano) al più 0,2. `MAPLOC_SHADOW_MAX_CONTRA=0` la
+spegne.
+
+Offline, ogni risveglio registrato rigiocato sulle sei mappe:
+
+| | `main` | `shadow-contra` |
+|---|---|---|
+| cinque mappe sane: giusti / sbagliati | 637 / 11 | 637 / 4 |
+| la mappa disegnata con 0,55 m di deriva: giusti / sbagliati | 73 / 5 | 60 / 5 |
+| sbagliati entro i primi 240 s | 7 | 1 |
+
+I quattro rimasti sulle mappe sane: una vera somiglianza (9 m, niente la
+contraddice), risposte tardive nel risveglio, quando il giro dal vivo
+avrebbe già cancellato la sua mappa, e casi al limite a 0,52–0,58 m dalla
+storta della mappa stessa.
+
+Poi il gemello MuJoCo contro `main` (4734bea), BAM + gioco, velstand, due
+gemelli alla volta, gli slot che si scambiano i bracci a ogni coppia. Prima
+12 risvegli in casa_comune su quelle mappe, con l'adozione della mappa del
+ritorno a casa attiva, 900 s ciascuno:
+
+| | `main` | `shadow-contra` |
+|---|---|---|
+| giusti | 2 | 4 |
+| sbagliati dal cammino | 3 (8,8, 2,8, 0,44 m) | 1 (0,40 m, lo stesso risveglio) |
+| sbagliati dall'adozione del ritorno a casa | 0 | 1 (3,2 m, la mappa con deriva) |
+| mai | 7 | 6 |
+
+L'adozione non è toccata dalla modifica; lì è partita perché il cammino non
+aveva confermato entro 240 s, e `main` in quel risveglio non ha trovato
+niente. Poi il banco solito:
+
+| | `main` | `shadow-contra` |
+|---|---|---|
+| ritrovarsi dopo un trasporto, una caduta o entrambi, 24 | 20 giusti, 0 sbagliati, 3 rimasti a terra, 1 mai | 21 giusti, 0 sbagliati, 3 rimasti a terra |
+| risvegli, 12 (casa_comune 8, casa_ingombra 4) | 12 trovati, 0–17 cm | 12 trovati, 1–17 cm |
+| percorsi, 48 (casa_ingombra, casa_arredata) | 48/48, 2 cadute | 48/48, 1 caduta |
+
+Due risvegli in casa_ingombra sono stati più lenti con il controllo (346 e
+250 s contro 130 e 100 s); gli altri alla pari.
+
 ## Limiti noti
 
 - **Sulle registrazioni reali di Pollen ci ritroviamo dopo 1 trasporto su

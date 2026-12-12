@@ -15,6 +15,18 @@ carta, mai su una papera fisica; i dettagli sono in
 
 ### Misurato
 
+- **La risposta del cammino confrontata con la mappa salvata, misurato**
+  (2026-12-11, ramo `shadow-contra` c31966a, gemello MuJoCo): sei mappe
+  salvate di casa_comune disegnate in parte (un quarto della casa ciascuna).
+  Offline, ogni risveglio registrato rigiocato: conferme sbagliate 11 → 4,
+  giuste 637 → 637 sulle cinque mappe sane; su quella disegnata con 0,55 m
+  di deriva, giuste 73 → 60, sbagliate 5 → 5. Contro `main` (4734bea), 12
+  risvegli da tutta la casa su quelle mappe: giusti 2 → 4, risposte
+  sbagliate del cammino 3 → 1 (8,8, 2,8 e 0,44 m contro 0,40 m, la storta
+  della mappa stessa), 0 cadute in entrambi. Il banco solito: ritrovarsi 20 →
+  21 su 24 giusti, 0 sbagliati in entrambi; risvegli 12/12 in entrambi;
+  percorsi 48/48 in entrambi, cadute 2 → 1. Dettagli in
+  [docs/results.it.md](docs/results.it.md).
 - **Una mappa disegnata in parte, misurato** (2026-12-09, ramo
   `comune-standdown` 36a401e, gemello MuJoCo): una nuova esplorazione di
   casa_comune (4 × 30 min, 50 % della casa, il corridoio al 98 %) si è
@@ -135,6 +147,19 @@ carta, mai su una papera fisica; i dettagli sono in
   dice ancora caduta alla fine di una prova è `down`, non `never`.
 
 ### Modificato
+
+- **La risposta del cammino conta solo se non contraddice la mappa
+  salvata** (maploc, predefinito; 2026-12-11). Su una mappa disegnata in
+  parte la mappa del cammino poteva combaciare con una stanza somigliante a
+  8 m, o con il corridoio spostato di 3 m, con un buon punteggio: il
+  combaciare si giudica solo dove entrambe le mappe hanno un'opinione. Ora
+  ogni risposta è controllata anche nei due sensi, i muri del cammino sul
+  pavimento della mappa salvata e i muri salvati sul pavimento del cammino,
+  ciascuno ad almeno 0,15 m da ogni muro dell'altra: una posizione giusta ne
+  contraddice circa l'1 %, una sbagliata circa il 38 %. La regola stretta
+  accetta al più 0,35 (`MAPLOC_SHADOW_MAX_CONTRA`, `0` la spegne), quella
+  larga 0,2. `maploc/examples/wake_probe` stampa i posti migliori di ogni
+  domanda, quello vero e le loro contraddizioni.
 
 - **Una papera svegliata si ritrova su una mappa disegnata solo in parte**
   (maploc, predefiniti; 2026-12-09). Sulla mappa salvata di casa_comune dopo

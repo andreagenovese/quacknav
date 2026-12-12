@@ -254,3 +254,43 @@ fn floor_on_wall(
     }
     if judged > 0 { hit as f32 / judged as f32 } else { 1.0 }
 }
+
+/// Contradictions of an overlay, both ways, for the probe bench: the share
+/// of the fresh map's judged wall cells that land on saved floor at least
+/// `far_m` from any saved wall, and the share of the saved map's wall cells
+/// that land on fresh floor at least `far_m` from any fresh wall (over the
+/// saved walls the fresh map judges), with both counts judged.
+pub fn contradictions(fresh: &mut OccupancyGrid, saved: &mut OccupancyGrid, pose: (f32, f32, f32), cfg: &AlignConfig, far_m: f32) -> (f32, u32, f32, u32) {
+    let thr = RelocalizeConfig::default().wall_threshold_fp;
+    let one_way = |a: &mut OccupancyGrid, b: &mut OccupancyGrid, pose: (f32, f32, f32)| -> (f32, u32) {
+        let (walls, _) = walls_and_floor(a, cfg.certain_log);
+        let field = b.distance_field_shared(thr);
+        let log = b.log_raw();
+        let (w, h) = (b.width(), b.height());
+        let bc = *b.cfg();
+        let (sy, cy) = pose.2.sin_cos();
+        let (mut hit, mut judged) = (0u32, 0u32);
+        for (_, (fx, fy)) in walls {
+            let ex = pose.0 + cy * fx - sy * fy;
+            let ey = pose.1 + sy * fx + cy * fy;
+            let j = ((ex - bc.x_range.0) / bc.cell).floor() as i32;
+            let i = ((ey - bc.y_range.0) / bc.cell).floor() as i32;
+            if i < 0 || j < 0 || i as usize >= h || j as usize >= w {
+                continue;
+            }
+            let idx = i as usize * w + j as usize;
+            if log[idx].abs() < cfg.certain_log {
+                continue;
+            }
+            judged += 1;
+            if log[idx] <= -cfg.certain_log && field[idx] >= far_m {
+                hit += 1;
+            }
+        }
+        (if judged > 0 { hit as f32 / judged as f32 } else { 0.0 }, judged)
+    };
+    let (a, na) = one_way(fresh, saved, pose);
+    let inv = crate::pose_graph::inverse(pose);
+    let (b, nb) = one_way(saved, fresh, inv);
+    (a, na, b, nb)
+}

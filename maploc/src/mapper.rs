@@ -610,6 +610,9 @@ pub enum Note {
         overlap: f32,
         cells: usize,
         agreed: u32,
+        /// The overlay's contradiction (`align::contradictions`, the worse
+        /// way round); 0 when the gate is off.
+        contra: f32,
     },
     /// Enough answers agreed: the pose they put the duck at is the soft
     /// seed, for the windows to confirm.
@@ -5964,6 +5967,21 @@ fn shadow_min_judged() -> f32 {
 fn shadow_rivals() -> bool {
     std::env::var("MAPLOC_SHADOW_RIVALS").map_or(true, |v| v != "0")
 }
+/// `MAPLOC_SHADOW_MAX_CONTRA` (0.35; 0 turns the gate off): the most an
+/// answer of the walk's map may contradict the saved one and still count
+/// for the tight rule; the wide rule takes `SHADOW_WIDE_MAX_CONTRA` — see
+/// `Shadow::ask`. Replayed (140 casa_comune wakes + the twin's HJ wakes,
+/// six maps of a quarter of the house each, 2026-12-11): wrong confirmations
+/// 37 → 0; right ones 636 → 636 on the five sound maps, 84 → 64 on the one
+/// drawn with 0.55 m of drift, whose doubled walls lie on the walk's floor
+/// (one bar of 0.2 for both rules kept 19).
+fn shadow_max_contra() -> f32 {
+    std::env::var("MAPLOC_SHADOW_MAX_CONTRA").ok().and_then(|v| v.parse().ok()).unwrap_or(0.35)
+}
+const SHADOW_WIDE_MAX_CONTRA: f32 = 0.2;
+/// How far from any wall a contradicting cell must lie: a wall drawn a few
+/// cells off is drift, not a different place.
+const SHADOW_CONTRA_FAR_M: f32 = 0.15;
 fn shadow_asks() -> u32 {
     std::env::var("MAPLOC_SHADOW_ASKS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
 }
@@ -6014,7 +6032,7 @@ impl Shadow {
             return None;
         }
         self.next_ask = Some(t_s + shadow_ask_every_s());
-        let live = self.fresh.slam().render()?;
+        let mut live = self.fresh.slam().render()?;
         let cfg = crate::align::AlignConfig { yaw_window, ..Default::default() };
         let cells = crate::align::wall_cells(&live, cfg.certain_log);
         let mut found = crate::align::match_maps(&live, &mut self.saved, &cfg);
@@ -6052,15 +6070,32 @@ impl Shadow {
         // remembered places (`Shadow::rivals`) now hold back.
         let judged = best.overlap * cells as f32;
         let min_judged = shadow_min_judged();
+        // What the walk saw through: saved walls where the walk found floor
+        // well clear of any wall it saw, and the walk's walls on saved floor
+        // well clear of any saved one. The right overlay contradicts little
+        // (median 0.01 on 5003 fitting asks replayed); a hallway's slide or
+        // a room the saved map lacks, laid on one it holds, a lot (0.38 on
+        // 766): HJ, 2026-12-10, the twin woken at home turned 90° fitted 3 m
+        // down the hallway, and in a kitchen the map held 5 % of, a laundry.
+        let gate = shadow_max_contra() > 0.0;
+        let contra = match gate {
+            true => {
+                let (wof, _, swf, _) = crate::align::contradictions(&mut live, &mut self.saved, best.pose, &cfg, SHADOW_CONTRA_FAR_M);
+                wof.max(swf)
+            }
+            false => 0.0,
+        };
         let fits = best.score <= SHADOW_MAX_SCORE
             && (best.overlap >= SHADOW_MIN_OVERLAP || (min_judged > 0.0 && judged >= min_judged));
-        let wide = fits && margin <= SHADOW_WIDE_MARGIN;
-        let tight = fits && margin <= SHADOW_MAX_MARGIN;
+        // The wide rule, four answers at a loose margin, is the one a slide
+        // or a look-alike room passes: it takes the stricter bar.
+        let wide = fits && margin <= SHADOW_WIDE_MARGIN && (!gate || contra <= SHADOW_WIDE_MAX_CONTRA);
+        let tight = fits && margin <= SHADOW_MAX_MARGIN && (!gate || contra <= shadow_max_contra());
         let same = self.prev.is_some_and(|(p, c)| (p.0 - best.pose.0).hypot(p.1 - best.pose.1) <= SHADOW_AGREE_M && cells >= c);
         self.agreed = if tight && same { self.agreed + 1 } else if tight { 1 } else { 0 };
         self.agreed_wide = if wide && same { self.agreed_wide + 1 } else if wide { 1 } else { 0 };
-        self.prev = wide.then_some((best.pose, cells));
-        notes.push(Note::ShadowAsked { fit: best.pose, score: best.score, margin, overlap: best.overlap, cells, agreed: self.agreed.max(self.agreed_wide) });
+        self.prev = (wide || tight).then_some((best.pose, cells));
+        notes.push(Note::ShadowAsked { fit: best.pose, score: best.score, margin, overlap: best.overlap, cells, agreed: self.agreed.max(self.agreed_wide), contra });
         // The wide rule reads a run at a loose margin as recognition; with
         // a remembered place elsewhere the loose margin is that place, a
         // hallway's mirror, and only the tight rule counts.

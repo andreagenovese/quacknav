@@ -831,6 +831,17 @@
    "doc": "`MAPLOC_SHADOW_GYRO_DEG=<half width>`: after a carry the gyro has kept the heading, so the fit's turn is known — the lost mapper's heading against the shadow's at its start."
   },
   {
+   "name": "MAPLOC_SHADOW_MAX_CONTRA",
+   "group": "MAPLOC",
+   "read_as": "number (default 0.35)",
+   "type": "number",
+   "default": "0.35",
+   "where": [
+    "maploc/src/mapper.rs"
+   ],
+   "doc": "`MAPLOC_SHADOW_MAX_CONTRA` (0.35; 0 turns the gate off): the most an answer of the walk's map may contradict the saved one and still count for the tight rule; the wide rule takes `SHADOW_WIDE_MAX_CONTRA` — see `Shadow::a…"
+  },
+  {
    "name": "MAPLOC_SHADOW_MIN_JUDGED",
    "group": "MAPLOC",
    "read_as": "number (default 60.0)",

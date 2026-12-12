@@ -152,6 +152,7 @@ Every knob needs that restart: the environment is read at the process's start.
 | `MAPLOC_SHADOW_FENCE_M` | number (default 1.0) | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_FENCE_M=<m>` (1.0; 0 turns it off): a search's relocalization this far or more from where the walk's fit put the duck, carried by the odometry since, plus `MAPLOC_SHADOW_FENCE_PER_M` of the chord walked si… |
 | `MAPLOC_SHADOW_FENCE_PER_M` | number (default 0.1) | `maploc/src/mapper.rs` | 0 turns it off): a search's relocalization this far or more from where the walk's fit put the duck, carried by the odometry since, plus `MAPLOC_SHADOW_FENCE_PER_M` of the chord walked since, is refused. |
 | `MAPLOC_SHADOW_GYRO_DEG` | number (unset: none) | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_GYRO_DEG=<half width>`: after a carry the gyro has kept the heading, so the fit's turn is known — the lost mapper's heading against the shadow's at its start. |
+| `MAPLOC_SHADOW_MAX_CONTRA` | number (default 0.35) | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_MAX_CONTRA` (0.35; 0 turns the gate off): the most an answer of the walk's map may contradict the saved one and still count for the tight rule; the wide rule takes `SHADOW_WIDE_MAX_CONTRA` — see `Shadow::a… |
 | `MAPLOC_SHADOW_MIN_JUDGED` | number (default 60.0) | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_MIN_JUDGED=<cells>` (60; 0 turns it off): see `Shadow::ask`. |
 | `MAPLOC_SHADOW_RIVALS` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_RIVALS` (on; `0` turns it off): see `Shadow::rivals`. |
 | `MAPLOC_SHADOW_TRUST` | on unless 0 | `maploc/src/mapper.rs` | `MAPLOC_SHADOW_TRUST` (on; `0` turns it off): the shadow's fit is itself several stops agreeing, apart along a walk — believed as it stands (unless the window's rays cross the map's walls there), not re-judged by windows… |
@@ -194,8 +195,8 @@ Every knob needs that restart: the environment is read at the process's start.
 | `ACC_RANGE` | number (default mapper_cfg.accumulator.max_range_m) | `maploc/examples/evaluate.rs` | `ACC_RANGE`: how far a beam may be and still reach the map. |
 | `ALIGN_BEAMS` | number (unset: none) | `maploc/examples/align_maps.rs` | `ALIGN_BEAMS` and `ALIGN_RESID` override the two knobs. |
 | `ALIGN_RESID` | number (unset: none) | `maploc/examples/align_maps.rs` | `ALIGN_BEAMS` and `ALIGN_RESID` override the two knobs. |
-| `ASK_EVERY_S` | number (default 60.0) | `maploc/examples/wake_match.rs` | The homecoming's map-to-map question, asked offline, with the answer known: a recording replayed from `start_s` into a FRESH map — a duck woken there, its map starting where it stands — and every `ASK_EVERY_S` the fresh … |
-| `ASK_FOR_S` | number (default 900.0) | `maploc/examples/wake_match.rs` | `ASK_EVERY_S` (60) and `ASK_FOR_S` (900) set the cadence and the span. |
+| `ASK_EVERY_S` | number (default 60.0) | `maploc/examples/wake_match.rs`, `maploc/examples/wake_probe.rs` | The homecoming's map-to-map question, asked offline, with the answer known: a recording replayed from `start_s` into a FRESH map — a duck woken there, its map starting where it stands — and every `ASK_EVERY_S` the fresh … |
+| `ASK_FOR_S` | number (default 900.0) | `maploc/examples/wake_match.rs`, `maploc/examples/wake_probe.rs` | `ASK_EVERY_S` (60) and `ASK_FOR_S` (900) set the cadence and the span. |
 | `BAND_HIT` | number (default f32::from(d.hit)) | `maploc/examples/band.rs` |  |
 | `BAND_MARGIN` | number (default d.end_margin_m) | `maploc/examples/band.rs` |  |
 | `BAND_OCC` | number (default f32::from(d.occupied)) | `maploc/examples/band.rs` |  |
@@ -249,11 +250,12 @@ Every knob needs that restart: the environment is read at the process's start.
 | `ODOM_SIGMA_XY` | number (default slam_cfg.odom_sigma_xy) | `maploc/examples/evaluate.rs`, `maploc/examples/trajectory.rs` | How much the graph believes odometry against a closure: a closure 5° wrong turned casa_arredata's first session 5° and walked the pose 0.47 m off across the living room (x13, 2026-09-29), odometry being near perfect on t… |
 | `ODOM_SIGMA_YAW` | number (default slam_cfg.odom_sigma_yaw) | `maploc/examples/evaluate.rs`, `maploc/examples/trajectory.rs` |  |
 | `ONLY` | a value (script) | `scripts/twin/odoprobe.py` |  |
-| `OTHER_HOUSE` | a value | `maploc/examples/wake_match.rs` |  |
+| `OTHER_HOUSE` | a value | `maploc/examples/wake_match.rs`, `maploc/examples/wake_probe.rs` |  |
 | `OUT_SESSION` | a path, or a value | `maploc/examples/evaluate.rs` | `OUT_SESSION=<file>`: the map this replay built, saved the way the robot saves one — so a bench run and a live run are scored by the same tools (quacksat's mapquality.py, dump_frame). |
 | `POLICY_DIR` | a value (script) | `scripts/twin/houses/run_house.py` |  |
 | `PORT` | a value (script) | `scripts/rl/twin_ab.py` |  |
 | `POSEERR_DT` | a value (script) | `scripts/twin/pollen/mapd_poseerr.py`, `scripts/twin/houses/findme_bench.py`, `scripts/twin/houses/poseerr.py` |  |
+| `PROBE_FAR_M` | number (default 0.15) | `maploc/examples/wake_probe.rs` |  |
 | `PROPTEST_CASES` | number (default 256) | `quack-nav/tests/route_properties.rs` | `PROPTEST_CASES=5000` for a long hunt. |
 | `QN_REPO` | a value (script) | `scripts/twin/houses/findme_bench.py`, `scripts/twin/houses/run_house.py` |  |
 | `QUACK_NAV_SOCKET` | a value (script) | `scripts/twin/viewer/body_with_map.py` |  |
